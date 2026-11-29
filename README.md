@@ -118,6 +118,19 @@ Lakupak focuses on improving the operational and commercial processes that allow
 
 ## Solution
 
+### Connected SaaS and B2B Storefront
+
+Lakupak combines a distributor-facing SaaS dashboard with a distributor-controlled B2B storefront. Both share product, buyer, pricing, and order information, connecting retailer procurement with distributor sales and fulfillment workflows without duplicating records.
+
+```mermaid
+flowchart LR
+    A[Distributor SaaS<br/>Products · Pricing · Inventory · Sales] <-->|Shared commercial data| B[B2B Storefront<br/>Discover · Order · Reorder]
+    B --> C[Orders · Fulfillment · Payment Tracking]
+    C --> A
+```
+
+This connected commerce foundation supports end-to-end procurement and, over time, permissioned AI agents that assist with sales and purchasing while protecting distributor relationships and commercial data.
+
 Lakupak connects distributor operations, AI-powered commercial intelligence, and private B2B commerce within one integrated platform.
 
 The solution is designed to reduce operational fragmentation, improve business visibility, and help distributors make more effective commercial decisions.
