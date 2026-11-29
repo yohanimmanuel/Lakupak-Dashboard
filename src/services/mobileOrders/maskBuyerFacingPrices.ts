@@ -28,77 +28,13 @@ type BuyerPriceOrder = {
   orderItems: BuyerPriceLine[];
 };
 
-function toNumber(value: unknown): number {
-  if (value === null || value === undefined) return 0;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  if (typeof value === 'string') return parseFloat(value) || 0;
-  if (typeof value === 'object' && typeof (value as { toNumber?: () => number }).toNumber === 'function') {
-    return (value as { toNumber: () => number }).toNumber() || 0;
-  }
-  return Number(value) || 0;
-}
-
 /**
- * Catalog price per package as stored at PO submit: client-rate lines keep the
- * catalog unit price in `originalPriceSnapshot`, other lines store it directly.
- */
-function basePricePerPackage(item: BuyerPriceLine): number {
-  const pieces = Math.max(1, Number(item.piecesPerPackage) || 1);
-  const originalUnit = toNumber(item.originalPriceSnapshot);
-  if (item.offerApplied && originalUnit > 0) return originalUnit * pieces;
-  return Math.max(0, toNumber(item.pricePerPackage));
-}
-
-/**
- * Distributor rows always keep catalog/offer amounts.
- * Buyers receive the PO (discounted) money when:
- * - the distributor has sent pricing, or
- * - the distributor shows discounted prices on submit
- *   (`autoApplyBasePriceForFirstBuyers`, kept as the column name).
- * Otherwise buyers see the catalog base price, without the client rate or
- * Buy X Get Y. An existing buyer relationship does not reveal either one.
- * A line without a base price zeros the order total so cards show "Pending price".
+ * Buyers always see the stored OrderItem amounts (offers, rates, return-driven
+ * totals). Catalog/offer changes are persisted onto Pending POs when offers
+ * change or the distributor opens order details — no Send pricing gate.
  */
 export async function applyBuyerPriceVisibility<T extends BuyerPriceOrder>(
   orders: T[],
 ): Promise<T[]> {
-  return orders.map((order) => {
-    const released = order.pricingSentAt != null;
-    const showOnPo = Boolean(order.user?.company?.autoApplyBasePriceForFirstBuyers);
-    if (released || showOnPo) return order;
-
-    let subtotal = 0;
-    let anyPending = false;
-    const orderItems = order.orderItems.map((item) => {
-      const pricePerPackage = basePricePerPackage(item);
-      const quantity = Math.max(0, Number(item.packageQuantity) || 0);
-      const lineSubtotal = pricePerPackage * quantity;
-      if (!(lineSubtotal > 0)) anyPending = true;
-      subtotal += lineSubtotal;
-      return {
-        ...item,
-        subtotal: lineSubtotal,
-        pricePerPackage,
-        // Catalog base only. Client rate and Buy X Get Y wait for Send pricing or the PO toggle.
-        offerApplied: false,
-        offerBadgeSnapshot: null,
-        offerNameSnapshot: null,
-        offerIdSnapshot: null,
-        originalPriceSnapshot: null,
-        discountPercentage: null,
-        discountAmount: null,
-        promotionDetailsSnapshot: null,
-      };
-    });
-
-    const totalAmount = anyPending ? 0 : subtotal + Math.max(0, toNumber(order.shippingFee));
-
-    return {
-      ...order,
-      orderItems,
-      subtotal: anyPending ? 0 : subtotal,
-      discounts: 0,
-      totalAmount,
-    };
-  });
+  return orders;
 }

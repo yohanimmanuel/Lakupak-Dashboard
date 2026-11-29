@@ -200,11 +200,35 @@ export function translateMarketplaceReturnRequestRejected(params: { orderId: str
   };
 }
 
-export function translateMarketplaceReturnItemsReceived(params: { orderId: string }): Record<
-  DriverPushLanguage,
-  MarketplacePushPayload
-> {
+function formatPushMoney(amount: number): string {
+  return `Rp${Math.round(Math.max(0, amount)).toLocaleString('id-ID')}`;
+}
+
+export function translateMarketplaceReturnItemsReceived(params: {
+  orderId: string;
+  returnCreditAmount?: number | null;
+  nettAfterReturn?: number | null;
+}): Record<DriverPushLanguage, MarketplacePushPayload> {
   const { orderId } = params;
+  const credit = Number(params.returnCreditAmount) || 0;
+  const nett =
+    params.nettAfterReturn != null && Number.isFinite(Number(params.nettAfterReturn))
+      ? Math.max(0, Number(params.nettAfterReturn))
+      : null;
+  if (credit > 0 && nett != null) {
+    const creditLabel = formatPushMoney(credit);
+    const nettLabel = formatPushMoney(nett);
+    return {
+      id: {
+        title: 'Barang Retur Diterima',
+        body: `Barang retur pesanan #${orderId} sudah diterima. Kredit retur: ${creditLabel}. Nett setelah retur: ${nettLabel}.`,
+      },
+      en: {
+        title: 'Return Items Received',
+        body: `Return items for order #${orderId} have been received. Return credit: ${creditLabel}. Nett after return: ${nettLabel}.`,
+      },
+    };
+  }
   return {
     id: {
       title: 'Barang Retur Diterima',
@@ -286,11 +310,31 @@ export function translateMarketplacePricingSent(params: { orderId: string }): Re
 }
 
 /** Distributor re-sent / corrected PO pricing after the first notify. */
-export function translateMarketplacePricingUpdated(params: { orderId: string }): Record<
-  DriverPushLanguage,
-  MarketplacePushPayload
-> {
+export function translateMarketplacePricingUpdated(params: {
+  orderId: string;
+  returnCreditAmount?: number | null;
+  nettAfterReturn?: number | null;
+}): Record<DriverPushLanguage, MarketplacePushPayload> {
   const { orderId } = params;
+  const credit = Number(params.returnCreditAmount) || 0;
+  const nett =
+    params.nettAfterReturn != null && Number.isFinite(Number(params.nettAfterReturn))
+      ? Math.max(0, Number(params.nettAfterReturn))
+      : null;
+  if (credit > 0 && nett != null) {
+    const creditLabel = formatPushMoney(credit);
+    const nettLabel = formatPushMoney(nett);
+    return {
+      id: {
+        title: 'Pembaruan Harga Setelah Retur',
+        body: `Distributor mengirim harga nett setelah retur untuk pesanan #${orderId}. Kredit retur: ${creditLabel}. Nett: ${nettLabel}.`,
+      },
+      en: {
+        title: 'Pricing Update After Return',
+        body: `Your distributor sent return nett pricing for order #${orderId}. Return credit: ${creditLabel}. Nett after return: ${nettLabel}.`,
+      },
+    };
+  }
   return {
     id: {
       title: 'Pembaruan Harga Pesanan',

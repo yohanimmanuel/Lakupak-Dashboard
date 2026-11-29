@@ -360,16 +360,26 @@ export function scheduleReturnItemsReceivedNotification(input: {
   marketplaceUserId: number;
   orderId: string;
   orderStatus: string;
+  returnCreditAmount?: number | null;
+  nettAfterReturn?: number | null;
 }) {
   enqueueSideEffect('returnItemsReceived', async () => {
     const receivedTranslations = translateMarketplaceReturnItemsReceived({
       orderId: input.orderId,
+      returnCreditAmount: input.returnCreditAmount,
+      nettAfterReturn: input.nettAfterReturn,
     });
     const payload = {
       orderId: input.orderId,
       orderStatus: input.orderStatus,
       type: 'order' as const,
       returnItemsReceived: true as const,
+      ...(input.returnCreditAmount != null && Number(input.returnCreditAmount) > 0
+        ? {
+            returnCreditAmount: Number(input.returnCreditAmount),
+            nettAfterReturn: Number(input.nettAfterReturn ?? 0),
+          }
+        : {}),
     };
     const { tokenCount } = await sendExpoPushToMarketplaceUser(
       input.marketplaceUserId,

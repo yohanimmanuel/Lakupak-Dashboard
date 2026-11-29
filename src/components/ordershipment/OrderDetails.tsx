@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, MapPin, Star, Package, DollarSign, Truck, CheckCircle, Clock, User, X, Pencil, Gift, Loader2, ArrowRight, Maximize2, FileText, Download } from 'lucide-react';
+import { ArrowLeft, MapPin, Star, Package, DollarSign, Truck, Clock, User, X, Pencil, Gift, Loader2, ArrowRight, Maximize2, FileText, Download } from 'lucide-react';
 import {
   isPaymentProofPdfUrl,
   paymentProofDisplayName,
@@ -105,24 +105,10 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
     (committedFields.deliveryMethod || order.deliveryMethod || '') === SELLER_DISTRIBUTOR_DELIVERY;
   const [showPodPreview, setShowPodPreview] = useState(false);
   const [localItems, setLocalItems] = useState(order.orderItems);
-  const [setPriceError, setSetPriceError] = useState<string | null>(null);
-  const [sendPricingSuccess, setSendPricingSuccess] = useState<string | null>(null);
-  const [isSendingPricing, setIsSendingPricing] = useState(false);
-  const [pricingSentAt, setPricingSentAt] = useState<string | Date | null>(
-    order.pricingSentAt ?? null,
-  );
-  const [pricingNotifyAllowed, setPricingNotifyAllowed] = useState(
-    order.pricingNotifyAllowed !== false,
-  );
 
   useEffect(() => {
     setLocalItems(order.orderItems);
   }, [order.orderItems]);
-
-  useEffect(() => {
-    setPricingSentAt(order.pricingSentAt ?? null);
-    setPricingNotifyAllowed(order.pricingNotifyAllowed !== false);
-  }, [order.pricingSentAt, order.pricingNotifyAllowed]);
 
   const calculateSubtotal = () =>
     localItems.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
@@ -148,66 +134,6 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
       return `${formatCurrency(amt, user?.currency)} ${tShared('offerBadges.off')}`;
     }
     return tShared('offerBadges.off');
-  };
-
-  const pendingPricedItemCount = localItems.filter(
-    (item) => !(Number(item.subtotal) > 0),
-  ).length;
-  const linesReadyToSend =
-    orderStatus === 'Pending' &&
-    localItems.length > 0 &&
-    pendingPricedItemCount === 0;
-  const isPricingUpdate = pricingSentAt != null;
-  const canSendPricing = linesReadyToSend && pricingNotifyAllowed;
-
-  const sendPricingTitle = !linesReadyToSend
-    ? orderStatus !== 'Pending'
-      ? tDetails('totalOrder.sendPricingAlreadySent')
-      : pendingPricedItemCount > 0
-        ? tDetails('totalOrder.itemsStillPending', { count: pendingPricedItemCount })
-        : tDetails('totalOrder.sendPricingDisabled')
-    : !pricingNotifyAllowed
-      ? tDetails('totalOrder.sendPricingUnchanged')
-      : isPricingUpdate
-        ? tDetails('totalOrder.sendPricingUpdate')
-        : tDetails('totalOrder.sendPricing');
-
-  const handleSendPricingToBuyer = async () => {
-    if (!user?.id || !canSendPricing) return;
-    setIsSendingPricing(true);
-    setSetPriceError(null);
-    setSendPricingSuccess(null);
-    try {
-      const response = await fetch('/api/orders/send-pricing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: order.orderId,
-          userId: user.id,
-        }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        error?: string;
-        isPricingUpdate?: boolean;
-      };
-      if (!response.ok) {
-        throw new Error(data.error || tDetails('totalOrder.sendPricingFailed'));
-      }
-      const wasUpdate = data.isPricingUpdate === true || isPricingUpdate;
-      setPricingSentAt(new Date().toISOString());
-      setPricingNotifyAllowed(false);
-      setSendPricingSuccess(
-        wasUpdate
-          ? tDetails('totalOrder.sendPricingUpdateSuccess')
-          : tDetails('totalOrder.sendPricingSuccess'),
-      );
-    } catch (err) {
-      setSetPriceError(
-        err instanceof Error ? err.message : tDetails('totalOrder.sendPricingFailed'),
-      );
-    } finally {
-      setIsSendingPricing(false);
-    }
   };
 
   // Calculate pagination for earnings table
@@ -1554,34 +1480,6 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                   ) : null}
                 </tfoot>
               </table>
-            </div>
-
-            <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              {setPriceError ? (
-                <p className="text-xs font-medium text-red-600">{setPriceError}</p>
-              ) : sendPricingSuccess ? (
-                <p className="text-xs font-medium text-green-700">{sendPricingSuccess}</p>
-              ) : !canSendPricing ? (
-                <p className="text-xs font-medium text-amber-700">{sendPricingTitle}</p>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                disabled={!canSendPricing || isSendingPricing}
-                onClick={() => void handleSendPricingToBuyer()}
-                className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#0a61d7] hover:bg-[#0851b8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title={sendPricingTitle}
-              >
-                {isSendingPricing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <CheckCircle className="w-4 h-4" />
-                )}
-                {tDetails(
-                  isPricingUpdate ? 'totalOrder.sendPricingUpdate' : 'totalOrder.sendPricing',
-                )}
-              </button>
             </div>
 
             {/* Pagination Controls */}

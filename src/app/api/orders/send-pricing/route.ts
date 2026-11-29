@@ -14,7 +14,11 @@ import {
   translateMarketplacePricingUpdated,
 } from '@/utils/marketplacePushTranslations';
 import { broadcastMarketplaceWsFallback } from '@/services/orders/enqueueOrderUpdateSideEffects';
-import { isPricingNotifyAllowed } from '@/services/orders/utils';
+import {
+  decimalToNumber,
+  isPricingNotifyAllowed,
+  isReturnPricingNotifyAllowed,
+} from '@/services/orders/utils';
 import { syncOrderItemPricingFromCatalog } from '@/services/orders/resolvePendingOrderItemPricing';
 
 class PendingPricingError extends Error {
@@ -67,17 +71,24 @@ export async function POST(request: NextRequest) {
         storeName: true,
         orderStatus: true,
         pricingSentAt: true,
+        returnedAt: true,
+        returnCreditAmount: true,
+        totalAmount: true,
         orderItemsRel: { select: { id: true, subtotal: true, updatedAt: true } },
       },
     });
     if (!order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
     }
-    if (order.orderStatus !== 'Pending') {
+
+    const returnCreditAmount = decimalToNumber(order.returnCreditAmount);
+    const isReturnPricingCase =
+      order.orderStatus === 'Returned' && returnCreditAmount > 0;
+    if (order.orderStatus !== 'Pending' && !isReturnPricingCase) {
       return NextResponse.json(
         {
           error:
-            'Pricing can only be sent while the order is Pending. Current status does not allow sending pricing.',
+            'Pricing can only be sent while the order is Pending, or Returned with a return credit. Current status does not allow sending pricing.',
         },
         { status: 409, headers },
       );
@@ -113,7 +124,14 @@ export async function POST(request: NextRequest) {
     }
 
     const isPricingUpdate = order.pricingSentAt != null;
+    const returnPricingPending = isReturnPricingNotifyAllowed({
+      orderStatus: order.orderStatus,
+      returnCreditAmount: order.returnCreditAmount,
+      returnedAt: order.returnedAt,
+      pricingSentAt: order.pricingSentAt,
+    });
     const pricingChanged =
+      returnPricingPending ||
       pricePreview.updates.length > 0 ||
       isPricingNotifyAllowed(
         order.pricingSentAt,
@@ -128,6 +146,9 @@ export async function POST(request: NextRequest) {
         { status: 409, headers },
       );
     }
+
+    const orderTotal = decimalToNumber(order.totalAmount);
+    const nettAfterReturn = Math.max(0, orderTotal - returnCreditAmount);
 
     const eventType = isPricingUpdate ? 'pricing_updated' : 'pricing_sent';
     const storeName = order.storeName || 'buyer';
@@ -223,9 +244,15 @@ export async function POST(request: NextRequest) {
 
     const marketplaceUserId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
     if (marketplaceUserId != null) {
-      const translations = isPricingUpdate
-        ? translateMarketplacePricingUpdated({ orderId: order.orderId })
-        : translateMarketplacePricingSent({ orderId: order.orderId });
+      const translations = isReturnPricingCase
+        ? translateMarketplacePricingUpdated({
+            orderId: order.orderId,
+            returnCreditAmount,
+            nettAfterReturn,
+          })
+        : isPricingUpdate
+          ? translateMarketplacePricingUpdated({ orderId: order.orderId })
+          : translateMarketplacePricingSent({ orderId: order.orderId });
       // `type: 'order'` matches marketplace push/WS handlers; synthetic orderStatus + event
       // distinguish pricing (same pattern as fleet_assigned).
       const payload = {
@@ -233,6 +260,9 @@ export async function POST(request: NextRequest) {
         type: 'order',
         orderStatus: eventType,
         event: eventType,
+        ...(isReturnPricingCase
+          ? { returnCreditAmount, nettAfterReturn, returnPricing: true as const }
+          : {}),
       };
       try {
         const { tokenCount } = await sendExpoPushToMarketplaceUser(

@@ -214,7 +214,7 @@ const summarizeDashboardAggregates = (
   const uniqueBuyers = new Set<string>();
 
   for (const order of allOrders) {
-    const preview = order.orderStatus === 'Pending' ? previews.get(order.orderId) : undefined;
+    const preview = previews.get(order.orderId);
     const amount = orderVolumeFromPreview(order, preview);
 
     totalRevenue += amount;
@@ -315,10 +315,7 @@ const buildDashboardSnapshot = async (args: {
   const previews = await loadPendingOrderPricePreviews(snapshotOrders);
   const aggregates = summarizeDashboardAggregates(allOrders, previews);
   const orders = snapshotOrders.map((order) =>
-    applyPendingPreview(
-      order,
-      order.orderStatus === 'Pending' ? previews.get(order.orderId) : undefined,
-    ),
+    applyPendingPreview(order, previews.get(order.orderId)),
   );
 
   const result: DashboardSnapshot = {

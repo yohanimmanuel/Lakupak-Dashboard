@@ -537,6 +537,20 @@ const createOffer = async (args: {
     include: offerInclude,
   });
 
+  const { resyncOrdersPricingForDistributor } = await import(
+    '@/services/orders/resyncPendingOrderPricing'
+  );
+  try {
+    await resyncOrdersPricingForDistributor({
+      userId,
+      productId: created.productId,
+      categoryId: created.categoryId,
+      buyerId: created.buyerId,
+    });
+  } catch (err) {
+    console.error('[offers] resync after create failed', err);
+  }
+
   return mapOffer(created);
 };
 
@@ -675,6 +689,20 @@ const updateOffer = async (args: {
     include: offerInclude,
   });
 
+  const { resyncOrdersPricingForDistributor } = await import(
+    '@/services/orders/resyncPendingOrderPricing'
+  );
+  try {
+    await resyncOrdersPricingForDistributor({
+      userId,
+      productId: updated.productId ?? existing.productId,
+      categoryId: updated.categoryId ?? existing.categoryId,
+      buyerId: updated.buyerId ?? existing.buyerId,
+    });
+  } catch (err) {
+    console.error('[offers] resync after update failed', err);
+  }
+
   return mapOffer(updated);
 };
 
@@ -686,11 +714,26 @@ const deleteOffer = async (args: { userId: number; id: string }) => {
   });
   if (!existing) throw new Error('Offer not found');
 
+  const { resyncOrdersPricingForDistributor } = await import(
+    '@/services/orders/resyncPendingOrderPricing'
+  );
+
   // Delete the whole offer group when rows share a groupId
   if (existing.groupId) {
+    const groupMembers = await prisma.offer.findMany({
+      where: { userId, groupId: existing.groupId },
+      select: { productId: true, categoryId: true, buyerId: true },
+    });
     const result = await prisma.offer.deleteMany({
       where: { userId, groupId: existing.groupId },
     });
+    const buyerId = existing.buyerId ?? groupMembers.find((m) => m.buyerId)?.buyerId ?? null;
+    // Refresh all of this buyer's orders so every product target in the group updates.
+    try {
+      await resyncOrdersPricingForDistributor({ userId, buyerId });
+    } catch (err) {
+      console.error('[offers] resync after group delete failed', err);
+    }
     return {
       success: true,
       deleted: mapOffer(existing),
@@ -700,6 +743,16 @@ const deleteOffer = async (args: { userId: number; id: string }) => {
 
   // Null groupId = individual offer
   await prisma.offer.delete({ where: { id: existing.id } });
+  try {
+    await resyncOrdersPricingForDistributor({
+      userId,
+      productId: existing.productId,
+      categoryId: existing.categoryId,
+      buyerId: existing.buyerId,
+    });
+  } catch (err) {
+    console.error('[offers] resync after delete failed', err);
+  }
   return {
     success: true,
     deleted: mapOffer(existing),

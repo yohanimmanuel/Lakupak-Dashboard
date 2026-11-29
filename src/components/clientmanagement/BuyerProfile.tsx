@@ -1271,7 +1271,18 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                     <td className="py-4 px-4 font-medium text-black">
                       {(safeReturnPage - 1) * returnRowsPerPage + idx + 1}
                     </td>
-                    <td className="py-4 px-4 text-black">{row.orderNo || '—'}</td>
+                    <td className="py-4 px-4 text-black">
+                      {row.orderNo ? (
+                        <Link
+                          href={`/orders/details/${encodeURIComponent(row.orderNo)}`}
+                          className="font-medium text-[#0a61d7] hover:underline"
+                        >
+                          {row.orderNo}
+                        </Link>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="py-4 px-4 text-black">
                       <div className="font-medium text-black">{row.product || '—'}</div>
                       {row.variantName ? (

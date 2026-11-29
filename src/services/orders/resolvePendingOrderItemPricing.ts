@@ -116,7 +116,10 @@ export type PendingOrderPricePreview = {
   pendingCount: number;
 };
 
-/** Live rate preview for Pending orders. Does not write. Shared by the orders list and home totals. */
+/**
+ * Live rates for orders in the list — persists onto OrderItem for every status
+ * so dashboard order table + marketplace stay aligned with active offers.
+ */
 export async function loadPendingOrderPricePreviews(
   orders: Array<{
     orderId: string;
@@ -126,10 +129,11 @@ export async function loadPendingOrderPricePreviews(
   }>,
 ): Promise<Map<string, PendingOrderPricePreview>> {
   const previewByOrderId = new Map<string, PendingOrderPricePreview>();
-  const pending = orders.filter((order) => order.orderStatus === 'Pending' && order.userId != null);
+  const syncable = orders.filter((order) => order.userId != null);
   const previewConcurrency = 8;
-  for (let i = 0; i < pending.length; i += previewConcurrency) {
-    const chunk = pending.slice(i, i + previewConcurrency);
+  const touchedOrderIds: string[] = [];
+  for (let i = 0; i < syncable.length; i += previewConcurrency) {
+    const chunk = syncable.slice(i, i + previewConcurrency);
     await Promise.all(
       chunk.map(async (order) => {
         const userId = order.userId;
@@ -139,22 +143,33 @@ export async function loadPendingOrderPricePreviews(
             orderId: order.orderId,
             userId,
             buyerId: order.buyerId,
-            persist: false,
+            persist: true,
           });
-          if (preview) previewByOrderId.set(order.orderId, preview);
+          if (preview) {
+            previewByOrderId.set(order.orderId, preview);
+            if (preview.updates.length > 0) touchedOrderIds.push(order.orderId);
+          }
         } catch (err) {
-          console.error('[orders] pending price preview failed', order.orderId, err);
+          console.error('[orders] price sync failed', order.orderId, err);
         }
       }),
     );
+  }
+  if (touchedOrderIds.length > 0) {
+    try {
+      const { broadcastOrderUpdate } = await import('@/utils/websocketBroadcast');
+      await broadcastOrderUpdate(touchedOrderIds);
+    } catch {
+      // best-effort
+    }
   }
   return previewByOrderId;
 }
 
 /**
- * Live Pending PO prices from Offers + catalog.
- * Dashboard order detail and the orders table preview this without writing.
- * persist: true only from Send pricing, so the buyer price stays put until then.
+ * Live order-line prices from Offers + catalog (orders module only).
+ * Works for every order status. Persist on offer activate/deactivate and when
+ * loading the order table / order details so marketplace buyers see the same amounts.
  * - Active offer → current offer
  * - CRM buyer, no offer → product base/list price
  * - No buyerId / buyer deleted → leave lines as stored

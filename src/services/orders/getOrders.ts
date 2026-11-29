@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db';
 import type { Prisma } from '@/lib/db';
 import { getOrderSecurityHeaders } from '@/utils/order-security';
 import { orderQueryRateLimiter } from '@/utils/rateLimiter';
-import { decimalToNumber, isPricingNotifyAllowed } from './utils';
+import { decimalToNumber, isPricingNotifyAllowed, isReturnPricingNotifyAllowed } from './utils';
 import { loadPendingOrderPricePreviews, syncOrderItemPricingFromCatalog } from './resolvePendingOrderItemPricing';
 
 export async function getOrdersHandler(request: NextRequest) {
@@ -93,17 +93,21 @@ export async function getOrdersHandler(request: NextRequest) {
 
       if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
 
-      // Preview live Offers on this response only. Do not write them: the buyer
-      // keeps the last sent price until Send pricing persists and broadcasts.
+      // Persist live Offers/catalog rates onto this order (any status) so the
+      // dashboard and marketplace stay in sync without Send pricing.
       let pricePreview: Awaited<ReturnType<typeof syncOrderItemPricingFromCatalog>> = null;
-      if (order.userId && order.orderStatus === 'Pending') {
+      if (order.userId) {
         try {
           pricePreview = await syncOrderItemPricingFromCatalog({
             orderId: order.orderId,
             userId: order.userId,
             buyerId: order.buyerId,
-            persist: false,
+            persist: true,
           });
+          if (pricePreview && pricePreview.updates.length > 0) {
+            const { broadcastOrderUpdate } = await import('@/utils/websocketBroadcast');
+            void broadcastOrderUpdate([order.orderId]).catch(() => {});
+          }
         } catch (err) {
           console.error('[getOrders] syncOrderItemPricingFromCatalog failed', err);
         }
@@ -211,11 +215,19 @@ export async function getOrdersHandler(request: NextRequest) {
         shippingOptionMinDays: shippingOptionMinDays ?? null,
         shippingOptionMaxDays: shippingOptionMaxDays ?? null,
         // Send stays available until the preview matches the last prices written for the buyer.
+        // Returned + credit also unlocks one notify for the return nett.
         pricingNotifyAllowed:
           isPricingNotifyAllowed(
             detailOrder.pricingSentAt,
             (detailOrder.orderItemsRel || []).map((oi) => oi.updatedAt),
-          ) || (pricePreview?.updates.length ?? 0) > 0,
+          ) ||
+          (pricePreview?.updates.length ?? 0) > 0 ||
+          isReturnPricingNotifyAllowed({
+            orderStatus: detailOrder.orderStatus,
+            returnCreditAmount: detailOrder.returnCreditAmount,
+            returnedAt: detailOrder.returnedAt,
+            pricingSentAt: detailOrder.pricingSentAt,
+          }),
       };
       return NextResponse.json(orderResponse, { headers });
     }
@@ -261,8 +273,7 @@ export async function getOrdersHandler(request: NextRequest) {
 
     const orders = initialOrders;
 
-    // Same live preview as order details: activating or deactivating a rate
-    // updates this list response only. Send pricing is still the only write.
+    // Persist live rates onto Pending POs (same as order detail) for marketplace buyers.
     const previewByOrderId = await loadPendingOrderPricePreviews(orders);
 
     const ordersWithParsedItems = orders.map((order: OrderListRow) => {

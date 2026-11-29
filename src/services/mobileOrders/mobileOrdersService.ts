@@ -333,6 +333,10 @@ export async function getMobileMarketplaceOrders(request: NextRequest, tokenUser
       discounts: decimalToNumber((order as { discounts?: unknown }).discounts),
       shippingFee: decimalToNumber((order as { shippingFee?: unknown }).shippingFee),
       totalAmount: decimalToNumber((order as { totalAmount?: unknown }).totalAmount),
+      returnCreditAmount:
+        (order as { returnCreditAmount?: unknown }).returnCreditAmount == null
+          ? null
+          : decimalToNumber((order as { returnCreditAmount?: unknown }).returnCreditAmount),
       orderItems,
     };
   });

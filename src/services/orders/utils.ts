@@ -484,3 +484,23 @@ export function isPricingNotifyAllowed(
   });
 }
 
+/**
+ * After a return is accepted, Send pricing may run once more for the return nett
+ * until pricing is sent again (pricingSentAt >= returnedAt).
+ */
+export function isReturnPricingNotifyAllowed(params: {
+  orderStatus: string | null | undefined;
+  returnCreditAmount: unknown;
+  returnedAt: Date | string | null | undefined;
+  pricingSentAt: Date | string | null | undefined;
+}): boolean {
+  if (params.orderStatus !== 'Returned') return false;
+  const credit = decimalToNumber(params.returnCreditAmount);
+  if (!(credit > 0) || params.returnedAt == null) return false;
+  if (params.pricingSentAt == null) return true;
+  const returnedMs = new Date(params.returnedAt).getTime();
+  const sentMs = new Date(params.pricingSentAt).getTime();
+  if (!Number.isFinite(returnedMs) || !Number.isFinite(sentMs)) return true;
+  return returnedMs > sentMs;
+}
+

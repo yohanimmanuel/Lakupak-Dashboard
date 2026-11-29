@@ -68,6 +68,188 @@ const BULK_ORDER_STATUSES = new Set([
   'Pending', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Received', 'Failed', 'Cancelled', 'Returned',
 ]);
 
+const BULK_PAYMENT_STATUSES = new Set(['Unpaid', 'Paid']);
+
+async function updateOrdersPaymentStatusBulk(
+  request: NextRequest,
+  orderIdsInput: unknown,
+  nextPaymentStatusInput: unknown,
+  ownerScopeUserId: number | null,
+  actorId: number | null,
+) {
+  const headers = getOrderSecurityHeaders();
+  const orderIds = Array.isArray(orderIdsInput)
+    ? Array.from(
+        new Set(
+          orderIdsInput
+            .filter((value): value is string => typeof value === 'string')
+            .map((value) => value.trim())
+            .filter(Boolean),
+        ),
+      )
+    : [];
+  const nextPaymentStatus =
+    typeof nextPaymentStatusInput === 'string' ? nextPaymentStatusInput.trim() : '';
+
+  if (orderIds.length === 0 || orderIds.length > 100) {
+    return NextResponse.json(
+      { error: 'Select between 1 and 100 orders.', code: 'invalid_bulk_selection' },
+      { status: 400, headers },
+    );
+  }
+  if (!BULK_PAYMENT_STATUSES.has(nextPaymentStatus)) {
+    return NextResponse.json(
+      { error: 'Invalid payment status.', code: 'invalid_payment_status' },
+      { status: 400, headers },
+    );
+  }
+
+  try {
+    const changed = await runOrderTransaction(async (tx) => {
+      for (const orderId of [...orderIds].sort()) {
+        await tx.$queryRaw<Array<{ orderId: string }>>`
+          SELECT "orderId" FROM "Order" WHERE "orderId" = ${orderId} FOR UPDATE
+        `;
+      }
+
+      const where = {
+        orderId: { in: orderIds },
+        isDeleted: false,
+        ...(ownerScopeUserId != null ? { userId: ownerScopeUserId } : {}),
+      };
+      const orders = await tx.order.findMany({
+        where,
+        orderBy: { orderId: 'asc' },
+        select: {
+          orderId: true,
+          buyerId: true,
+          userId: true,
+          storeName: true,
+          orderStatus: true,
+          paymentStatus: true,
+          totalAmount: true,
+          amountPaid: true,
+          paidAt: true,
+        },
+      });
+
+      if (orders.length !== orderIds.length) {
+        throw new Error('One or more selected orders were not found or are not accessible.');
+      }
+
+      const updates: Array<{
+        order: {
+          orderId: string;
+          buyerId: string | null;
+          userId: number | null;
+          storeName: string | null;
+          orderStatus: string;
+          paymentStatus: string;
+          totalAmount: unknown;
+        };
+        previousPaymentStatus: string;
+      }> = [];
+
+      for (const current of orders) {
+        const previousPaymentStatus = String(current.paymentStatus || 'Unpaid');
+        if (previousPaymentStatus === nextPaymentStatus) {
+          updates.push({
+            order: {
+              orderId: current.orderId,
+              buyerId: current.buyerId,
+              userId: current.userId,
+              storeName: current.storeName,
+              orderStatus: current.orderStatus,
+              paymentStatus: previousPaymentStatus,
+              totalAmount: current.totalAmount,
+            },
+            previousPaymentStatus,
+          });
+          continue;
+        }
+
+        const totalAmount = decimalToNumber(current.totalAmount);
+        const data: Record<string, unknown> = { paymentStatus: nextPaymentStatus };
+        if (nextPaymentStatus === 'Paid') {
+          data.amountPaid = Math.round(Math.max(0, totalAmount) * 100) / 100;
+          data.paidAt = new Date();
+        } else {
+          data.amountPaid = 0;
+          data.paidAt = null;
+        }
+
+        const updated = await tx.order.update({
+          where: { orderId: current.orderId },
+          data,
+          select: {
+            orderId: true,
+            buyerId: true,
+            userId: true,
+            storeName: true,
+            orderStatus: true,
+            paymentStatus: true,
+            totalAmount: true,
+          },
+        });
+        updates.push({ order: updated, previousPaymentStatus });
+      }
+
+      return updates;
+    });
+
+    for (const update of changed) {
+      if (update.previousPaymentStatus === nextPaymentStatus) continue;
+      scheduleOrderUpdatePostCommitEffects({
+        order: update.order,
+        sanitizedData: {
+          paymentStatus: nextPaymentStatus,
+          userId: update.order.userId ?? undefined,
+        },
+        previousOrderStatus: update.order.orderStatus,
+        previousPaymentStatus: update.previousPaymentStatus,
+        stockNotificationJobs: [],
+        skipOrderAndStockBroadcasts: true,
+      });
+      auditOrder(request, {
+        action: 'status_change',
+        resourceId: update.order.orderId,
+        actorId,
+        actorType: 'dashboard',
+        metadata: {
+          fromPayment: update.previousPaymentStatus,
+          toPayment: nextPaymentStatus,
+          bulk: true,
+        },
+      });
+    }
+
+    const changedOrderIds = changed
+      .filter((update) => update.previousPaymentStatus !== nextPaymentStatus)
+      .map((update) => update.order.orderId);
+    if (changedOrderIds.length > 0) {
+      enqueueBroadcastOrderUpdates('bulk-payment-status', changedOrderIds);
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        paymentStatus: nextPaymentStatus,
+        successfulOrderIds: changed.map((entry) => entry.order.orderId),
+        failedOrderIds: [],
+        count: changed.length,
+      },
+      { headers },
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Failed to update selected payment statuses.';
+    return NextResponse.json(
+      { error: message, code: 'bulk_payment_update_failed' },
+      { status: 409, headers },
+    );
+  }
+}
+
 async function updateOrdersStatusBulk(
   request: NextRequest,
   orderIdsInput: unknown,
@@ -265,6 +447,16 @@ export async function updateOrderHandler(request: NextRequest) {
         request,
         body.orderIds,
         body.orderStatus,
+        ownerScopeUserId,
+        userIdForRateLimit,
+      );
+    }
+
+    if (body.bulkPaymentStatus === true) {
+      return updateOrdersPaymentStatusBulk(
+        request,
+        body.orderIds,
+        body.paymentStatus,
         ownerScopeUserId,
         userIdForRateLimit,
       );
@@ -610,10 +802,15 @@ export async function updateOrderHandler(request: NextRequest) {
 
         const marketplaceUserId = parseMarketplaceUserIdFromBuyerId(updated.buyerId);
         if (marketplaceUserId != null) {
+          const returnCreditAmount = decimalToNumber(updated.returnCreditAmount);
+          const orderTotal = decimalToNumber(updated.totalAmount);
           scheduleReturnItemsReceivedNotification({
             marketplaceUserId,
             orderId: updated.orderId,
             orderStatus: String(updated.orderStatus),
+            returnCreditAmount: returnCreditAmount > 0 ? returnCreditAmount : null,
+            nettAfterReturn:
+              returnCreditAmount > 0 ? Math.max(0, orderTotal - returnCreditAmount) : null,
           });
         }
 
@@ -820,8 +1017,16 @@ export async function updateOrderHandler(request: NextRequest) {
       }
     }
 
-    // Skip orderId requirement for archive/unarchive/cancel operations
-    if (!body.orderId && !body.archive && !body.unarchive && !body.cancel && !Array.isArray(body.archiveOrderIds)) {
+    // Skip orderId requirement for archive/unarchive/cancel/bulk operations
+    if (
+      !body.orderId &&
+      !body.archive &&
+      !body.unarchive &&
+      !body.cancel &&
+      !body.bulkOrderStatus &&
+      !body.bulkPaymentStatus &&
+      !Array.isArray(body.archiveOrderIds)
+    ) {
       return NextResponse.json(
         { error: 'Missing orderId' },
         { status: 400, headers }

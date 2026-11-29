@@ -2138,7 +2138,18 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                       return (
                         <tr key={`${row.id ?? 'r'}-${row.orderNo}-${idx}`} className="whitespace-nowrap border-b last:border-b-0">
                           <td className="py-2 px-3 font-medium text-black">{idx + 1}</td>
-                          <td className="py-2 px-3 text-black">{row.orderNo || '—'}</td>
+                          <td className="py-2 px-3 text-black">
+                            {row.orderNo ? (
+                              <Link
+                                href={`/orders/details/${encodeURIComponent(row.orderNo)}`}
+                                className="font-medium text-[#0a61d7] hover:underline"
+                              >
+                                {row.orderNo}
+                              </Link>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className="py-2 px-3 text-black">
                             <div className="font-medium">{row.product || '—'}</div>
                             {row.variantName ? (

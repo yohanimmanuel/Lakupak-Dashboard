@@ -62,7 +62,10 @@ export const fetchMobileOrders = async (args: {
           }
         }
       },
-      returnRequests: true
+      returnRequests: {
+        orderBy: { createdAt: 'desc' },
+        include: { items: true },
+      },
     }
   });
   
@@ -116,6 +119,8 @@ export const fetchMobileOrders = async (args: {
       returnCollectedAt: order.returnCollectedAt?.toISOString() ?? null,
       returnItemsReceivedAt: order.returnItemsReceivedAt?.toISOString() ?? null,
       returnPod: order.returnPod ?? null,
+      returnCreditAmount:
+        order.returnCreditAmount != null ? parseMoney(order.returnCreditAmount) : null,
       seller: distributorUser
         ? {
             name:
@@ -133,7 +138,7 @@ export const fetchMobileOrders = async (args: {
           }
         : null,
       orderItems: orderItems,
-      returnRequests: (order.returnRequests ?? []).map((rr: { id: number; orderId: string; marketplaceUserId: number; reason: string; reasonDetail: string | null; imageUrls: string[]; status: string; createdAt: Date; updatedAt: Date }) => ({
+      returnRequests: (order.returnRequests ?? []).map((rr) => ({
         id: rr.id,
         orderId: rr.orderId,
         marketplaceUserId: rr.marketplaceUserId,
@@ -141,6 +146,20 @@ export const fetchMobileOrders = async (args: {
         reasonDetail: rr.reasonDetail,
         imageUrls: rr.imageUrls ?? [],
         status: rr.status,
+        creditAmount: rr.creditAmount != null ? parseMoney(rr.creditAmount) : null,
+        items: (rr.items ?? []).map((item) => ({
+          id: item.id,
+          orderItemId: item.orderItemId ?? null,
+          productId: item.productId ?? null,
+          productNameSnapshot: item.productNameSnapshot,
+          variantNameSnapshot: item.variantNameSnapshot ?? null,
+          productSkuSnapshot: item.productSkuSnapshot ?? null,
+          packageType: item.packageType ?? null,
+          piecesPerPackage: Math.max(1, Number(item.piecesPerPackage) || 1),
+          quantityReturned: Math.max(0, Number(item.quantityReturned) || 0),
+          unitPriceSnapshot: parseMoney(item.unitPriceSnapshot),
+          lineCreditAmount: parseMoney(item.lineCreditAmount),
+        })),
         createdAt: rr.createdAt?.toISOString() ?? null,
         updatedAt: rr.updatedAt?.toISOString() ?? null,
       })),
