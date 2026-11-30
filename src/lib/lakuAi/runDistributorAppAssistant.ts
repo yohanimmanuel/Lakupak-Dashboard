@@ -29,8 +29,10 @@ import {
   type ProspectFormFill,
 } from '@/lib/salesJobs/placesProspecting';
 import {
+  messageEditsBuyer,
   parseCreateProspectFromAssistant,
   runCreateProspectFromAssistant,
+  runEditBuyerFromAssistant,
   stripCreateProspectJson,
 } from '@/lib/lakuAi/createDescribedProspect';
 import {
@@ -316,6 +318,9 @@ export async function runDistributorAppAssistant(input: {
     'Required: name (or owner), phone, address. Optional: storeName (defaults to name), businessType (market segment label such as Retailer GT — free text), email, region, notes, customerNumber.',
     'Do NOT invent missing phone or address. If those are missing, ask for them and do not emit createProspect yet.',
     'After createProspect, the server only prepares Fill form fields. Nothing is saved until the user opens the buyer form and clicks Save. Confirm the proposed fields in plain language. Do not invent or quote a buyer ID. Do not say the prospect was already saved.',
+    'EDIT AN EXISTING BUYER (fill form only — do not save):',
+    'When the user asks to change an existing buyer, such as their market segment, emit nothing extra and do not ask for the phone or address. Those are already on the buyer. The server finds the buyer and prepares Fill form fields.',
+    'Name the buyer by store or owner, and name the new segment with their words, for example Retail GT. Do not invent a segment that is not already in their market segment list.',
     'BUYER PROSPECTING VIA CLIENTS (Google Places — list only):',
     'When the user asks to find, search, list, or get more retailers/outlets/warung/minimarket/restaurants near a place or matching a buyer persona (without giving one specific person to save), end with BOTH {"plan":null} AND a placesSearch object in one JSON blob, for example:',
     '{"plan":null,"placesSearch":{"buyerType":"minimarket","region":"Bandung","notes":"dekat sekolah","create":false,"pageSize":15}}',
@@ -567,12 +572,21 @@ export async function runDistributorAppAssistant(input: {
     let offerFills: OfferFormFill[] = [];
     const historyRows = history.map((row) => ({ role: row.role, content: row.content }));
     const parsedProduct = !input.onCanvas ? parseCreateProductFromAssistant(raw) : null;
-    const offerEdit = !input.onCanvas && messageEditsOffer(message, historyRows);
+    const buyerEdit = !input.onCanvas && messageEditsBuyer(message, historyRows);
+    const offerEdit = !input.onCanvas && !buyerEdit && messageEditsOffer(message, historyRows);
     const productTurn =
-      !input.onCanvas && !offerEdit && (Boolean(parsedProduct) || messageNeedsProductFill(message, historyRows));
+      !input.onCanvas &&
+      !buyerEdit &&
+      !offerEdit &&
+      (Boolean(parsedProduct) || messageNeedsProductFill(message, historyRows));
     const describedOffer = !input.onCanvas && !productTurn ? parseCreateOfferFromAssistant(raw) : null;
     const userText = [...historyRows.filter((row) => row.role === 'user').map((row) => row.content), message].join('\n');
-    if (productTurn) {
+    if (buyerEdit) {
+      const edited = await runEditBuyerFromAssistant(input.userId, locale, message);
+      prospectFill = edited.prospectFill;
+      prospectFills = edited.prospectFills;
+      reply = edited.reply;
+    } else if (productTurn) {
       const resolved = await resolveDescribedProduct(input.userId, locale, historyRows, message, parsedProduct);
       if (resolved?.kind === 'fill') {
         const created = runCreateProductFromAssistant(locale, resolved.fill);

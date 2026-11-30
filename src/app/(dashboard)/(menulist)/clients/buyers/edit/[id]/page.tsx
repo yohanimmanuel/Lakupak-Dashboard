@@ -83,7 +83,7 @@ export default function EditBuyerPage() {
       businessType: mapped.businessType || base.businessType,
       notes: mapped.notes || base.notes,
       email: mapped.email || base.email,
-      status: mapped.status || base.status,
+      status: base.status,
     };
   }, []);
 
