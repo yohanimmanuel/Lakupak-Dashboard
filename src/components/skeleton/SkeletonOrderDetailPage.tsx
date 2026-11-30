@@ -161,6 +161,41 @@ export function SkeletonOrderDetailPage() {
               </div>
             </div>
           </div>
+
+          {/* Row 4: Return information */}
+          <div className="mt-4 rounded-lg border border-[#e6e6e6] p-4">
+            <Skeleton className="h-5 w-40 mb-3" />
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-56 max-w-[60%]" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-3 w-40" />
+              <div className="flex flex-wrap gap-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16 w-16 rounded-md" />
+                ))}
+              </div>
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-3 pb-2 border-b border-[#e6e6e6]">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Skeleton key={i} className="h-3 flex-1 min-w-[3rem]" />
+                  ))}
+                </div>
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 py-2">
+                    {Array.from({ length: 5 }).map((_, j) => (
+                      <Skeleton key={j} className="h-3 flex-1 min-w-[3rem]" />
+                    ))}
+                  </div>
+                ))}
+                <div className="flex items-center justify-between pt-2">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

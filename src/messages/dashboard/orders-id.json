@@ -314,6 +314,7 @@
     },
     "return": {
       "title": "Informasi pengembalian",
+      "empty": "Belum ada pengembalian. Permintaan retur akan muncul di sini.",
       "reasonLabel": "Alasan {index}: {reason}",
       "evidenceAlt": "Bukti pengembalian {index}",
       "accept": "Terima pengembalian",

@@ -314,6 +314,7 @@
     },
     "return": {
       "title": "Return information",
+      "empty": "No returns yet. Return requests will show here.",
       "reasonLabel": "Reason {index}: {reason}",
       "evidenceAlt": "Return evidence {index}",
       "accept": "Accept return",

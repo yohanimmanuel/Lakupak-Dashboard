@@ -743,7 +743,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
               <p className="text-xs font-medium text-gray-600 mt-1 italic">{tDetails('updatesStatus.notePrefix')} {committedFields.deliveryNote}</p>
             </div>
 
-            {/* Proof of Delivery / Cancellation / Return */}
+            {/* Proof of Delivery / Cancellation */}
             {(() => {
               if (orderStatus === 'Failed') {
                 const raw = order.cancellationReason || '';
@@ -807,368 +807,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                 );
               }
 
-              if (
-                (order.returnRequests && order.returnRequests.length > 0) ||
-                (orderStatus === 'Returned' && hasAcceptedReturnRequest)
-              ) {
-                return (
-                  <div className="mb-4 p-4 rounded-lg border bg-gray-50 border-[#e6e6e6]">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="text-sm font-semibold text-black">{tDetails('return.title')}</div>
-                      {returnRequestsList.length > 1 ? (
-                        <span className="text-xs text-gray-500">
-                          {tDetails('orderSummary.pageOf', {
-                            current: safeReturnRequestPage,
-                            total: totalReturnRequestPages,
-                          })}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="text-xs text-gray-700 space-y-3">
-                      {pagedReturnRequests.map((rr, index) => (
-                        <div key={rr.id ?? `${safeReturnRequestPage}-${index}`} className="border border-gray-200 rounded-lg p-2 mb-1">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-medium text-gray-900">
-                              {tDetails('return.reasonLabel', {
-                                index: returnRequestStartIndex + index + 1,
-                                reason: translateReturnReason(rr.reason) + (rr.reasonDetail ? ` — ${rr.reasonDetail}` : ''),
-                              })}
-                            </span>
-                            <span
-                              className={`px-2 py-1 rounded-full text-[10px] font-semibold ${
-                                rr.status === 'Accepted'
-                                  ? 'bg-green-100 text-green-700'
-                                  : rr.status === 'Rejected'
-                                  ? 'bg-red-100 text-red-700'
-                                  : 'bg-yellow-100 text-yellow-700'
-                              }`}
-                            >
-                              {tShared.has(`returnRequestStatus.${rr.status}`)
-                                ? tShared(`returnRequestStatus.${rr.status}`)
-                                : rr.status}
-                            </span>
-                          </div>
-                          <p className="text-gray-500 mb-1">
-                            {new Date(rr.createdAt).toLocaleString()}
-                          </p>
-                          {rr.imageUrls && rr.imageUrls.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mt-1">
-                              {rr.imageUrls.slice(0, 5).map((url, imgIdx) => (
-                                <a
-                                  key={`${rr.id}-${imgIdx}`}
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="block w-16 h-16 rounded-md overflow-hidden border border-gray-200"
-                                >
-                                  <img
-                                    src={url}
-                                    alt={tDetails('return.evidenceAlt', { index: imgIdx + 1 })}
-                                    className="w-full h-full object-cover"
-                                  />
-                                </a>
-                              ))}
-                            </div>
-                          )}
-                          {rr.items && rr.items.length > 0 && (
-                            <div className="mt-3 overflow-x-auto">
-                              <table className="w-full text-[11px]">
-                                <thead>
-                                  <tr className="border-b border-[#e6e6e6] text-gray-500">
-                                    <th className="py-1.5 text-left font-medium uppercase">
-                                      {tDetails('return.itemsTable.product')}
-                                    </th>
-                                    <th className="py-1.5 text-left font-medium uppercase">
-                                      {tDetails('return.itemsTable.stockType')}
-                                    </th>
-                                    <th className="py-1.5 text-left font-medium uppercase">
-                                      {tDetails('return.itemsTable.qty')}
-                                    </th>
-                                    <th className="py-1.5 text-left font-medium uppercase">
-                                      {tDetails('return.itemsTable.unitPrice')}
-                                    </th>
-                                    <th className="py-1.5 text-right font-medium uppercase">
-                                      {tDetails('return.itemsTable.credit')}
-                                    </th>
-                                  </tr>
-                                </thead>
-                                <tbody className="text-black">
-                                  {rr.items.map((item) => (
-                                    <tr key={item.id} className="border-b border-[#e6e6e6]">
-                                      <td className="py-1.5">
-                                        <span className="font-medium">{item.productNameSnapshot}</span>
-                                        {item.variantNameSnapshot ? (
-                                          <span className="block text-gray-500">{item.variantNameSnapshot}</span>
-                                        ) : null}
-                                      </td>
-                                      <td className="py-1.5">{item.packageType || '—'}</td>
-                                      <td className="py-1.5">{item.quantityReturned}</td>
-                                      <td className="py-1.5">{formatMoney(item.unitPriceSnapshot)}</td>
-                                      <td className="py-1.5 text-right font-medium">
-                                        {formatMoney(item.lineCreditAmount)}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                              {(rr.creditAmount != null ||
-                                rr.items.reduce((sum, row) => sum + (Number(row.lineCreditAmount) || 0), 0) >
-                                  0) && (
-                                <div className="mt-2 flex justify-between text-xs font-semibold text-black">
-                                  <span>{tDetails('return.creditTotal')}</span>
-                                  <span>
-                                    {formatMoney(
-                                      rr.creditAmount != null
-                                        ? Number(rr.creditAmount)
-                                        : rr.items.reduce(
-                                            (sum, row) => sum + (Number(row.lineCreditAmount) || 0),
-                                            0,
-                                          ),
-                                    )}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-
-                      {totalReturnRequestPages > 1 && (
-                        <div className="flex justify-center items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setReturnRequestPage((prev) => Math.max(1, Math.min(prev, totalReturnRequestPages) - 1))
-                            }
-                            disabled={safeReturnRequestPage === 1}
-                            className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {tDetails('orderSummary.previous')}
-                          </button>
-                          <span className="text-xs text-gray-600">
-                            {tDetails('orderSummary.pageOf', {
-                              current: safeReturnRequestPage,
-                              total: totalReturnRequestPages,
-                            })}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setReturnRequestPage((prev) =>
-                                Math.min(totalReturnRequestPages, Math.min(prev, totalReturnRequestPages) + 1),
-                              )
-                            }
-                            disabled={safeReturnRequestPage === totalReturnRequestPages}
-                            className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {tDetails('orderSummary.next')}
-                          </button>
-                        </div>
-                      )}
-
-                      {visiblePendingReturnRequest && (
-                        <div className="mt-3 flex gap-2">
-                          <button
-                            onClick={async () => {
-                              if (!visiblePendingReturnRequest?.id || !user?.id || isProcessingReturn) return;
-                              setIsProcessingReturn(true);
-                              try {
-                                const res = await fetch('/api/orders', {
-                                  method: 'PUT',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({
-                                    returnRequestId: visiblePendingReturnRequest.id,
-                                    returnRequestStatus: 'Accepted',
-                                    userId: user.id,
-                                  }),
-                                });
-                                if (!res.ok) {
-                                  const text = await res.text().catch(() => '');
-                                  alert(tDetails('alerts.acceptReturnFailed', { detail: text || String(res.status) }));
-                                  return;
-                                }
-                                const updated = await res.json().catch(() => null);
-                                if (updated?.status === 'Accepted') {
-                                  // Optimistically reflect in UI
-                                  visiblePendingReturnRequest.status = 'Accepted';
-                                  setOrderStatus('Returned');
-                                }
-                                window.location.reload();
-                              } catch (err) {
-                                alert(tDetails('alerts.acceptReturnRetry'));
-                              } finally {
-                                setIsProcessingReturn(false);
-                              }
-                            }}
-                            disabled={isProcessingReturn}
-                            className={`px-3 py-1 rounded-md text-white text-xs font-semibold ${
-                              isProcessingReturn
-                                ? 'bg-green-400 cursor-not-allowed opacity-70'
-                                : 'bg-green-600 hover:bg-green-700'
-                            }`}
-                          >
-                            {isProcessingReturn ? tDetails('return.processing') : tDetails('return.accept')}
-                          </button>
-                          <button
-                            onClick={async () => {
-                              if (!visiblePendingReturnRequest?.id || !user?.id || isProcessingReturn) return;
-                              setIsProcessingReturn(true);
-                              try {
-                                const res = await fetch('/api/orders', {
-                                  method: 'PUT',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({
-                                    returnRequestId: visiblePendingReturnRequest.id,
-                                    returnRequestStatus: 'Rejected',
-                                    userId: user.id,
-                                  }),
-                                });
-                                if (!res.ok) {
-                                  const text = await res.text().catch(() => '');
-                                  alert(tDetails('alerts.rejectReturnFailed', { detail: text || String(res.status) }));
-                                  return;
-                                }
-                                const updated = await res.json().catch(() => null);
-                                if (updated?.status === 'Rejected') {
-                                  visiblePendingReturnRequest.status = 'Rejected';
-                                }
-                                window.location.reload();
-                              } catch (err) {
-                                alert(tDetails('alerts.rejectReturnRetry'));
-                              } finally {
-                                setIsProcessingReturn(false);
-                              }
-                            }}
-                            disabled={isProcessingReturn}
-                            className={`px-3 py-1 rounded-md text-white text-xs font-semibold ${
-                              isProcessingReturn
-                                ? 'bg-red-400 cursor-not-allowed opacity-70'
-                                : 'bg-red-600 hover:bg-red-700'
-                            }`}
-                          >
-                            {isProcessingReturn ? tDetails('return.processing') : tDetails('return.reject')}
-                          </button>
-                        </div>
-                      )}
-
-                      {orderStatus === 'Returned' && hasAcceptedReturnRequest && (
-                        <div className="mt-4 pt-4 border-t border-gray-200">
-                          <div className="text-sm font-semibold text-black mb-2">
-                            {tDetails('return.itemsReceivedTitle')}
-                          </div>
-                          {returnItemsReceivedAt ? (
-                            <p className="text-xs text-green-700 font-medium">
-                              {tDetails('return.itemsReceivedConfirmed', {
-                                date: new Date(returnItemsReceivedAt).toLocaleString(),
-                              })}
-                            </p>
-                          ) : orderWithReturnFlow.fleetId && !orderWithReturnFlow.returnCollectedAt ? (
-                            <p className="text-xs text-amber-700">
-                              {tDetails('return.itemsReceivedWaitingDriver')}
-                            </p>
-                          ) : (
-                            <>
-                              <p className="text-xs text-gray-700 mb-2">
-                                {tDetails('return.itemsReceivedQuestion')}
-                              </p>
-                              <button
-                                type="button"
-                                disabled={!canConfirmReturnItemsReceived || isConfirmingReturnReceived}
-                                onClick={async () => {
-                                  if (!user?.id || isConfirmingReturnReceived) return;
-                                  setIsConfirmingReturnReceived(true);
-                                  try {
-                                    const res = await fetch('/api/orders', {
-                                      method: 'PUT',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({
-                                        orderId: order.orderId,
-                                        confirmReturnItemsReceived: true,
-                                        userId: user.id,
-                                      }),
-                                    });
-                                    if (!res.ok) {
-                                      const text = await res.text().catch(() => '');
-                                      alert(
-                                        tDetails('return.itemsReceivedFailed', {
-                                          detail: text || String(res.status),
-                                        }),
-                                      );
-                                      return;
-                                    }
-                                    const data = await res.json().catch(() => null);
-                                    const confirmedAt = data?.order?.returnItemsReceivedAt;
-                                    if (confirmedAt) {
-                                      setReturnItemsReceivedAt(confirmedAt);
-                                    } else {
-                                      window.location.reload();
-                                    }
-                                  } catch {
-                                    alert(tDetails('return.itemsReceivedFailed', { detail: '' }));
-                                  } finally {
-                                    setIsConfirmingReturnReceived(false);
-                                  }
-                                }}
-                                className={`px-3 py-1.5 rounded-md text-white text-xs font-semibold ${
-                                  isConfirmingReturnReceived
-                                    ? 'bg-[#0a61d7]/60 cursor-not-allowed'
-                                    : 'bg-[#0a61d7] hover:bg-[#084ba6]'
-                                }`}
-                              >
-                                {isConfirmingReturnReceived
-                                  ? tDetails('return.processing')
-                                  : tDetails('return.itemsReceivedConfirm')}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
-
-                    {isSellerDistributorDelivery && committedFields.pod && (
-                      <div className="mt-4 pt-4 border-t border-gray-200">
-                        <div className="text-sm font-semibold text-black mb-2">{tDetails('pod.title')}</div>
-                        {String(committedFields.pod).startsWith('data:') ? (
-                          <button
-                            type="button"
-                            className="inline-block px-3 py-2 text-xs font-semibold text-white bg-[#0a61d7] rounded-lg hover:bg-[#084ba6]"
-                            onClick={() => setShowPodPreview(true)}
-                          >
-                            {tDetails('pod.view')}
-                          </button>
-                        ) : (
-                          <a
-                            href={committedFields.pod as string}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block px-3 py-2 text-xs font-semibold text-white bg-[#0a61d7] rounded-lg hover:bg-[#084ba6]"
-                          >
-                            {tDetails('pod.view')}
-                          </a>
-                        )}
-                      </div>
-                    )}
-                    {isSellerDistributorDelivery &&
-                      !committedFields.pod &&
-                      (POD_TRACKING_STATUSES as readonly string[]).includes(orderStatus) && (
-                        <div className="mt-4 pt-4 border-t border-dashed border-gray-200 text-xs text-gray-600">
-                          {tDetails.rich('pod.missingInline', {
-                            edit: (chunks) => <span className="font-semibold">{chunks}</span>,
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              }
-
-              if (
-                isSellerDistributorDelivery &&
-                committedFields.pod &&
-                !(
-                  (order.returnRequests && order.returnRequests.length > 0) ||
-                  (orderStatus === 'Returned' && hasAcceptedReturnRequest)
-                )
-              ) {
+              if (isSellerDistributorDelivery && committedFields.pod) {
                 return (
                   <div className="mb-4">
                     <div className="text-sm font-semibold text-black mb-2">{tDetails('pod.title')}</div>
@@ -1505,6 +1144,329 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                 </div>
               )}
           </div>
+        </div>
+
+        {/* Dedicated Return information section */}
+        <div className="mt-4 bg-white rounded-lg border border-[#e6e6e6] p-4">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-md font-semibold text-black">{tDetails('return.title')}</h2>
+            {returnRequestsList.length > 1 ? (
+              <span className="text-xs text-gray-500">
+                {tDetails('orderSummary.pageOf', {
+                  current: safeReturnRequestPage,
+                  total: totalReturnRequestPages,
+                })}
+              </span>
+            ) : null}
+          </div>
+
+          {returnRequestsList.length === 0 &&
+          !(orderStatus === 'Returned' && hasAcceptedReturnRequest) ? (
+            <p className="text-sm text-gray-500">{tDetails('return.empty')}</p>
+          ) : (
+            <div className="text-xs text-gray-700 space-y-3">
+              {pagedReturnRequests.map((rr, index) => (
+                <div
+                  key={rr.id ?? `${safeReturnRequestPage}-${index}`}
+                  className="border border-gray-200 rounded-lg bg-gray-50 p-3"
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-medium text-gray-900">
+                      {tDetails('return.reasonLabel', {
+                        index: returnRequestStartIndex + index + 1,
+                        reason:
+                          translateReturnReason(rr.reason) +
+                          (rr.reasonDetail ? ` — ${rr.reasonDetail}` : ''),
+                      })}
+                    </span>
+                    <span
+                      className={`px-2 py-1 rounded-full text-[10px] font-semibold ${
+                        rr.status === 'Accepted'
+                          ? 'bg-green-100 text-green-700'
+                          : rr.status === 'Rejected'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-yellow-100 text-yellow-700'
+                      }`}
+                    >
+                      {tShared.has(`returnRequestStatus.${rr.status}`)
+                        ? tShared(`returnRequestStatus.${rr.status}`)
+                        : rr.status}
+                    </span>
+                  </div>
+                  <p className="text-gray-500 mb-1">{new Date(rr.createdAt).toLocaleString()}</p>
+                  {rr.imageUrls && rr.imageUrls.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {rr.imageUrls.slice(0, 5).map((url, imgIdx) => (
+                        <a
+                          key={`${rr.id}-${imgIdx}`}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block w-16 h-16 rounded-md overflow-hidden border border-gray-200"
+                        >
+                          <img
+                            src={url}
+                            alt={tDetails('return.evidenceAlt', { index: imgIdx + 1 })}
+                            className="w-full h-full object-cover"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {rr.items && rr.items.length > 0 && (
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full text-[11px]">
+                        <thead>
+                          <tr className="border-b border-[#e6e6e6] text-gray-500">
+                            <th className="py-1.5 text-left font-medium uppercase">
+                              {tDetails('return.itemsTable.product')}
+                            </th>
+                            <th className="py-1.5 text-left font-medium uppercase">
+                              {tDetails('return.itemsTable.stockType')}
+                            </th>
+                            <th className="py-1.5 text-left font-medium uppercase">
+                              {tDetails('return.itemsTable.qty')}
+                            </th>
+                            <th className="py-1.5 text-left font-medium uppercase">
+                              {tDetails('return.itemsTable.unitPrice')}
+                            </th>
+                            <th className="py-1.5 text-right font-medium uppercase">
+                              {tDetails('return.itemsTable.credit')}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="text-black">
+                          {rr.items.map((item) => (
+                            <tr key={item.id} className="border-b border-[#e6e6e6]">
+                              <td className="py-1.5">
+                                <span className="font-medium">{item.productNameSnapshot}</span>
+                                {item.variantNameSnapshot ? (
+                                  <span className="block text-gray-500">{item.variantNameSnapshot}</span>
+                                ) : null}
+                              </td>
+                              <td className="py-1.5">{item.packageType || '—'}</td>
+                              <td className="py-1.5">{item.quantityReturned}</td>
+                              <td className="py-1.5">{formatMoney(item.unitPriceSnapshot)}</td>
+                              <td className="py-1.5 text-right font-medium">
+                                {formatMoney(item.lineCreditAmount)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {(rr.creditAmount != null ||
+                        rr.items.reduce((sum, row) => sum + (Number(row.lineCreditAmount) || 0), 0) >
+                          0) && (
+                        <div className="mt-2 flex justify-between text-xs font-semibold text-black">
+                          <span>{tDetails('return.creditTotal')}</span>
+                          <span>
+                            {formatMoney(
+                              rr.creditAmount != null
+                                ? Number(rr.creditAmount)
+                                : rr.items.reduce(
+                                    (sum, row) => sum + (Number(row.lineCreditAmount) || 0),
+                                    0,
+                                  ),
+                            )}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {totalReturnRequestPages > 1 && (
+                <div className="flex justify-center items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReturnRequestPage((prev) => Math.max(1, Math.min(prev, totalReturnRequestPages) - 1))
+                    }
+                    disabled={safeReturnRequestPage === 1}
+                    className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {tDetails('orderSummary.previous')}
+                  </button>
+                  <span className="text-xs text-gray-600">
+                    {tDetails('orderSummary.pageOf', {
+                      current: safeReturnRequestPage,
+                      total: totalReturnRequestPages,
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReturnRequestPage((prev) =>
+                        Math.min(totalReturnRequestPages, Math.min(prev, totalReturnRequestPages) + 1),
+                      )
+                    }
+                    disabled={safeReturnRequestPage === totalReturnRequestPages}
+                    className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {tDetails('orderSummary.next')}
+                  </button>
+                </div>
+              )}
+
+              {visiblePendingReturnRequest && (
+                <div className="mt-1 flex gap-2">
+                  <button
+                    onClick={async () => {
+                      if (!visiblePendingReturnRequest?.id || !user?.id || isProcessingReturn) return;
+                      setIsProcessingReturn(true);
+                      try {
+                        const res = await fetch('/api/orders', {
+                          method: 'PUT',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            returnRequestId: visiblePendingReturnRequest.id,
+                            returnRequestStatus: 'Accepted',
+                            userId: user.id,
+                          }),
+                        });
+                        if (!res.ok) {
+                          const text = await res.text().catch(() => '');
+                          alert(tDetails('alerts.acceptReturnFailed', { detail: text || String(res.status) }));
+                          return;
+                        }
+                        const updated = await res.json().catch(() => null);
+                        if (updated?.status === 'Accepted') {
+                          visiblePendingReturnRequest.status = 'Accepted';
+                          setOrderStatus('Returned');
+                        }
+                        window.location.reload();
+                      } catch {
+                        alert(tDetails('alerts.acceptReturnRetry'));
+                      } finally {
+                        setIsProcessingReturn(false);
+                      }
+                    }}
+                    disabled={isProcessingReturn}
+                    className={`px-3 py-1 rounded-md text-white text-xs font-semibold ${
+                      isProcessingReturn
+                        ? 'bg-green-400 cursor-not-allowed opacity-70'
+                        : 'bg-green-600 hover:bg-green-700'
+                    }`}
+                  >
+                    {isProcessingReturn ? tDetails('return.processing') : tDetails('return.accept')}
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!visiblePendingReturnRequest?.id || !user?.id || isProcessingReturn) return;
+                      setIsProcessingReturn(true);
+                      try {
+                        const res = await fetch('/api/orders', {
+                          method: 'PUT',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            returnRequestId: visiblePendingReturnRequest.id,
+                            returnRequestStatus: 'Rejected',
+                            userId: user.id,
+                          }),
+                        });
+                        if (!res.ok) {
+                          const text = await res.text().catch(() => '');
+                          alert(tDetails('alerts.rejectReturnFailed', { detail: text || String(res.status) }));
+                          return;
+                        }
+                        const updated = await res.json().catch(() => null);
+                        if (updated?.status === 'Rejected') {
+                          visiblePendingReturnRequest.status = 'Rejected';
+                        }
+                        window.location.reload();
+                      } catch {
+                        alert(tDetails('alerts.rejectReturnRetry'));
+                      } finally {
+                        setIsProcessingReturn(false);
+                      }
+                    }}
+                    disabled={isProcessingReturn}
+                    className={`px-3 py-1 rounded-md text-white text-xs font-semibold ${
+                      isProcessingReturn
+                        ? 'bg-red-400 cursor-not-allowed opacity-70'
+                        : 'bg-red-600 hover:bg-red-700'
+                    }`}
+                  >
+                    {isProcessingReturn ? tDetails('return.processing') : tDetails('return.reject')}
+                  </button>
+                </div>
+              )}
+
+              {orderStatus === 'Returned' && hasAcceptedReturnRequest && (
+                <div className="mt-2 pt-3 border-t border-gray-200">
+                  <div className="text-sm font-semibold text-black mb-2">
+                    {tDetails('return.itemsReceivedTitle')}
+                  </div>
+                  {returnItemsReceivedAt ? (
+                    <p className="text-xs text-green-700 font-medium">
+                      {tDetails('return.itemsReceivedConfirmed', {
+                        date: new Date(returnItemsReceivedAt).toLocaleString(),
+                      })}
+                    </p>
+                  ) : orderWithReturnFlow.fleetId && !orderWithReturnFlow.returnCollectedAt ? (
+                    <p className="text-xs text-amber-700">
+                      {tDetails('return.itemsReceivedWaitingDriver')}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-gray-700 mb-2">
+                        {tDetails('return.itemsReceivedQuestion')}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={!canConfirmReturnItemsReceived || isConfirmingReturnReceived}
+                        onClick={async () => {
+                          if (!user?.id || isConfirmingReturnReceived) return;
+                          setIsConfirmingReturnReceived(true);
+                          try {
+                            const res = await fetch('/api/orders', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                orderId: order.orderId,
+                                confirmReturnItemsReceived: true,
+                                userId: user.id,
+                              }),
+                            });
+                            if (!res.ok) {
+                              const text = await res.text().catch(() => '');
+                              alert(
+                                tDetails('return.itemsReceivedFailed', {
+                                  detail: text || String(res.status),
+                                }),
+                              );
+                              return;
+                            }
+                            const data = await res.json().catch(() => null);
+                            const confirmedAt = data?.order?.returnItemsReceivedAt;
+                            if (confirmedAt) {
+                              setReturnItemsReceivedAt(confirmedAt);
+                            } else {
+                              window.location.reload();
+                            }
+                          } catch {
+                            alert(tDetails('return.itemsReceivedFailed', { detail: '' }));
+                          } finally {
+                            setIsConfirmingReturnReceived(false);
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-md text-white text-xs font-semibold ${
+                          isConfirmingReturnReceived
+                            ? 'bg-[#0a61d7]/60 cursor-not-allowed'
+                            : 'bg-[#0a61d7] hover:bg-[#084ba6]'
+                        }`}
+                      >
+                        {isConfirmingReturnReceived
+                          ? tDetails('return.processing')
+                          : tDetails('return.itemsReceivedConfirm')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
       
