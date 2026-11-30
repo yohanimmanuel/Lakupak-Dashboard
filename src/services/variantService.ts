@@ -10,6 +10,94 @@ export interface VariantValidationResult {
   error?: string;
 }
 
+type LoadedVariantProduct = {
+  stockLevels: unknown;
+  variantOptions: VariantOption[];
+};
+
+/** Checks a product already loaded by the caller. Does not open another database connection. */
+export function assessLoadedVariant(
+  product: LoadedVariantProduct | null,
+  productId: string,
+  variantId?: number,
+  orderQuantity?: number,
+  packageQuantity?: number,
+  packageType?: string,
+  piecesPerPackage?: number,
+): VariantValidationResult {
+  if (!product) {
+    return { isValid: false, error: `Product not found: ${productId}` };
+  }
+
+  let targetVariant: VariantOption | null = null;
+  if (variantId) {
+    targetVariant = product.variantOptions.find((v) => v.id === variantId) || null;
+  } else {
+    targetVariant =
+      product.variantOptions.find((v) => v.isActive && v.isDefault) ||
+      product.variantOptions.find((v) => v.isActive) ||
+      product.variantOptions[0] ||
+      null;
+  }
+
+  if (!targetVariant) {
+    return {
+      isValid: false,
+      error: variantId
+        ? `Variant ${variantId} not found for product: ${productId}`
+        : `No active variants found for product: ${productId}`,
+    };
+  }
+
+  if (!targetVariant.isActive) {
+    return { isValid: false, error: `Variant ${targetVariant.variantName} is not active` };
+  }
+
+  const levelMoqs = targetVariant.moqByStockLevel as Record<string, unknown> | null;
+  const configuredLevelMoq = packageType ? levelMoqs?.[packageType] : undefined;
+  if (packageType && piecesPerPackage != null) {
+    const levels = Array.isArray(product.stockLevels) ? product.stockLevels : [];
+    const configured = levels.find(
+      (level) =>
+        level != null &&
+        typeof level === 'object' &&
+        !Array.isArray(level) &&
+        level.name === packageType &&
+        level.piecesPerUnit === piecesPerPackage,
+    );
+    if (levels.length > 0 && !configured) {
+      return { isValid: false, error: 'Selected stock level is no longer available. Please review the order.' };
+    }
+  }
+  if (configuredLevelMoq !== undefined && configuredLevelMoq !== null) {
+    if (typeof configuredLevelMoq !== 'number' || !Number.isSafeInteger(configuredLevelMoq) || configuredLevelMoq < 0) {
+      return { isValid: false, error: 'Invalid stock-level MOQ configuration.' };
+    }
+    if (packageQuantity !== undefined && packageQuantity < Math.max(1, configuredLevelMoq)) {
+      return {
+        isValid: false,
+        error: `Minimum order quantity for ${targetVariant.variantName} is ${Math.max(1, configuredLevelMoq)} ${packageType}.`,
+      };
+    }
+  } else if (targetVariant.moq && orderQuantity !== undefined && orderQuantity < targetVariant.moq) {
+    return {
+      isValid: false,
+      error: `Minimum order quantity for ${targetVariant.variantName} is ${targetVariant.moq} pieces. You ordered ${orderQuantity} pieces.`,
+    };
+  }
+
+  const sellingPriceNum = parsePrice(targetVariant.sellingPrice);
+  return {
+    isValid: true,
+    variant: {
+      sellingPrice: String(sellingPriceNum),
+      moq: targetVariant.moq || undefined,
+      variantName: targetVariant.variantName,
+      isActive: targetVariant.isActive,
+    },
+  };
+}
+
 /**
  * Validate if a variant exists and is active for a product
  * Also validates MOQ (Minimum Order Quantity) for ALL variants
@@ -23,88 +111,19 @@ export const validateVariant = async (
   piecesPerPackage?: number,
 ): Promise<VariantValidationResult> => {
   try {
-    // Get the product with its variant options (new structure)
     const product = await prisma.product.findFirst({
       where: { productId },
-      include: { variantOptions: true, variants: true }
+      include: { variantOptions: true, variants: true },
     });
-
-    if (!product) {
-      return {
-        isValid: false,
-        error: `Product not found: ${productId}`
-      };
-    }
-
-    // Prioritize variantOptions (new structure) over legacy variants
-    let targetVariant: VariantOption | null = null;
-    
-    if (variantId) {
-      targetVariant = product.variantOptions.find(v => v.id === variantId) || null;
-    } else {
-      // Get first active variant, or first default variant, or just first variant
-      targetVariant = product.variantOptions.find(v => v.isActive && v.isDefault) 
-        || product.variantOptions.find(v => v.isActive)
-        || product.variantOptions[0] 
-        || null;
-    }
-
-    if (!targetVariant) {
-      return {
-        isValid: false,
-        error: variantId 
-          ? `Variant ${variantId} not found for product: ${productId}`
-          : `No active variants found for product: ${productId}`
-      };
-    }
-
-    if (!targetVariant.isActive) {
-      return {
-        isValid: false,
-        error: `Variant ${targetVariant.variantName} is not active`
-      };
-    }
-
-    // The catalog's variant-specific MOQ for a selected stock level takes
-    // precedence. Legacy variant MOQ remains the fallback in base pieces.
-    const levelMoqs = targetVariant.moqByStockLevel as Record<string, unknown> | null;
-    const configuredLevelMoq = packageType ? levelMoqs?.[packageType] : undefined;
-    if (packageType && piecesPerPackage != null) {
-      const levels = Array.isArray(product.stockLevels) ? product.stockLevels : [];
-      const configured = levels.find((level) =>
-        level != null && typeof level === 'object' && !Array.isArray(level) &&
-        level.name === packageType && level.piecesPerUnit === piecesPerPackage
-      );
-      if (levels.length > 0 && !configured) {
-        return { isValid: false, error: 'Selected stock level is no longer available. Please review the order.' };
-      }
-    }
-    if (configuredLevelMoq !== undefined && configuredLevelMoq !== null) {
-      if (typeof configuredLevelMoq !== 'number' || !Number.isSafeInteger(configuredLevelMoq) || configuredLevelMoq < 0) {
-        return { isValid: false, error: 'Invalid stock-level MOQ configuration.' };
-      }
-      if (packageQuantity !== undefined && packageQuantity < Math.max(1, configuredLevelMoq)) {
-        return { isValid: false, error: `Minimum order quantity for ${targetVariant.variantName} is ${Math.max(1, configuredLevelMoq)} ${packageType}.` };
-      }
-    } else if (targetVariant.moq && orderQuantity !== undefined && orderQuantity < targetVariant.moq) {
-      return {
-        isValid: false,
-        error: `Minimum order quantity for ${targetVariant.variantName} is ${targetVariant.moq} pieces. You ordered ${orderQuantity} pieces.`
-      };
-    }
-
-    // Convert Decimal sellingPrice to number for the return value
-    const sellingPriceNum = parsePrice(targetVariant.sellingPrice);
-
-    return {
-      isValid: true,
-      variant: {
-        sellingPrice: String(sellingPriceNum), // Convert to string to match expected type
-        moq: targetVariant.moq || undefined,
-        variantName: targetVariant.variantName,
-        isActive: targetVariant.isActive
-      }
-    };
+    return assessLoadedVariant(
+      product,
+      productId,
+      variantId,
+      orderQuantity,
+      packageQuantity,
+      packageType,
+      piecesPerPackage,
+    );
   } catch (error) {
     return {
       isValid: false,

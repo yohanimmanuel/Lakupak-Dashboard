@@ -14,7 +14,7 @@ import {
 import type { OfferValidationResult } from '@/utils/offerValidation';
 import { calculateOrderItemPromotion, resolveMoqInPieces } from '@/utils/promotionUtils';
 import { getOfferForClientAndProduct } from '@/lib/offers/getOfferForClientAndProduct';
-import { validateVariant } from '@/services/variantService';
+import { assessLoadedVariant, validateVariant } from '@/services/variantService';
 import { parsePrice } from '@/utils/currencyUtils';
 import { broadcastOrderUpdate } from '@/utils/websocketBroadcast';
 import { orderCreationRateLimiter, orderQueryRateLimiter } from '@/utils/rateLimiter';
@@ -364,6 +364,7 @@ const ORDER_NOT_EDITABLE = 'ORDER_NOT_EDITABLE';
 async function assertAppendLineOrderable(
   tx: Prisma.TransactionClient,
   args: {
+    product: NonNullable<Parameters<typeof assessLoadedVariant>[0]>;
     productId: string;
     productName: string;
     variantOption: {
@@ -381,7 +382,8 @@ async function assertAppendLineOrderable(
   },
 ) {
   const orderedPieces = args.packageQuantity * args.piecesPerPackage;
-  const variantValidation = await validateVariant(
+  const variantValidation = assessLoadedVariant(
+    args.product,
     args.productId,
     args.variantOption.id,
     orderedPieces,
@@ -596,6 +598,7 @@ async function appendItemsToPendingOrder(params: {
         const packageQuantity = (existing ? decimalToNumber(existing.packageQuantity) : 0) + addedPackages;
         const totalQuantity = packageQuantity * piecesPerPackage;
         await assertAppendLineOrderable(tx, {
+          product,
           productId: product.productId,
           productName: product.name,
           variantOption: {
