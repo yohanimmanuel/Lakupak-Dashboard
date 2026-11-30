@@ -85,12 +85,13 @@ const connectionString =
     ? `${rawDbUrl}${rawDbUrl.includes('?') ? '&' : '?'}statement_cache_size=0`
     : rawDbUrl;
 
-// Connection pool configuration for production security
+// Vercel runs one short-lived instance per request. Supabase's pooler already
+// shares connections, so a local pool of 2–20 connections only adds cold-start delay.
+const onVercel = process.env.VERCEL === '1';
 const pool = new Pool({
   connectionString,
-  // Connection pool limits - right-sized for Render single-instance & Supabase pooler
-  max: parseInt(process.env.DB_POOL_MAX || '10', 10),
-  min: parseInt(process.env.DB_POOL_MIN || '2', 10),
+  max: onVercel ? 1 : parseInt(process.env.DB_POOL_MAX || '10', 10),
+  min: onVercel ? 0 : parseInt(process.env.DB_POOL_MIN || '2', 10),
   // Connection timeout settings - relaxed for better reliability
   connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '15000', 10), // Increased from 10s
   idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '60000', 10), // Increased from 30s to keep connections longer
