@@ -4,6 +4,8 @@ import { createMobileMarketplaceOrders, getMobileMarketplaceOrders, updatePendin
 import { orderCreationRateLimiter, orderQueryRateLimiter } from '@/utils/rateLimiter';
 import { auditOrder } from '@/lib/audit';
 
+export const maxDuration = 30;
+
 
 // GET /api/mobile/orders - Get mobile marketplace user's orders
 export async function GET(request: NextRequest) {

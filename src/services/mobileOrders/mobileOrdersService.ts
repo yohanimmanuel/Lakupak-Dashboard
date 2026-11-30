@@ -726,7 +726,7 @@ async function appendItemsToPendingOrder(params: {
         where: { id: order.id },
         data: { subtotal, totalAmount, totalOrders },
       });
-    });
+    }, { maxWait: 10_000, timeout: 20_000 });
   } catch (error) {
     if (error instanceof Error && error.message === ORDER_NOT_EDITABLE) {
       return NextResponse.json(
@@ -1362,7 +1362,7 @@ export async function createMobileMarketplaceOrders(
             },
           });
         }
-      });
+      }, { maxWait: 10_000, timeout: 20_000 });
       if (usedOfferIds.length > 0) {
         await updateOfferStatusesBasedOnLimits(usedOfferIds);
       }
@@ -1882,7 +1882,7 @@ export async function createMobileMarketplaceOrders(
         }
 
         return createdOrder;
-      });
+      }, { maxWait: 10_000, timeout: 20_000 });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to create order';
       return NextResponse.json({ error: message }, { status: 400, headers });
