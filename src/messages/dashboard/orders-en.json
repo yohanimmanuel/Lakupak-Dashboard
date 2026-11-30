@@ -365,6 +365,7 @@
         "pricePerPackage": "Price/Pckg",
         "totalAmount": "Total Amount"
       },
+      "totalPiecesWithFree": "Total items (ordered + free)",
       "totalPrice": "Total price",
       "returnCredit": "Return credit (money back)",
       "nettAfterReturn": "Nett after return",

@@ -169,7 +169,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
   const user = useUserStore(state => state.user);
   const { tBuyersModal, tBuyersProfile, tShared, tImport, translateStatus } = useClientsTranslations();
   const isEditMode = mode === 'edit';
-
+  
   // Get currency for display - safe to use on both server and client
   const userCurrency = user?.currency || getDefaultCurrency();
   const currencySymbol = getCurrencySymbol(userCurrency);
@@ -1104,7 +1104,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
   // Enhanced form submission
   const handleSubmit = useCallback(async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-
+    
     if (isSubmitting || showSuccessModal) return;
 
     setError('');
@@ -1330,12 +1330,12 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
       }
 
       const routeId = savedBuyer?.buyerId || String(payload.buyerId || '');
-      setShowSuccessModal(true);
-      setTimeout(() => {
-        setShowSuccessModal(false);
+          setShowSuccessModal(true);
+            setTimeout(() => {
+              setShowSuccessModal(false);
         if (routeId) {
           router.push(`/clients/buyers/details/${encodeURIComponent(routeId)}`);
-        } else {
+          } else {
           router.push('/clients/buyers');
         }
       }, 1200);
@@ -1366,7 +1366,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
       return;
     }
     if (uploadingPhoto) return;
-
+    
     setUploadingPhoto(true);
     try {
       const result = await uploadToCloudinaryDirect(file, 'buyers');
@@ -1388,37 +1388,37 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
   useEffect(() => {
     if (!initialData) return;
 
-    const parsedNotes = safeParseJSON(initialData.notes || '', []);
-    const parsedLogistics = safeParseJSON(initialData.logistics || '', {});
-
-    const orderDetails = initialData?.orderDetails ? (() => {
-      try {
-        const parsed = JSON.parse(initialData.orderDetails);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    })() : [];
-
-    const latestOrderDate = getLatestOrderDate(orderDetails);
-
-    setForm({
-      storeName: initialData.storeName && !initialData.storeName.includes('Missing') ? initialData.storeName : '',
-      owner: initialData.owner && !initialData.owner.includes('Missing') ? initialData.owner : '',
-      phone: initialData.phone && !initialData.phone.includes('Missing') ? initialData.phone : '',
-      email: initialData.email && !initialData.email.includes('Missing') ? initialData.email : '',
-      address: initialData.address && !initialData.address.includes('Missing') ? initialData.address : '',
-      businessType: initialData.businessType && !initialData.businessType.includes('Missing') ? initialData.businessType : '',
+      const parsedNotes = safeParseJSON(initialData.notes || '', []);
+      const parsedLogistics = safeParseJSON(initialData.logistics || '', {});
+      
+      const orderDetails = initialData?.orderDetails ? (() => {
+        try {
+          const parsed = JSON.parse(initialData.orderDetails);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      })() : [];
+      
+      const latestOrderDate = getLatestOrderDate(orderDetails);
+      
+              setForm({
+          storeName: initialData.storeName && !initialData.storeName.includes('Missing') ? initialData.storeName : '',
+          owner: initialData.owner && !initialData.owner.includes('Missing') ? initialData.owner : '',
+          phone: initialData.phone && !initialData.phone.includes('Missing') ? initialData.phone : '',
+          email: initialData.email && !initialData.email.includes('Missing') ? initialData.email : '',
+          address: initialData.address && !initialData.address.includes('Missing') ? initialData.address : '',
+          businessType: initialData.businessType && !initialData.businessType.includes('Missing') ? initialData.businessType : '',
       subChannel: initialData.subChannel || '',
       outletExamples: initialData.outletExamples || '',
       status: initialData.status || (isEditMode ? statusOptions[0] : 'Prospect'),
-      createdAt: initialData.createdAt ? new Date(initialData.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-      preferredDays: parsedLogistics.preferredDays && !parsedLogistics.preferredDays.includes('Missing') ? parsedLogistics.preferredDays : '',
-      lastShipment: latestOrderDate || (parsedLogistics.lastShipment && !parsedLogistics.lastShipment.includes('Missing') ? parsedLogistics.lastShipment : ''),
+        createdAt: initialData.createdAt ? new Date(initialData.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                  preferredDays: parsedLogistics.preferredDays && !parsedLogistics.preferredDays.includes('Missing') ? parsedLogistics.preferredDays : '',
+          lastShipment: latestOrderDate || (parsedLogistics.lastShipment && !parsedLogistics.lastShipment.includes('Missing') ? parsedLogistics.lastShipment : ''),
       lastVisit: parsedLogistics.lastVisit && !String(parsedLogistics.lastVisit).includes('Missing') ? String(parsedLogistics.lastVisit) : '',
-      shipmentSuccess: parsedLogistics.shipmentSuccess && !parsedLogistics.shipmentSuccess.includes('Missing') ? parsedLogistics.shipmentSuccess : '',
-      notes: Array.isArray(parsedNotes) ? parsedNotes.join(', ') : '',
-    });
+          shipmentSuccess: parsedLogistics.shipmentSuccess && !parsedLogistics.shipmentSuccess.includes('Missing') ? parsedLogistics.shipmentSuccess : '',
+        notes: Array.isArray(parsedNotes) ? parsedNotes.join(', ') : '',
+      });
     setId(isEditMode ? (initialData.buyerId || generateSecureBuyerId()) : generateSecureBuyerId());
     // Marketplace orders are expanded from immutable OrderItem snapshots by the
     // dedicated hydration effect. Do not overwrite those line-level rows with the
@@ -1445,10 +1445,10 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
       );
     }
     setSelectedOrderRows(new Set());
-    setAvatar(initialData.avatar || '');
-    setValidationErrors({});
-    setError('');
-    setSuccess('');
+      setAvatar(initialData.avatar || '');
+      setValidationErrors({});
+      setError('');
+      setSuccess('');
     setSubmitAttempted(false);
 
     const nextAddress =
@@ -1477,7 +1477,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
             </h1>
           </div>
 
-        </div>
+          </div>
         
         {/* Enhanced Error/Success Messages */}
         {error && (
@@ -1790,19 +1790,19 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
           
           {/* Address + map */}
           <div>
-            <ClientField
-              label={tBuyersModal('address')}
-              value={form.address || ''}
-              onChange={(address) => {
-                setForm((f) => ({ ...f, address }));
-                setValidationErrors((prev) => clearValidationField(prev, 'address'));
-              }}
-              validator={(value) => validateRequiredField(value, tBuyersModal('address'))}
-              submitAttempted={submitAttempted}
-              externalError={validationErrors.address}
-              required
-              rows={3}
-            />
+          <ClientField
+            label={tBuyersModal('address')}
+            value={form.address || ''}
+            onChange={(address) => {
+              setForm((f) => ({ ...f, address }));
+              setValidationErrors((prev) => clearValidationField(prev, 'address'));
+            }}
+            validator={(value) => validateRequiredField(value, tBuyersModal('address'))}
+            submitAttempted={submitAttempted}
+            externalError={validationErrors.address}
+            required
+            rows={3}
+          />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -1957,7 +1957,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                           ) : (
                             <div className="flex min-w-[370px] items-center gap-2">
                               <input
-                                type="number"
+                          type="number"
                                 value={parsedTotal.quantity}
                                 onChange={(event) => handleOrderQuantityChange(idx, event.target.value)}
                                 aria-label="Order quantity"
@@ -2035,8 +2035,8 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                       </td>
                       <td className="py-2 px-3">
                         <div className="flex items-center gap-1">
-                          <button
-                            type="button"
+                        <button 
+                          type="button" 
                             className="rounded-full p-1 font-bold text-[#0a61d7] transition-colors hover:bg-blue-50"
                             onClick={addOrderRow}
                             aria-label={tBuyersModal('addRow')}
@@ -2047,12 +2047,12 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                           <button 
                             type="button" 
                             className="rounded-full p-1 font-bold text-red-500 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50" 
-                            onClick={() => deleteOrderRow(idx)} 
+                          onClick={() => deleteOrderRow(idx)} 
 
-                            aria-label={tBuyersModal('deleteOrderRow', { index: idx + 1 })}
-                          >
+                          aria-label={tBuyersModal('deleteOrderRow', { index: idx + 1 })}
+                        >
                             <Trash className="h-4 w-4" />
-                          </button>
+                        </button>
                         </div>
                       </td>
                     </tr>
@@ -2225,8 +2225,8 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                 })}
               </div>
               <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
+            <button 
+              type="button" 
                   className="rounded-lg p-2 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() => setReturnPage((page) => Math.max(1, page - 1))}
                   disabled={safeReturnPage === 1}
@@ -2255,7 +2255,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                   aria-label={tShared('nextPage')}
                 >
                   <ChevronRight className="h-4 w-4 text-gray-500" />
-                </button>
+            </button>
               </div>
             </div>
           </div>
@@ -2398,27 +2398,27 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
         </form>
         <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
           <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-            <button
-              type="button"
+          <button 
+            type="button" 
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#084ba6] disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto"
-              onClick={handleSubmit}
+            onClick={handleSubmit} 
               disabled={saving || isSubmitting || showSuccessModal}
-            >
-              {saving ? (
-                <>
+          >
+            {saving ? (
+              <>
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  {tBuyersModal('saving')}
-                </>
-              ) : (
+                {tBuyersModal('saving')}
+              </>
+            ) : (
                 <>
                   <Save className="h-4 w-4" />
                   {tBuyersModal('save')}
                 </>
-              )}
-            </button>
-          </div>
+            )}
+          </button>
         </div>
       </div>
+    </div>
 
       {/* Rendered outside the form so the modal's buttons can never submit it. */}
       {showImportOrders && (

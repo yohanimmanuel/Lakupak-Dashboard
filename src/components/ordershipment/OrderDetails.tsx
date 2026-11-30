@@ -110,8 +110,33 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
     setLocalItems(order.orderItems);
   }, [order.orderItems]);
 
+  const lineFreePieces = (item: (typeof localItems)[number]) => {
+    if (!item.offerApplied || !item.promotionDetailsSnapshot) return 0;
+    try {
+      const promoDetails = JSON.parse(item.promotionDetailsSnapshot);
+      const moq = promoDetails.moq || item.moqSnapshot || null;
+      return (
+        calculateOrderItemPromotion(
+          promoDetails,
+          item.packageQuantity || 1,
+          item.piecesPerPackage || 1,
+          moq,
+        )?.freeQty || 0
+      );
+    } catch {
+      return 0;
+    }
+  };
+
   const calculateSubtotal = () =>
     localItems.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+
+  const calculatePiecesWithFree = () =>
+    localItems.reduce((total, item) => {
+      const ordered =
+        Math.max(1, Number(item.packageQuantity) || 1) * Math.max(1, Number(item.piecesPerPackage) || 1);
+      return total + ordered + lineFreePieces(item);
+    }, 0);
 
   const calculateTotalAmount = () =>
     Math.max(
@@ -1084,6 +1109,14 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                   ))}
                 </tbody>
                 <tfoot>
+                  <tr className="border-t border-[#e6e6e6]">
+                    <td colSpan={5} className="py-3 text-sm font-semibold text-gray-900">
+                      {tDetails('orderSummary.totalPiecesWithFree')}
+                    </td>
+                    <td className="py-3 text-right text-sm font-semibold text-gray-900">
+                      {calculatePiecesWithFree()}
+                    </td>
+                  </tr>
                   <tr className="border-t-2 border-gray-300">
                     <td colSpan={5} className="py-3 text-lg font-semibold text-gray-900">
                       {tDetails('orderSummary.totalPrice')}

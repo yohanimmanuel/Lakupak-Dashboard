@@ -63,7 +63,13 @@ function buildOrderItemCreateData(params: {
   orderId: string;
   item: OrderItemInput;
   product: { productId: string; images?: unknown; userId?: number | null };
-  variantOption: { id: number; attributes?: unknown; sellingPrice?: unknown; moq?: number | null };
+  variantOption: {
+    id: number;
+    attributes?: unknown;
+    sellingPrice?: unknown;
+    moq?: number | null;
+    moqByStockLevel?: unknown;
+  };
   piecesPerPackage: number;
   packageQuantity: number;
   variantNameSnapshot: string | null;
@@ -90,6 +96,30 @@ function buildOrderItemCreateData(params: {
   const unitPrice = Math.max(0, Number(resolvedUnitPrice) || 0);
   const pricePerPackage = pricingSource === 'pending' ? 0 : unitPrice * piecesPerPackage;
   const subtotal = pricingSource === 'pending' ? 0 : pricePerPackage * packageQuantity;
+  const rawLevelMoq = variantOption.moqByStockLevel;
+  const moqByStockLevel =
+    rawLevelMoq && typeof rawLevelMoq === 'object' && !Array.isArray(rawLevelMoq)
+      ? (rawLevelMoq as Record<string, number>)
+      : null;
+  const moqPieces = resolveMoqInPieces({
+    packageType: String(item.packageType || 'Pieces'),
+    piecesPerPackage,
+    moqPieces: variantOption.moq,
+    moqByStockLevel,
+  });
+  let promotionDetailsSnapshot: string | null = offerValidation.promotionDetails
+    ? JSON.stringify(offerValidation.promotionDetails)
+    : null;
+  if (promotionDetailsSnapshot && moqPieces != null && moqPieces > 0) {
+    try {
+      const parsed = JSON.parse(promotionDetailsSnapshot) as { moq?: number | null };
+      if (!(Number(parsed.moq) > 0)) {
+        promotionDetailsSnapshot = JSON.stringify({ ...parsed, moq: moqPieces });
+      }
+    } catch {
+      promotionDetailsSnapshot = null;
+    }
+  }
 
   const baseData = {
     orderId,
@@ -121,7 +151,7 @@ function buildOrderItemCreateData(params: {
     discountPercentage: null as number | null,
     discountAmount: null as number | null,
     promotionDetailsSnapshot: null as string | null,
-    moqSnapshot: variantOption.moq || null,
+    moqSnapshot: moqPieces,
   };
 
   if (pricingSource === 'offer' && offerValidation?.isValid && offerValidation?.offerId) {
@@ -134,9 +164,7 @@ function buildOrderItemCreateData(params: {
       originalPriceSnapshot: offerValidation.originalPrice?.toString() || null,
       discountPercentage: offerValidation.discountPercentage || null,
       discountAmount: offerValidation.discountAmount || null,
-      promotionDetailsSnapshot: offerValidation.promotionDetails
-        ? JSON.stringify(offerValidation.promotionDetails)
-        : null,
+      promotionDetailsSnapshot,
     };
   }
 

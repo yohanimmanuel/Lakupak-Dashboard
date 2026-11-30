@@ -365,6 +365,7 @@
         "pricePerPackage": "Harga/Pk",
         "totalAmount": "Total Jumlah"
       },
+      "totalPiecesWithFree": "Total item (dipesan + gratis)",
       "totalPrice": "Total harga",
       "returnCredit": "Kredit retur (uang kembali)",
       "nettAfterReturn": "Nett setelah retur",

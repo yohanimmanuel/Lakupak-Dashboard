@@ -659,9 +659,9 @@ export async function runDistributorAppAssistant(input: {
         ? 'Lakupak AI request timed out. Please try again.'
         : modelNotFound
           ? `OpenRouter model not available. Update OPENROUTER_MODEL in .env. (${raw})`
-          : providerBusy
-            ? 'Lakupak AI is briefly unavailable (model provider). Please try again in a moment.'
-            : 'Lakupak AI could not complete the request. Please try again.',
+        : providerBusy
+          ? 'Lakupak AI is briefly unavailable (model provider). Please try again in a moment.'
+          : 'Lakupak AI could not complete the request. Please try again.',
     };
   }
 }

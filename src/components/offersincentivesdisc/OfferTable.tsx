@@ -944,7 +944,7 @@ export default function OfferTable({
                 </td>
                     <td className="py-3 px-4">
                       <div className="font-medium text-black">{offer.name || '—'}</div>
-                    </td>
+                </td>
                     <td className="py-3 px-4">
                       <div className="font-medium text-black">
                         {offer.buyerStoreName ||
