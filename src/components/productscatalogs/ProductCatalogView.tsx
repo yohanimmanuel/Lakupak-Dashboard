@@ -1067,7 +1067,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
             {/* Simplified Variants Input */}
             <div className="space-y-4 mb-6">
               {variants.map((variant, index) => (
-                <div key={variant.id} className="border border-[#e6e6e6] rounded-lg bg-white p-4">
+                <div key={`${variant.id}-${index}`} className="border border-[#e6e6e6] rounded-lg bg-white p-4">
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div className="flex items-center gap-4 flex-1">
                       <div className="w-48">

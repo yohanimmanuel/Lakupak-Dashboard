@@ -14,6 +14,7 @@ export const offersTypeDefs = /* GraphQL */ `
   type Offer {
     id: String!
     offerId: String!
+    name: String
     groupId: String
     buyerId: String
     buyerStoreName: String
@@ -99,6 +100,7 @@ export const offersTypeDefs = /* GraphQL */ `
       status: String
       notes: String
       description: String
+      name: String
       groupId: String
     ): Offer!
 
@@ -119,6 +121,7 @@ export const offersTypeDefs = /* GraphQL */ `
       status: String
       notes: String
       description: String
+      name: String
       groupId: String
     ): Offer!
 
@@ -144,6 +147,7 @@ export const offersTypeDefs = /* GraphQL */ `
       status: String
       notes: String
       description: String
+      name: String
       targets: [OfferGroupTargetInput!]!
     ): SaveOfferGroupResult!
   }
@@ -167,6 +171,7 @@ function mapOffer(offer: OfferRow) {
   return {
     id: offer.id,
     offerId: offer.offerId,
+    name: offer.name ?? null,
     groupId: offer.groupId ?? null,
     buyerId: offer.buyerId,
     buyerStoreName: offer.buyer?.storeName ?? null,
@@ -446,6 +451,7 @@ const createOffer = async (args: {
   status?: string | null;
   notes?: string | null;
   description?: string | null;
+  name?: string | null;
   groupId?: string | null;
 }) => {
   const {
@@ -533,6 +539,7 @@ const createOffer = async (args: {
       status,
       notes: notes?.trim() || null,
       description: description?.trim() || null,
+      name: args.name?.trim() || null,
     },
     include: offerInclude,
   });
@@ -542,7 +549,7 @@ const createOffer = async (args: {
   );
   try {
     await resyncOrdersPricingForDistributor({
-      userId,
+        userId,
       productId: created.productId,
       categoryId: created.categoryId,
       buyerId: created.buyerId,
@@ -571,6 +578,7 @@ const updateOffer = async (args: {
   status?: string | null;
   notes?: string | null;
     description?: string | null;
+  name?: string | null;
 }) => {
   const { userId, id } = args;
 
@@ -685,6 +693,7 @@ const updateOffer = async (args: {
       ...(args.description !== undefined
         ? { description: args.description?.trim() || null }
         : {}),
+      ...(args.name !== undefined ? { name: args.name?.trim() || null } : {}),
     },
     include: offerInclude,
   });
@@ -694,7 +703,7 @@ const updateOffer = async (args: {
   );
   try {
     await resyncOrdersPricingForDistributor({
-      userId,
+            userId,
       productId: updated.productId ?? existing.productId,
       categoryId: updated.categoryId ?? existing.categoryId,
       buyerId: updated.buyerId ?? existing.buyerId,
@@ -842,6 +851,7 @@ const saveOfferGroup = async (args: {
   status?: string | null;
   notes?: string | null;
   description?: string | null;
+  name?: string | null;
   targets: Array<{ productId?: string | null; variantOptionId?: number | null; eligibleStockLevels?: string[] | null }>;
 }) => {
   const { userId } = args;
@@ -962,6 +972,7 @@ const saveOfferGroup = async (args: {
     status,
     notes: args.notes?.trim() || null,
     description: args.description?.trim() || null,
+    name: args.name?.trim() || null,
   };
 
   const saved = await prisma.$transaction(async (tx) => {

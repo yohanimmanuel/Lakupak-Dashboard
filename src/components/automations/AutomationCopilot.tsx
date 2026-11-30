@@ -15,14 +15,22 @@ import { AiChatMarkdown } from '@/components/AiChatMarkdown';
 import { packCanvasReply, readCanvasReply, writeCopilotReviewPlan } from '@/lib/lakuAi/copilotReviewPlan';
 import { clearPendingBuilderChat } from '@/lib/lakuAi/pendingBuilderChat';
 import { writePendingProspectFill } from '@/lib/lakuAi/pendingProspectFill';
+import { writePendingProductFill } from '@/lib/lakuAi/pendingProductFill';
+import { writePendingOfferFill } from '@/lib/lakuAi/pendingOfferFill';
 import type { WorkflowCanvasEdit, WorkflowFieldUpdate, WorkflowPlanStep } from '@/lib/lakuAi/workflowPlan';
 import { readCopilotWorkflowLink, writeCopilotWorkflowLink } from '@/lib/lakuAi/copilotWorkflowLink';
 import {
   extractProspectFillsFromReply,
   type ProspectFormFill,
 } from '@/lib/salesJobs/prospectFormFill';
-import Link from 'next/link';
-
+import {
+  extractProductFillsFromReply,
+  type ProductFormFill,
+} from '@/lib/lakuAi/productFormFill';
+import {
+  extractOfferFillsFromReply,
+  type OfferFormFill,
+} from '@/lib/lakuAi/offerFormFill';
 // MVP pause: omit automate pills (e.g. winback) from empty-state shortcuts
 const PILL_IDS = ['margins', 'orders', 'buyers', 'products' /* , 'winback' */] as const;
 const DOCK_PILL_IDS = ['margins', 'orders', 'buyers'] as const;
@@ -44,6 +52,10 @@ type ChatLine = {
   edit?: WorkflowCanvasEdit;
   prospectFill?: ProspectFormFill | null;
   prospectFills?: ProspectFormFill[];
+  productFill?: ProductFormFill | null;
+  productFills?: ProductFormFill[];
+  offerFill?: OfferFormFill | null;
+  offerFills?: OfferFormFill[];
   instant?: boolean;
 };
 
@@ -78,11 +90,29 @@ function summarizeProspectFillsForHistory(fills: ProspectFormFill[]): string {
   return `Previously suggested outlets:\n${lines.join('\n')}`;
 }
 
+function visibleAssistantText(text: string): string {
+  const prospects = extractProspectFillsFromReply(text);
+  const products = extractProductFillsFromReply(prospects.text);
+  return extractOfferFillsFromReply(products.text).text;
+}
+
 function historyContentForModel(line: ChatLine): string {
   const text = line.text.trim();
-  if (line.role !== 'assistant' || !line.prospectFills?.length) return text;
-  const summary = summarizeProspectFillsForHistory(line.prospectFills);
-  return summary ? `${text}\n\n${summary}` : text;
+  if (line.role !== 'assistant') return text;
+  const parts = [text];
+  if (line.prospectFills?.length) {
+    const summary = summarizeProspectFillsForHistory(line.prospectFills);
+    if (summary) parts.push(summary);
+  }
+  if (line.productFills?.length) {
+    const names = line.productFills.map((fill) => fill.name).filter(Boolean);
+    if (names.length) parts.push(`Prepared product form: ${names.join(', ')}`);
+  }
+  if (line.offerFills?.length) {
+    const names = line.offerFills.flatMap((fill) => fill.productSelections.map((row) => row.productName)).filter(Boolean);
+    parts.push(names.length ? `Prepared offer form for: ${names.join(', ')}` : 'Prepared offer form.');
+  }
+  return parts.join('\n\n');
 }
 
 function lineId() {
@@ -194,6 +224,8 @@ export default function AutomationCopilot({
   onApplyWorkflowRecipeAction,
   onApplyWorkflowPlanAction,
   onApplyProspectFillAction,
+  onApplyProductFillAction,
+  onApplyOfferFillAction,
   canvasSteps = null,
   initialConversationId = null,
   dockEmptyMessage = null,
@@ -208,6 +240,10 @@ export default function AutomationCopilot({
   onApplyWorkflowPlanAction?: (edit: WorkflowCanvasEdit) => void;
   /** Fills the open prospect create/edit form from a Places result. */
   onApplyProspectFillAction?: (fill: ProspectFormFill) => void;
+  /** Fills the open product form. Does not save. */
+  onApplyProductFillAction?: (fill: ProductFormFill) => void;
+  /** Fills the open offer form. Does not save. */
+  onApplyOfferFillAction?: (fill: OfferFormFill) => void;
   /** Steps already on the open canvas, so an edit keeps them. */
   canvasSteps?: WorkflowPlanStep[] | null;
   /** Conversation to reopen, shared with the Copilot page. */
@@ -267,7 +303,13 @@ export default function AutomationCopilot({
         const saved =
           message.role === 'assistant'
             ? readCanvasReply(message.content)
-            : { text: message.content, edit: null as WorkflowCanvasEdit | null, prospectFills: [] as ProspectFormFill[] };
+            : {
+                text: message.content,
+                edit: null as WorkflowCanvasEdit | null,
+                prospectFills: [] as ProspectFormFill[],
+                productFills: [] as ProductFormFill[],
+                offerFills: [] as OfferFormFill[],
+              };
         return {
           id: lineId(),
           role: message.role === 'assistant' ? ('assistant' as const) : ('user' as const),
@@ -277,6 +319,10 @@ export default function AutomationCopilot({
           edit: saved.edit ?? undefined,
           prospectFill: saved.prospectFills[0] ?? null,
           prospectFills: saved.prospectFills,
+          productFill: saved.productFills[0] ?? null,
+          productFills: saved.productFills,
+          offerFill: saved.offerFills[0] ?? null,
+          offerFills: saved.offerFills,
           instant,
         };
       });
@@ -576,6 +622,10 @@ export default function AutomationCopilot({
       updates?: WorkflowFieldUpdate[] | null;
       prospectFill?: ProspectFormFill | null;
       prospectFills?: ProspectFormFill[] | null;
+      productFill?: ProductFormFill | null;
+      productFills?: ProductFormFill[] | null;
+      offerFill?: OfferFormFill | null;
+      offerFills?: OfferFormFill[] | null;
     };
   };
 
@@ -611,16 +661,31 @@ export default function AutomationCopilot({
         ? t('featureUnavailable')
         : payload.reply?.trim() ||
           (recipe ? `${t(recipeKey(recipe.id, 'summary'))}\n\n${t(recipeKey(recipe.id, 'logic'))}` : t('unknown'));
-      const fromReply = extractProspectFillsFromReply(rawReply);
+      const fromProspects = extractProspectFillsFromReply(rawReply);
+      const fromProducts = extractProductFillsFromReply(fromProspects.text);
+      const fromOffers = extractOfferFillsFromReply(fromProducts.text);
       const prospectFills =
         payload.prospectFills?.length
           ? payload.prospectFills
           : payload.prospectFill
             ? [payload.prospectFill]
-            : fromReply.prospectFills;
+            : fromProspects.prospectFills;
       const prospectFill = prospectFills[0] ?? payload.prospectFill ?? null;
-      // Visible reply stays plain; askModel history adds a safe fill summary via historyContentForModel.
-      const reply = fromReply.text;
+      const productFills =
+        payload.productFills?.length
+          ? payload.productFills
+          : payload.productFill
+            ? [payload.productFill]
+            : fromProducts.productFills;
+      const productFill = productFills[0] ?? payload.productFill ?? null;
+      const offerFills =
+        payload.offerFills?.length
+          ? payload.offerFills
+          : payload.offerFill
+            ? [payload.offerFill]
+            : fromOffers.offerFills;
+      const offerFill = offerFills[0] ?? payload.offerFill ?? null;
+      const reply = fromOffers.text;
       const assistantLine: ChatLine = {
         id: lineId(),
         role: 'assistant',
@@ -630,6 +695,10 @@ export default function AutomationCopilot({
         edit: edit ?? undefined,
         prospectFill,
         prospectFills,
+        productFill,
+        productFills,
+        offerFill,
+        offerFills,
       };
       setLines((current) => [...current, assistantLine]);
       if (onCanvas && !payload.unavailable && edit) {
@@ -638,7 +707,7 @@ export default function AutomationCopilot({
         onApplyWorkflowRecipeAction?.(recipe.id);
       }
       const existingId = conversationIdRef.current;
-      const storedReply = packCanvasReply(fromReply.text, edit, prospectFills);
+      const storedReply = packCanvasReply(reply, edit, prospectFills, productFills, offerFills);
       const response = await fetch('/api/laku-ai/conversations', {
         method: existingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -702,6 +771,34 @@ export default function AutomationCopilot({
     router.push('/clients/buyers/add');
   };
 
+  const applyProductFill = (fill: ProductFormFill) => {
+    if (fill.existingProductCode) {
+      writePendingProductFill(fill);
+      router.push(`/products/list/edit/${encodeURIComponent(fill.existingProductCode)}`);
+      return;
+    }
+    if (onApplyProductFillAction) {
+      onApplyProductFillAction(fill);
+      return;
+    }
+    writePendingProductFill(fill);
+    router.push('/products/list/add');
+  };
+
+  const applyOfferFill = (fill: OfferFormFill) => {
+    if (fill.existingOfferId) {
+      writePendingOfferFill(fill);
+      router.push(`/offers/rates/details?id=${encodeURIComponent(fill.existingOfferId)}`);
+      return;
+    }
+    if (onApplyOfferFillAction) {
+      onApplyOfferFillAction(fill);
+      return;
+    }
+    writePendingOfferFill(fill);
+    router.push('/offers/rates/new');
+  };
+
   const apply = (recipe: CopilotWorkflowRecipe) => {
     const conversationId = conversationIdRef.current;
     const linked = conversationId ? readCopilotWorkflowLink(conversationId) : null;
@@ -730,6 +827,41 @@ export default function AutomationCopilot({
       void submit(input);
     }
   };
+
+  const resizeChatComposer = (el: HTMLTextAreaElement) => {
+    if (el.offsetWidth === 0) return;
+    const max = 200;
+    const min = 44;
+    if (!el.value) {
+      el.style.height = `${min}px`;
+      el.style.overflowY = 'hidden';
+      return;
+    }
+    el.style.overflowY = 'hidden';
+    el.style.height = '0px';
+    const content = el.scrollHeight;
+    const next = Math.max(Math.min(content, max), min);
+    el.style.height = `${next}px`;
+    el.style.overflowY = content > max ? 'auto' : 'hidden';
+  };
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || el.dataset.composer !== 'chat') return;
+    let lastWidth = -1;
+    const measure = () => {
+      const width = el.offsetWidth;
+      if (width === 0 || width === lastWidth) return;
+      lastWidth = width;
+      resizeChatComposer(el);
+    };
+    measure();
+    const parent = el.parentElement;
+    if (!parent || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [input, active]);
 
   const landingComposer = (
     <form
@@ -776,29 +908,31 @@ export default function AutomationCopilot({
 
   const chatComposer = (
     <form
-      className="px-4 pb-4"
+      className="shrink-0 px-4 pb-4"
       onSubmit={(event) => {
         event.preventDefault();
         void submit(input);
       }}
     >
-      <div className="relative mx-auto w-full max-w-3xl">
-        <div className="flex items-center rounded-full border border-[#e6e6e6] bg-white py-1.5 pl-5 pr-12">
-          <textarea
-            ref={inputRef}
-            value={input}
-            rows={1}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={onComposerKeyDown}
-            placeholder={t('placeholder')}
-            className="max-h-[2.5rem] min-h-[2rem] w-full resize-none bg-transparent py-1.5 text-sm text-black outline-none"
-          />
-        </div>
+      <div className="relative mx-auto w-full max-w-3xl rounded-[22px] border border-[#e6e6e6] bg-white">
+        <textarea
+          ref={inputRef}
+          data-composer="chat"
+          value={input}
+          rows={1}
+          onChange={(event) => {
+            setInput(event.target.value);
+            resizeChatComposer(event.currentTarget);
+          }}
+          onKeyDown={onComposerKeyDown}
+          placeholder={t('placeholder')}
+          className="block h-11 max-h-[200px] w-full resize-none overflow-hidden rounded-[22px] bg-transparent py-3 pl-4 pr-12 text-sm leading-5 text-black outline-none placeholder:text-gray-400"
+        />
         <button
           type="submit"
           disabled={sending || !input.trim()}
           aria-label={t('send')}
-          className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-[#0a61d7] text-white hover:bg-[#084ba6] disabled:opacity-50"
+          className="absolute bottom-[6px] right-[6px] inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0a61d7] text-white hover:bg-[#084ba6] disabled:opacity-50"
         >
           <ArrowUp className="h-4 w-4" />
         </button>
@@ -1145,26 +1279,43 @@ export default function AutomationCopilot({
                     </div>
                   );
                 }
+                const extracted = extractOfferFillsFromReply(
+                  extractProductFillsFromReply(extractProspectFillsFromReply(line.text).text).text,
+                );
                 const prospectActions =
                   line.prospectFills?.length
                     ? line.prospectFills
                     : line.prospectFill
                       ? [line.prospectFill]
                       : extractProspectFillsFromReply(line.text).prospectFills;
+                const productActions =
+                  line.productFills?.length
+                    ? line.productFills
+                    : line.productFill
+                      ? [line.productFill]
+                      : extractProductFillsFromReply(line.text).productFills;
+                const offerActions =
+                  line.offerFills?.length
+                    ? line.offerFills
+                    : line.offerFill
+                      ? [line.offerFill]
+                      : extracted.offerFills;
                 // MVP pause: hide automation canvas action buttons (logic still runs)
                 const showWorkflowAction = false; // Boolean(line.edit || line.plan?.length || workflow);
                 const showProspectActions = prospectActions.length > 0;
+                const showProductActions = productActions.length > 0;
+                const showOfferActions = offerActions.length > 0;
                 return (
                   <div key={line.id} className="flex justify-start">
                     <div className="max-w-[85%] rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3">
                       <p className="mb-1 text-[11px] font-semibold text-[#0a61d7]">{t('assistantLabel')}</p>
                       <TypingReply
-                        text={extractProspectFillsFromReply(line.text).text}
+                        text={visibleAssistantText(line.text)}
                         reduceMotion={reduceMotion}
-                        instant={line.instant || showProspectActions}
+                        instant={line.instant || showProspectActions || showProductActions || showOfferActions}
                         onProgress={scrollToEnd}
                       />
-                      {showWorkflowAction || showProspectActions ? (
+                      {showWorkflowAction || showProspectActions || showProductActions || showOfferActions ? (
                         <div className="mt-3 space-y-3">
                           {showWorkflowAction ? (
                             <div className="flex flex-wrap items-center gap-2">
@@ -1198,17 +1349,7 @@ export default function AutomationCopilot({
                               {fill.address ? (
                                 <p className="mt-0.5 text-[11px] leading-4 text-gray-500">{fill.address}</p>
                               ) : null}
-                              <div className="mt-2 flex flex-wrap items-center gap-2">
-                                <Link
-                                  href={
-                                    fill.buyerId
-                                      ? `/clients/buyers/details/${encodeURIComponent(fill.buyerId)}`
-                                      : '/clients/buyers'
-                                  }
-                                  className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-semibold text-black hover:bg-gray-50"
-                                >
-                                  {t('viewProspect')}
-                                </Link>
+                              <div className="mt-2">
                                 <button
                                   type="button"
                                   className="rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
@@ -1219,6 +1360,53 @@ export default function AutomationCopilot({
                               </div>
                             </div>
                           ))}
+                          {productActions.map((fill, index) => (
+                            <div
+                              key={`${line.id}-product-${index}`}
+                              className="rounded-lg border border-[#e6e6e6] bg-[#fafafa] px-3 py-2"
+                            >
+                              <p className="text-xs font-semibold text-black">{fill.name}</p>
+                              {fill.variants.length ? (
+                                <p className="mt-0.5 text-[11px] leading-4 text-gray-500">
+                                  {fill.variants.map((variant) => `${variant.variantType}: ${variant.options.join(', ')}`).join(' · ')}
+                                </p>
+                              ) : null}
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
+                                  onClick={() => applyProductFill(fill)}
+                                >
+                                  {t('applyProspectFields')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {offerActions.map((fill, index) => {
+                            const title =
+                              fill.offerName ||
+                              fill.productSelections.map((row) => row.productName).filter(Boolean).join(', ') ||
+                              fill.buyerStoreName ||
+                              fill.discountValue ||
+                              t('applyProspectFields');
+                            return (
+                              <div
+                                key={`${line.id}-offer-${index}`}
+                                className="rounded-lg border border-[#e6e6e6] bg-[#fafafa] px-3 py-2"
+                              >
+                                <p className="text-xs font-semibold text-black">{title}</p>
+                                <div className="mt-2">
+                                  <button
+                                    type="button"
+                                    className="rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
+                                    onClick={() => applyOfferFill(fill)}
+                                  >
+                                    {t('applyProspectFields')}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       ) : null}
                     </div>

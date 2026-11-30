@@ -33,6 +33,28 @@ import {
   runCreateProspectFromAssistant,
   stripCreateProspectJson,
 } from '@/lib/lakuAi/createDescribedProspect';
+import {
+  parseCreateProductFromAssistant,
+  resolveDescribedProduct,
+  runCreateProductFromAssistant,
+  stripCreateProductJson,
+  messageNeedsProductFill,
+  editProductMissReply,
+} from '@/lib/lakuAi/createDescribedProduct';
+import {
+  offerFillNeedsFollowUp,
+  offerFollowUpReply,
+  parseCreateOfferFromAssistant,
+  runCreateOfferFromAssistant,
+  stripCreateOfferJson,
+  messageEditsOffer,
+  locateCatalogOffer,
+  seedOfferDraft,
+  editOfferMissReply,
+} from '@/lib/lakuAi/createDescribedOffer';
+import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
+import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
+import { getAvailableCategories } from '@/utils/categoryUtils';
 
 export type DistributorAppChatMessage = {
   role: 'user' | 'assistant';
@@ -52,6 +74,10 @@ export type DistributorAppAssistantResult =
       updates: WorkflowFieldUpdate[];
       prospectFill: ProspectFormFill | null;
       prospectFills: ProspectFormFill[];
+      productFill: ProductFormFill | null;
+      productFills: ProductFormFill[];
+      offerFill: OfferFormFill | null;
+      offerFills: OfferFormFill[];
     }
   | { ok: false; error: string; code?: 'unauthorized' | 'not_configured' | 'bad_request' | 'upstream' };
 
@@ -259,7 +285,7 @@ export async function runDistributorAppAssistant(input: {
     'This assistant is for distributors inside Lakupak, not the restricted buyer WhatsApp CS agent.',
     'ONE ASSISTANT:',
     'You are the same Lakupak AI everywhere: analysis, order taking, buyer analysis, product creation, offers, sales reminders, and automation drafts. Do not tell the user to open a different chatbot.',
-    'Answer the question they asked. If they want numbers, use the account context. If they want to create a product, buyer, or order, explain the practical next step in plain language without naming routes or pages.',
+    'Answer the question they asked. If they want numbers, use the account context. If they want to create a buyer, follow the prospect fill instructions. If they want to create a product or an offer, follow those fill-form instructions. Do not say a product or offer was saved.',
     'AUTOMATION DRAFTS:',
     'When they ask you to build, edit, name, describe, or fill inputs on a workflow, end with one JSON object: {"plan":[steps] or null, "name": string or null, "description": string or null, "updates":[{"type":"...","config":{}}]}.',
     'Each step is one of {"kind":"trigger","type":"...","config":{}}, {"kind":"action","type":"...","config":{}}, {"kind":"agent"}, {"kind":"app","type":"...","config":{}}, {"kind":"condition","type":"..."}, {"kind":"end","type":"..."}. Omit config when you are not filling inputs.',
@@ -299,6 +325,42 @@ export async function runDistributorAppAssistant(input: {
     'Only skip placesSearch for general how-to questions about prospecting with no search request.',
     'If the user both describes one person to create AND asks to search Places, prefer createProspect for the named person; use placesSearch only for the search part.',
     'There is no separate Sales Prospect module. Prospecting is done in Clients (buyers with Prospect status).',
+    'CREATE A PRODUCT (fill form only — do not save):',
+    'When the user asks to create or add a catalog product, look the product up and prefill the form. If they do not know the description, brand, category, catalog name, or variants, fill those from public product information. Do not ask them to type those fields.',
+    'A value they already gave wins. Their variant names win, including a variant that is not on the public list. Do not replace a variant list they typed.',
+    'If they explicitly say to leave a field blank, leave that field blank. "I don\'t know" means prefill it, not leave it blank.',
+    'Supplier is not created from the product form. Put a supplier name only when it is already one of this distributor\'s suppliers. If none matches, leave supplier as an empty string. Do not invent a new supplier.',
+    'Do not invent their SKU, purchase price, selling price, MOQ, stock, or low-stock threshold. Leave those empty unless they gave the numbers or explicitly asked you to suggest them.',
+    'Set halalCertified or bpomApproved only when a public source clearly says so.',
+    'productType must be one of these category labels, or empty: ' + getAvailableCategories().map((category) => category.value).join('; ') + '.',
+    'status stays Draft unless they explicitly ask to publish. sellingPriceUnit and purchasePriceUnit are Pieces, Boxes, or Cartons.',
+    'If they have not given a product name, ask for the name only. Do not emit createProduct.',
+    'Once you have a name, emit createProduct on that turn with the public details filled. Do not wait for them to supply a description or supplier.',
+    'Follow-up messages that add or change prices, stock, cartons, boxes, MOQ, or segment pricing are still a product fill. Emit createProduct again on that turn with the updated product. Do not answer with only a written summary.',
+    'If they started giving a price or stock figure and the number is unfinished, ask once for that number. If they do not have it, leave it empty and still emit the form.',
+    'When you emit, set ready true and include {"plan":null,"createProduct":{...}} in one JSON blob. Example:',
+    '{"plan":null,"createProduct":{"ready":true,"name":"Indomie Goreng","productType":"Food & Beverages","brand":"Indofood","supplier":"","catalogName":"Indomie","description":"Instant fried noodles from Indofood.","variants":[{"variantType":"Flavor","options":["Original","Spicy"]}],"stockLevels":[{"name":"Cartons","piecesPerUnit":"15"}],"combinations":[{"attributes":{"Flavor":"Original"},"sku":"","purchasePrice":"","sellingPrice":"","segmentPrices":{"Retail GT":"9000","Retail MT":"9500"},"moq":"","stockQuantity":"2000","lowStockThreshold":""}],"status":"Draft"}}',
+    'stockLevels are packages besides pieces. piecesPerUnit is how many pieces one package holds. Only include a package the user named, with the number they gave.',
+    'segmentPrices is the selling price for each market segment they named. Leave sellingPrice empty when every price belongs to a segment. Leave moq empty when they say there is no MOQ. stockQuantity is the piece quantity they gave.',
+    'Do not invent SKU, purchase price, a default selling price, stock, or a segment they did not name.',
+    'After createProduct, the server only prepares Fill form fields. Nothing is saved until they click Save. Do not invent a product id. The server clears supplier unless that name already exists for this distributor.',
+    'EDIT AN EXISTING PRODUCT (fill form only — do not save):',
+    'When the user asks to edit, update, or change a product already in the catalog, emit createProduct with the product name they mean and only the fields they want to change.',
+    'The server searches the catalog and opens that product. Do not describe a second copy. If several names could match, ask which one and do not emit createProduct.',
+    'A published product still gets Fill form fields. Tell them to unpublish it first, then fill the form and save.',
+    'CREATE AN OFFER (fill form only — do not save):',
+    'When the user asks to create an offer, discount, or client rate, fill the offer form. Do not save it.',
+    'Fields: offerName (a short name the distributor can ask for later), productNames (names of products already in their catalog), variantNames (optional, their words), buyerStoreName, discountType (percentage, fixed_amount, buy_x_get_y, or both), discountValue, buyQuantity, freeQuantity, promotionApplyMode (after_moq or from_zero), startDate and endDate as YYYY-MM-DD, unlimitedEnd, status (draft unless they ask to activate), notes.',
+    'Do not invent a discount value, buy quantity, or free quantity. Do not invent a product that is not in the account context.',
+    'Same incomplete rule as products: ask again for a field they started but did not finish. If they do not have it, leave it empty and do not ask again.',
+    'Do not emit createOffer on a bare "create an offer" message. Ask once which product and what discount they have. Emit when they give at least one concrete detail or tell you to skip.',
+    'When you emit, set ready true: {"plan":null,"createOffer":{"ready":true,"offerName":"Indomie 4 percent","productNames":["Indomie Goreng"],"variantNames":[],"buyerStoreName":"","discountType":"both","discountValue":"4","buyQuantity":"2","freeQuantity":"1","promotionApplyMode":"after_moq","startDate":"","endDate":"","unlimitedEnd":true,"status":"draft","notes":""}}',
+    'A percentage together with buy X get Y is discountType both. Set discountValue, buyQuantity, and freeQuantity. Do not leave Buy X Get Y only in the notes.',
+    'Rp700 off, or any amount without a percent sign, is discountType fixed_amount. Do not put an amount above 100 into a percentage.',
+    'After createOffer, the server only prepares Fill form fields. Nothing is saved until they save the offer.',
+    'EDIT AN EXISTING OFFER (fill form only — do not save):',
+    'When the user asks to edit a specific offer or client rate, emit createOffer with offerName when they gave one, plus the product, the buyer, and the fields to change.',
+    'The server finds that offer and opens it. Do not create a second offer. If several offers could match, ask which product and buyer, and do not emit createOffer.',
     'The JSON is removed before they see the reply. Do not mention it, tool calls, function calls, safety labels, or recipe ids.',
     'Name every step you keep, in order, in the reply: the trigger, then each app, Lakupak AI, action, condition, or end.',
     'When a current canvas is included, return the full plan after the edit. Keep every current step the user did not ask to remove.',
@@ -341,6 +403,10 @@ export async function runDistributorAppAssistant(input: {
   ].join('\n');
 
   try {
+    const recentText = [...history.map((row) => row.content), message].join('\n');
+    const lookupProduct =
+      /\b(create|add|new|buat|tambah|bikin)\b/i.test(recentText) &&
+      /\b(product|produk|variant|varian)\b/i.test(recentText);
     const result = await chatWithOpenRouter({
       model: resolveLakuAgentProviderModel(undefined),
       messages: [
@@ -350,6 +416,7 @@ export async function runDistributorAppAssistant(input: {
       ],
       temperature: 0.35,
       maxTokens: 6144,
+      webSearch: lookupProduct,
     });
     const raw = String(result.content ?? '');
     const parsed = readAssistantWorkflow(raw);
@@ -491,7 +558,54 @@ export async function runDistributorAppAssistant(input: {
       const cleaned = stripPlacesSearchJson(stripCreateProspectJson(reply));
       reply = cleaned ? `${cleaned}\n\n${placesReply}` : placesReply;
     } else {
-      reply = stripCreateProspectJson(stripPlacesSearchJson(reply));
+      reply = stripCreateOfferJson(stripCreateProductJson(stripCreateProspectJson(stripPlacesSearchJson(reply))));
+    }
+
+    let productFill: ProductFormFill | null = null;
+    let productFills: ProductFormFill[] = [];
+    let offerFill: OfferFormFill | null = null;
+    let offerFills: OfferFormFill[] = [];
+    const historyRows = history.map((row) => ({ role: row.role, content: row.content }));
+    const parsedProduct = !input.onCanvas ? parseCreateProductFromAssistant(raw) : null;
+    const offerEdit = !input.onCanvas && messageEditsOffer(message, historyRows);
+    const productTurn =
+      !input.onCanvas && !offerEdit && (Boolean(parsedProduct) || messageNeedsProductFill(message, historyRows));
+    const describedOffer = !input.onCanvas && !productTurn ? parseCreateOfferFromAssistant(raw) : null;
+    const userText = [...historyRows.filter((row) => row.role === 'user').map((row) => row.content), message].join('\n');
+    if (productTurn) {
+      const resolved = await resolveDescribedProduct(input.userId, locale, historyRows, message, parsedProduct);
+      if (resolved?.kind === 'fill') {
+        const created = runCreateProductFromAssistant(locale, resolved.fill);
+        productFill = created.productFill;
+        productFills = created.productFills;
+        reply = created.reply;
+      } else if (resolved?.kind === 'edit-miss') {
+        reply = editProductMissReply(locale, resolved.reason, resolved.choices);
+      }
+    } else if (offerEdit) {
+      const located = await locateCatalogOffer(input.userId, message);
+      if (!located.hit) {
+        reply = editOfferMissReply(locale, located.choices.length ? 'many' : 'none', located.choices);
+      } else {
+        const created = await runCreateOfferFromAssistant(
+          input.userId,
+          locale,
+          seedOfferDraft(null, located.hit),
+          message,
+        );
+        offerFill = created.offerFill;
+        offerFills = created.offerFills;
+        reply = created.reply;
+      }
+    } else if (describedOffer) {
+      if (offerFillNeedsFollowUp(message, historyRows)) {
+        reply = offerFollowUpReply(locale);
+      } else {
+        const created = await runCreateOfferFromAssistant(input.userId, locale, describedOffer, userText);
+        offerFill = created.offerFill;
+        offerFills = created.offerFills;
+        reply = created.reply;
+      }
     }
 
     if (!reply) {
@@ -512,6 +626,10 @@ export async function runDistributorAppAssistant(input: {
       updates,
       prospectFill,
       prospectFills,
+      productFill,
+      productFills,
+      offerFill,
+      offerFills,
     };
   } catch (e) {
     const raw = e instanceof Error ? e.message : 'Upstream error';

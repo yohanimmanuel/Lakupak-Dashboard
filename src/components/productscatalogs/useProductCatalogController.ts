@@ -42,6 +42,7 @@ import type {
 } from './productCatalogHelpers';
 import {
   isFormDataEqual,
+  collapseCatalogVariants,
   isFiniteNonNegativeNumber,
   isCompleteCombination,
   combinationHasDraftData,
@@ -171,18 +172,13 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   useEffect(() => {
     if (product?.variants && product.variants.length > 0) {
       // New structure: load from variants (ProductVariant model) with proper ordering
-      const loadedVariants: CatalogVariant[] = [...product.variants]
-        .sort((a: ProductVariantDefinition, b: ProductVariantDefinition) => (a.position || 0) - (b.position || 0)) // Sort by position
-        .map((def: ProductVariantDefinition, index: number): CatalogVariant => ({
-          id: `variant-${def.variantType}`,
-          variantType: def.variantType,
-          moq: undefined,
-          options: def.options.map((option: string, optIndex: number) => ({
-            id: `option-${index}-${optIndex}`,
-            name: option
-          }))
-        }));
-      setVariants(loadedVariants);
+      const loadedVariants = collapseCatalogVariants(product.variants);
+      setVariants(loadedVariants.length ? loadedVariants : [{
+        id: 'variant-1',
+        variantType: '',
+        moq: undefined,
+        options: [{ id: 'option-1', name: '' }],
+      }]);
     } else {
       // Create default variant
       setVariants([{
@@ -207,31 +203,27 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       let inferredVariants: CatalogVariant[];
       if (product.variants && product.variants.length > 0) {
         // Use the properly ordered variants from the first useEffect
-        inferredVariants = [...product.variants]
-          .sort((a: ProductVariantDefinition, b: ProductVariantDefinition) => (a.position || 0) - (b.position || 0))
-          .map((def: ProductVariantDefinition, index: number): CatalogVariant => ({
-            id: `variant-${def.variantType}`,
-            variantType: def.variantType,
-            moq: undefined,
-            options: def.options.map((option: string, optIndex: number) => ({ id: `option-${index}-${optIndex}`, name: option }))
-          }));
+        inferredVariants = collapseCatalogVariants(product.variants);
       } else {
         // Fallback: infer variant definitions from the saved data
-        const attributeKeyToValues = new Map<string, Set<string>>();
+        const attributeKeyToValues = new Map<string, { label: string; values: Set<string> }>();
         for (const option of product.variantOptions) {
           const attrs = option.attributes && typeof option.attributes === 'object' ? option.attributes as Record<string, unknown> : undefined;
           if (!attrs) continue;
           for (const [key, value] of Object.entries(attrs)) {
-            if (!attributeKeyToValues.has(key)) attributeKeyToValues.set(key, new Set<string>());
-            if (value !== undefined && value !== null) attributeKeyToValues.get(key)!.add(String(value));
+            const label = key.trim();
+            const bucketKey = label.toLowerCase();
+            if (!label || value === undefined || value === null) continue;
+            const bucket = attributeKeyToValues.get(bucketKey) ?? { label, values: new Set<string>() };
+            bucket.values.add(String(value));
+            attributeKeyToValues.set(bucketKey, bucket);
           }
         }
-        // Create variant definitions from the data
-        inferredVariants = Array.from(attributeKeyToValues.entries()).map(([key, values], index) => ({
-          id: `variant-${key}`,
-          variantType: key,
+        inferredVariants = Array.from(attributeKeyToValues.values()).map((bucket, index) => ({
+          id: `variant-${bucket.label}`,
+          variantType: bucket.label,
           moq: undefined,
-          options: Array.from(values).map((val, optIndex) => ({ id: `option-${index}-${optIndex}`, name: val }))
+          options: Array.from(bucket.values).map((val, optIndex) => ({ id: `option-${index}-${optIndex}`, name: val }))
         }));
       }
       // Load combinations — catalog sellingPrice is the source of truth (offers do not rewrite it)
@@ -308,7 +300,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   }, [formData.status, product?.status]);
   const currentMode = useMemo(() => {
     // Stay in add until the product is persisted or published from this session.
-    if (mode === 'add' && !product && !formData.id && currentProductStatus !== 'Published') return 'add';
+    if (mode === 'add' && !product?.id && !formData.id && currentProductStatus !== 'Published') return 'add';
     if (currentProductStatus === 'Published') return 'view';
     if (currentProductStatus === 'Draft') return 'edit';
     return mode;

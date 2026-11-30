@@ -16,6 +16,7 @@ export type PickedOffer = {
 type OfferNode = {
   id: string;
   offerId: string;
+  name?: string | null;
   notes?: string | null;
   buyerStoreName?: string | null;
   productName?: string | null;
@@ -29,6 +30,7 @@ const OFFERS_QUERY = `
       nodes {
         id
         offerId
+        name
         notes
         buyerStoreName
         productName
@@ -76,6 +78,7 @@ export function normalizePickedOffers(
 
 function toPicked(offer: OfferNode): PickedOffer {
   const label =
+    offer.name ||
     offer.notes ||
     [offer.buyerStoreName, offer.productName || offer.categoryId].filter(Boolean).join(' · ') ||
     offer.offerId ||
@@ -145,7 +148,7 @@ export function OfferPickerField({
     const q = search.trim().toLowerCase();
     if (!q) return offers;
     return offers.filter((offer) => {
-      const hay = `${offer.notes ?? ''} ${offer.buyerStoreName ?? ''} ${offer.productName ?? ''} ${offer.categoryId ?? ''} ${offer.offerId} ${offer.status}`.toLowerCase();
+      const hay = `${offer.name ?? ''} ${offer.notes ?? ''} ${offer.buyerStoreName ?? ''} ${offer.productName ?? ''} ${offer.categoryId ?? ''} ${offer.offerId} ${offer.status}`.toLowerCase();
       return hay.includes(q);
     });
   }, [offers, search]);

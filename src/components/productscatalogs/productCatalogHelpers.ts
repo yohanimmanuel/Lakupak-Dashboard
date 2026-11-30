@@ -50,6 +50,38 @@ export type CatalogVariant = {
   options: Array<{ id: string; name: string }>;
 };
 
+/** One row per variant type. Same types are combined so the form does not render two copies. */
+export function collapseCatalogVariants(
+  defs: Array<{ variantType?: string; options?: string[]; position?: number }>,
+): CatalogVariant[] {
+  const collapsed: CatalogVariant[] = [];
+  const sorted = [...defs].sort((a, b) => (a.position || 0) - (b.position || 0));
+  sorted.forEach((def, index) => {
+    const variantType = String(def.variantType ?? '').trim();
+    const incoming = (def.options ?? []).map((name) => String(name).trim()).filter(Boolean);
+    const existing = variantType
+      ? collapsed.find((row) => row.variantType.toLowerCase() === variantType.toLowerCase())
+      : undefined;
+    if (existing) {
+      for (const name of incoming) {
+        if (existing.options.some((item) => item.name.toLowerCase() === name.toLowerCase())) continue;
+        existing.options.push({ id: `option-${existing.id}-${existing.options.length}`, name });
+      }
+      return;
+    }
+    const id = `variant-${variantType || index + 1}`;
+    collapsed.push({
+      id,
+      variantType,
+      moq: undefined,
+      options: incoming.length
+        ? incoming.map((name, optIndex) => ({ id: `option-${index}-${optIndex}`, name }))
+        : [{ id: `option-${index}-0`, name: '' }],
+    });
+  });
+  return collapsed;
+}
+
 export function isFiniteNonNegativeNumber(value: unknown): boolean {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) && n >= 0;

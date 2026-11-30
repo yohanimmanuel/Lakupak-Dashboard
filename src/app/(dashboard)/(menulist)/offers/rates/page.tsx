@@ -18,6 +18,7 @@ const OFFERS_QUERY = `
       nodes {
         id
         offerId
+        name
         groupId
         buyerId
         buyerStoreName

@@ -142,7 +142,7 @@ export async function validateOfferForProduct(
     return {
       isValid: true,
       offerId: offer.id,
-      offerName: offer.notes || offer.offerId,
+      offerName: offer.name || offer.notes || offer.offerId,
       discountTypeId: offer.id,
       discountAmount,
       discountPercentage,

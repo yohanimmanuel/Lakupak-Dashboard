@@ -15,6 +15,16 @@ import {
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useUserStore } from '@/store/userStore';
 import { useOffersTranslations } from '@/hooks/useOffersTranslations';
+import { useLakuAiPanel } from '@/components/lakuAi/LakuAiPanelContext';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
+import {
+  mapOfferFillToWizard,
+  PENDING_OFFER_FILL_EVENT,
+  readPendingOfferFill,
+  takePendingOfferFill,
+  writePendingOfferFill,
+} from '@/lib/lakuAi/pendingOfferFill';
+import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
 import type { Offer, OfferStatus } from '@/types/offer';
 import OfferDiscountTypeTab, {
   type OfferWizardFormData,
@@ -76,6 +86,7 @@ const SAVE_OFFER_GROUP_MUTATION = `
     $status: String
     $notes: String
     $description: String
+    $name: String
     $targets: [OfferGroupTargetInput!]!
   ) {
     saveOfferGroup(
@@ -93,6 +104,7 @@ const SAVE_OFFER_GROUP_MUTATION = `
       status: $status
       notes: $notes
       description: $description
+      name: $name
       targets: $targets
     ) {
       groupId
@@ -127,6 +139,7 @@ function emptyForm(prefillBuyerId?: string | null): OfferWizardFormData {
     unlimitedEnd: true,
     status: 'draft',
     notes: '',
+    name: '',
   };
 }
 
@@ -242,6 +255,7 @@ function offersToForm(offers: Offer[]): OfferWizardFormData {
     unlimitedEnd: !offer.endDate,
     status: (offer.status as OfferStatus) || 'draft',
     notes: offer.notes || '',
+    name: offer.name || '',
   };
 }
 
@@ -318,6 +332,7 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   const offerIdParam = searchParams?.get('id') ?? null;
   const prefillBuyerId = searchParams?.get('buyerId') ?? null;
+  const { registerOfferAi, unregisterOfferAi } = useLakuAiPanel();
 
   const [activeTab, setActiveTab] = useState<TabId>('discount');
   const [formData, setFormData] = useState<OfferWizardFormData>(() =>
@@ -329,6 +344,9 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [saving, setSaving] = useState(false);
   const [savingAsDraft, setSavingAsDraft] = useState(false);
   const [error, setError] = useState('');
+  const [aiApplying, setAiApplying] = useState(false);
+  const applySeqRef = useRef(0);
+  useShowApplyingOverlay(aiApplying, tCreatePage('applyingFill'));
   const [offerDbId, setOfferDbId] = useState<string | null>(null);
   const [editGroupId, setEditGroupId] = useState<string | null>(null);
   /** Stable create-mode groupId for the lifetime of this form session (retry-safe). */
@@ -348,6 +366,39 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const handleFormChange = useCallback((updates: Partial<OfferWizardFormData>) => {
     setFormData((prev) => ({ ...prev, ...updates }));
   }, []);
+
+  const applyOfferFill = useCallback(async (fill: OfferFormFill) => {
+    if (fill.existingOfferId && (mode !== 'edit' || fill.existingOfferId !== offerIdParam)) {
+      writePendingOfferFill(fill);
+      router.push(`/offers/rates/details?id=${encodeURIComponent(fill.existingOfferId)}`);
+      return;
+    }
+    const seq = ++applySeqRef.current;
+    setAiApplying(true);
+    await new Promise((resolve) => window.setTimeout(resolve, 700));
+    if (seq !== applySeqRef.current) return;
+    setFormData((prev) => mapOfferFillToWizard(fill, prev));
+    setAiApplying(false);
+  }, [mode, offerIdParam, router]);
+
+  useEffect(() => {
+    registerOfferAi({ applyFill: applyOfferFill });
+    return () => unregisterOfferAi();
+  }, [registerOfferAi, unregisterOfferAi, applyOfferFill]);
+
+  useEffect(() => {
+    if (mode !== 'create') return;
+    const applyPending = () => {
+      const pending = readPendingOfferFill();
+      if (!pending || pending.existingOfferId) return;
+      const taken = takePendingOfferFill();
+      if (!taken) return;
+      void applyOfferFill(taken);
+    };
+    applyPending();
+    window.addEventListener(PENDING_OFFER_FILL_EVENT, applyPending);
+    return () => window.removeEventListener(PENDING_OFFER_FILL_EVENT, applyPending);
+  }, [mode, applyOfferFill]);
 
   const tabCompletion = useMemo<Record<TabId, boolean>>(
     () => ({
@@ -429,7 +480,7 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
             offersInGroup(userId: $userId, id: $id) {
               id offerId groupId buyerId buyerStoreName productId productName categoryId categoryLabel
               variantOptionId variantName eligibleStockLevels
-              discountType discountValue buyQuantity freeQuantity promotionApplyMode startDate endDate status notes description
+              discountType discountValue buyQuantity freeQuantity promotionApplyMode startDate endDate status notes description name
             }
           }`,
           { userId: user.id, id: offerIdParam },
@@ -443,7 +494,18 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
         }
         setOfferDbId(group[0].id);
         setEditGroupId(group[0].groupId || null);
-        setFormData(offersToForm(group));
+        const loaded = offersToForm(group);
+        const pending = readPendingOfferFill();
+        const pendingId = pending?.existingOfferId;
+        const matchesPending =
+          Boolean(pendingId) &&
+          (pendingId === offerIdParam || pendingId === group[0].id || pendingId === group[0].offerId);
+        if (pending && matchesPending) {
+          takePendingOfferFill();
+          setFormData(mapOfferFillToWizard(pending, loaded));
+        } else {
+          setFormData(loaded);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -510,6 +572,7 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
       status: opts.status,
       notes: formData.notes || null,
       description: null,
+      name: formData.name.trim() || null,
       targets: targets.map((t) => ({
         productId: t.productId,
         variantOptionId: t.variantOptionId,

@@ -601,6 +601,7 @@ export async function buildDistributorAppAssistantContext(
       take: 20,
       select: {
         offerId: true,
+        name: true,
         notes: true,
         description: true,
         status: true,
@@ -900,7 +901,7 @@ export async function buildDistributorAppAssistantContext(
       {
         discountType: offer.discountType,
         discountValue: dec(offer.discountValue),
-        name: offer.notes,
+        name: offer.name || offer.notes,
         description: offer.description,
         minOrderValue: null as string | null,
         minQuantity: offer.buyQuantity,
@@ -1002,7 +1003,7 @@ export async function buildDistributorAppAssistantContext(
 
     return {
       offerId: offer.offerId,
-      name: offer.notes || offer.offerId,
+      name: offer.name || offer.notes || offer.offerId,
       status: offer.status,
       buyerId: offer.buyerId,
       buyerStoreName: offer.buyer?.storeName ?? null,

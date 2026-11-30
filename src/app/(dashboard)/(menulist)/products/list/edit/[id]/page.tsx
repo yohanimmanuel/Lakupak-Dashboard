@@ -1,20 +1,73 @@
 'use client';
-import React, { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { useUserStore } from "@/store/userStore";
 import ProductCatalog from "@/components/productscatalogs/ProductCatalog";
 import { Product } from "@/types/product";
 import { fetchGraphQL } from "@/lib/graphqlClient";
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
 import { SkeletonProductDetailPage } from "@/components/skeleton/SkeletonProductDetailPage";
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
+import { useLakuAiPanel } from '@/components/lakuAi/LakuAiPanelContext';
+import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
+import {
+  mergeProductFillIntoProduct,
+  PENDING_PRODUCT_FILL_EVENT,
+  readPendingProductFill,
+  takePendingProductFill,
+  writePendingProductFill,
+} from '@/lib/lakuAi/pendingProductFill';
 
 export default function EditProductPage() {
   const params = useParams();
-  const { tDetailsPage } = useProductsTranslations();
+  const router = useRouter();
+  const { tDetailsPage, tCatalog } = useProductsTranslations();
   const user = useUserStore(state => state.user);
+  const { registerProductAi, unregisterProductAi } = useLakuAiPanel();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<ProductFormFill | null>(null);
+  const [overlayNonce, setOverlayNonce] = useState(0);
+  const [aiApplying, setAiApplying] = useState(false);
+  const applySeqRef = useRef(0);
+  useShowApplyingOverlay(aiApplying, tCatalog('header.applyingFill'));
+  const routeId = String(params?.id ?? '');
+
+  const applyFill = useCallback((fill: ProductFormFill) => {
+    if (fill.existingProductCode && fill.existingProductCode !== routeId) {
+      writePendingProductFill(fill);
+      router.push(`/products/list/edit/${encodeURIComponent(fill.existingProductCode)}`);
+      return;
+    }
+    const seq = ++applySeqRef.current;
+    setAiApplying(true);
+    window.setTimeout(() => {
+      if (seq !== applySeqRef.current) return;
+      setOverlay(fill);
+      setOverlayNonce((n) => n + 1);
+      setAiApplying(false);
+    }, 700);
+  }, [routeId, router]);
+
+  useEffect(() => {
+    registerProductAi({ applyFill });
+    return () => unregisterProductAi();
+  }, [registerProductAi, unregisterProductAi, applyFill]);
+
+  useEffect(() => {
+    const applyPending = () => {
+      const pending = readPendingProductFill();
+      if (!pending) return;
+      if (pending.existingProductCode && pending.existingProductCode !== routeId) return;
+      const taken = takePendingProductFill();
+      if (!taken) return;
+      applyFill(taken);
+    };
+    applyPending();
+    window.addEventListener(PENDING_PRODUCT_FILL_EVENT, applyPending);
+    return () => window.removeEventListener(PENDING_PRODUCT_FILL_EVENT, applyPending);
+  }, [applyFill, routeId]);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -131,7 +184,11 @@ export default function EditProductPage() {
 
   return (
     <div className="flex min-h-full w-full min-w-0 flex-col bg-gradient-to-b from-gray-50 to-white p-4">
-      <ProductCatalog mode="edit" product={product} />
+      <ProductCatalog
+        key={overlay ? `ai-${overlayNonce}` : product.productId}
+        mode="edit"
+        product={overlay ? mergeProductFillIntoProduct(product, overlay) : product}
+      />
     </div>
   );
 }

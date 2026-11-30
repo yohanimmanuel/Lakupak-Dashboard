@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useAutomationTranslations } from '@/hooks/useAutomationTranslations';
 import { AskAiNavButton } from '@/components/automations/AutomationCopilot';
 import { useLakuAiPanel } from '@/components/lakuAi/LakuAiPanelContext';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
 import type { WorkflowCanvasEdit, WorkflowPlanStep } from '@/lib/lakuAi/workflowPlan';
 import type { WorkflowStatus } from '../automationTypes';
 
@@ -86,6 +87,7 @@ export function WorkflowBuilderShell({
 }) {
   const router = useRouter();
   const { tBuilder, translateStatus } = useAutomationTranslations();
+  useShowApplyingOverlay(aiApplying, tBuilder('applyingWorkflow'));
   const tCopilot = useTranslations('dashboard.automation.copilot');
   const {
     open: aiOpen,
@@ -265,19 +267,6 @@ export function WorkflowBuilderShell({
   return (
     <div className="relative h-[calc(100dvh-4rem)] w-full overflow-hidden bg-[#f7f9fc]">
       <div className="absolute inset-0 z-0">{canvas}</div>
-
-      {aiApplying ? (
-        <div
-          className="absolute inset-0 z-[35] flex items-center justify-center bg-white/50"
-          role="status"
-          aria-live="polite"
-        >
-          <div className="flex items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-3">
-            <Loader2 className="h-4 w-4 animate-spin text-[#0a61d7]" />
-            <span className="text-sm font-medium text-black">{tBuilder('applyingWorkflow')}</span>
-          </div>
-        </div>
-      ) : null}
 
       <div className="absolute left-3 right-3 top-3 z-30 overflow-x-auto rounded-xl border border-[#e6e6e6] bg-white p-2">
         <div className="flex w-full min-w-max items-center gap-2">

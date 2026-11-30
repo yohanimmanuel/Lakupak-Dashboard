@@ -65,5 +65,9 @@ export async function POST(request: NextRequest) {
     recipeId: result.recipeId,
     prospectFill: result.prospectFill,
     prospectFills: result.prospectFills,
+    productFill: result.productFill,
+    productFills: result.productFills,
+    offerFill: result.offerFill,
+    offerFills: result.offerFills,
   });
 }

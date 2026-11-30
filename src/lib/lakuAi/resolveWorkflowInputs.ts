@@ -11,7 +11,7 @@ type BuyerRow = {
 };
 
 type ProductRow = { productId: string; name: string };
-type OfferRow = { offerId: string; notes: string | null; description: string | null; status: string };
+type OfferRow = { offerId: string; name: string | null; notes: string | null; description: string | null; status: string };
 
 function norm(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -69,7 +69,7 @@ function pickProduct(query: string, products: ProductRow[]): ProductRow | null {
 }
 
 function offerLabel(offer: OfferRow): string {
-  return (offer.notes || offer.description || offer.offerId).replace(/\s+/g, ' ').trim().slice(0, 120);
+  return (offer.name || offer.notes || offer.description || offer.offerId).replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 
 function pickOffer(query: string, offers: OfferRow[]): OfferRow | null {
@@ -102,7 +102,7 @@ async function loadRecords(userId: number) {
     }),
     prisma.offer.findMany({
       where: { userId },
-      select: { offerId: true, notes: true, description: true, status: true },
+      select: { offerId: true, name: true, notes: true, description: true, status: true },
       orderBy: { updatedAt: 'desc' },
       take: 40,
     }),

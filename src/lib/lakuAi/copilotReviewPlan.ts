@@ -8,6 +8,16 @@ import {
   extractProspectFillsFromReply,
   type ProspectFormFill,
 } from '@/lib/salesJobs/prospectFormFill';
+import {
+  extractProductFillsFromReply,
+  sanitizeProductFill,
+  type ProductFormFill,
+} from '@/lib/lakuAi/productFormFill';
+import {
+  extractOfferFillsFromReply,
+  sanitizeOfferFill,
+  type OfferFormFill,
+} from '@/lib/lakuAi/offerFormFill';
 
 const STORAGE_KEY = 'laku-ai-review-plan';
 const AI_MARK = '<!--laku-ai:';
@@ -59,16 +69,44 @@ function parseStoredFills(value: unknown): ProspectFormFill[] {
   return fills;
 }
 
+function parseStoredProductFills(value: unknown): ProductFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      try {
+        return sanitizeProductFill(item as ProductFormFill);
+      } catch {
+        return null;
+      }
+    })
+    .filter((item): item is ProductFormFill => Boolean(item?.name))
+    .slice(0, 3);
+}
+
+function parseStoredOfferFills(value: unknown): OfferFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => sanitizeOfferFill(item as OfferFormFill)).slice(0, 3);
+}
+
 /** Keeps canvas + prospect actions on the saved reply so buttons survive history reload. */
 export function packCanvasReply(
   text: string,
   edit: WorkflowCanvasEdit | null,
   prospectFills?: ProspectFormFill[] | null,
+  productFills?: ProductFormFill[] | null,
+  offerFills?: OfferFormFill[] | null,
 ): string {
   const visible = text.replace(MARKER_STRIP, '').trim();
   const fills = parseStoredFills(prospectFills ?? []);
-  if (!edit && fills.length === 0) return visible;
-  return `${visible}\n\n${AI_MARK}${JSON.stringify({ edit: edit ?? null, prospectFills: fills.length ? fills : null })}-->`;
+  const products = parseStoredProductFills(productFills ?? []);
+  const offers = parseStoredOfferFills(offerFills ?? []);
+  if (!edit && fills.length === 0 && products.length === 0 && offers.length === 0) return visible;
+  return `${visible}\n\n${AI_MARK}${JSON.stringify({
+    edit: edit ?? null,
+    prospectFills: fills.length ? fills : null,
+    productFills: products.length ? products : null,
+    offerFills: offers.length ? offers : null,
+  })}-->`;
 }
 
 /** Reads a saved reply. Older workflow replies recover their steps from the numbered list. */
@@ -76,20 +114,33 @@ export function readCanvasReply(content: string): {
   text: string;
   edit: WorkflowCanvasEdit | null;
   prospectFills: ProspectFormFill[];
+  productFills: ProductFormFill[];
+  offerFills: OfferFormFill[];
 } {
   const withoutAiMarker = content.replace(MARKER_STRIP, '').trim();
   let edit: WorkflowCanvasEdit | null = null;
   let packedFills: ProspectFormFill[] = [];
+  let packedProducts: ProductFormFill[] = [];
+  let packedOffers: OfferFormFill[] = [];
 
   const aiMatch = content.match(/<!--laku-ai:([\s\S]*?)-->\s*$/);
   if (aiMatch) {
     try {
-      const parsed = JSON.parse(aiMatch[1]) as { edit?: unknown; prospectFills?: unknown };
+      const parsed = JSON.parse(aiMatch[1]) as {
+        edit?: unknown;
+        prospectFills?: unknown;
+        productFills?: unknown;
+        offerFills?: unknown;
+      };
       edit = parseStoredEdit(parsed.edit);
       packedFills = parseStoredFills(parsed.prospectFills);
+      packedProducts = parseStoredProductFills(parsed.productFills);
+      packedOffers = parseStoredOfferFills(parsed.offerFills);
     } catch {
       edit = null;
       packedFills = [];
+      packedProducts = [];
+      packedOffers = [];
     }
   } else {
     const canvasMatch = content.match(/<!--laku-canvas:([\s\S]*?)-->\s*$/);
@@ -102,13 +153,19 @@ export function readCanvasReply(content: string): {
     }
   }
 
-  const fromBody = extractProspectFillsFromReply(withoutAiMarker);
-  const prospectFills = packedFills.length ? packedFills : fromBody.prospectFills;
-  const text = fromBody.text;
+  const fromProspects = extractProspectFillsFromReply(withoutAiMarker);
+  const fromProducts = extractProductFillsFromReply(fromProspects.text);
+  const fromOffers = extractOfferFillsFromReply(fromProducts.text);
+  const prospectFills = packedFills.length ? packedFills : fromProspects.prospectFills;
+  const productFills = packedProducts.length ? packedProducts : fromProducts.productFills;
+  const offerFills = packedOffers.length ? packedOffers : fromOffers.offerFills;
+  const text = fromOffers.text;
   return {
     text,
     edit: edit ?? editFromWorkflowReply(text),
     prospectFills,
+    productFills,
+    offerFills,
   };
 }
 

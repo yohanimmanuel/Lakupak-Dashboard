@@ -64,6 +64,10 @@ export async function POST(request: NextRequest) {
     updates: result.updates,
     prospectFill: result.prospectFill,
     prospectFills: result.prospectFills,
+    productFill: result.productFill,
+    productFills: result.productFills,
+    offerFill: result.offerFill,
+    offerFills: result.offerFills,
     model: result.model,
     source: 'model',
   });

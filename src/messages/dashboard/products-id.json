@@ -394,6 +394,7 @@
       "saveDraft": "Simpan Draf",
       "saveAndPublish": "Simpan dan Publikasikan",
       "saving": "Menyimpan...",
+      "applyingFill": "Memperbarui...",
       "delisting": "Menghapus dari daftar...",
       "unpublish": "Batalkan Publikasi",
       "missingRequiredFields": "Kolom wajib belum diisi: {fields}",

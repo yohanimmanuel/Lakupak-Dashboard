@@ -8,6 +8,7 @@ export type OfferStatus = 'draft' | 'active' | 'expired';
 export interface Offer {
   id: string;
   offerId: string;
+  name?: string | null;
   groupId?: string | null;
   buyerId: string | null;
   buyerStoreName?: string | null;
@@ -50,6 +51,7 @@ export interface OfferFormData {
   status: OfferStatus;
   notes?: string;
   description?: string;
+  name?: string;
 }
 
 export interface OfferTableRow {

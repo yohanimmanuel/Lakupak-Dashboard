@@ -1029,6 +1029,7 @@ model MarketplaceSearchTermMap {
 model Offer {
   id                 String    @id @default(cuid())
   offerId            String    @unique
+  name               String? // distributor-facing offer name, used to find this rate
   groupId            String? // shared id when one rate covers multiple products/variants
   userId             Int? // distributor
   buyerId            String? // Buyer.buyerId (client); null allowed for incomplete drafts

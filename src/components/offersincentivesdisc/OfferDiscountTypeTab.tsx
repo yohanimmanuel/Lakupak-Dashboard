@@ -36,6 +36,7 @@ export type OfferWizardFormData = {
   unlimitedEnd: boolean;
   status: OfferStatus;
   notes: string;
+  name: string;
 };
 
 type Props = {
@@ -104,6 +105,18 @@ export default function OfferDiscountTypeTab({
           {tCreatePage('discountTabTitle')}
         </h3>
         <p className="text-sm text-gray-500">{tCreatePage('discountTabSubtitle')}</p>
+      </div>
+
+      <div>
+        <label className={labelClass}>{tCreatePage('offerName')}</label>
+        <input
+          type="text"
+          className={fieldClass}
+          value={formData.name}
+          maxLength={80}
+          onChange={(e) => onFormChangeAction({ name: e.target.value })}
+          placeholder={tCreatePage('offerNamePlaceholder')}
+        />
       </div>
 
       <div className="space-y-2">

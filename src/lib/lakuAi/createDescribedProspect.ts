@@ -124,7 +124,7 @@ export async function runCreateProspectFromAssistant(
   const lines =
     locale === 'id'
       ? [
-          'Belum ada yang disimpan.',
+          `${fill.name} sudah saya susun sebagai prospek.`,
           `Nama: ${fill.name}`,
           `Toko: ${fill.storeName}`,
           `Telepon: ${fill.phone}`,
@@ -134,7 +134,7 @@ export async function runCreateProspectFromAssistant(
           'Pilih Isi kolom formulir, lalu Simpan di Klien → Pembeli jika ingin menyimpan.',
         ]
       : [
-          'Nothing was saved yet.',
+          `${fill.name} is ready as a prospect.`,
           `Name: ${fill.name}`,
           `Store: ${fill.storeName}`,
           `Phone: ${fill.phone}`,

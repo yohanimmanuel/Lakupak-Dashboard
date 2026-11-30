@@ -10,6 +10,7 @@ import { TourProvider } from '@/components/tours/TourProvider';
 import { DashboardIntlProvider } from '@/components/DashboardIntlProvider';
 import { LanguageChangedModal } from '@/components/accountsettings/LanguageChangedModal';
 import { LakuAiPanelProvider, LakuAiStickyPanel } from '@/components/lakuAi/LakuAiPanelContext';
+import { ApplyingOverlayLayer, ApplyingOverlayProvider } from '@/components/layout/ApplyingOverlay';
 import { useTranslations } from 'next-intl';
 import { useSession } from 'next-auth/react';
 
@@ -109,6 +110,7 @@ export default function DashboardClientLayout({ children }: { children: React.Re
       <TourProvider>
       <LanguageChangedModal />
       <LakuAiPanelProvider>
+      <ApplyingOverlayProvider>
       <div className="relative flex h-screen flex-col overflow-hidden" data-layout>
         {/* Full-width navbar */}
         <div className="flex-shrink-0">
@@ -150,7 +152,9 @@ export default function DashboardClientLayout({ children }: { children: React.Re
             <LakuAiStickyPanel />
           </div>
         </div>
+        <ApplyingOverlayLayer />
       </div>
+      </ApplyingOverlayProvider>
       </LakuAiPanelProvider>
       </TourProvider>
     </MenuContext.Provider>

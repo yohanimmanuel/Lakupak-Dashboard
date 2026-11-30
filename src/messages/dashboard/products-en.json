@@ -394,6 +394,7 @@
       "saveDraft": "Save Draft",
       "saveAndPublish": "Save and Publish",
       "saving": "Saving...",
+      "applyingFill": "Updating...",
       "delisting": "Delisting...",
       "unpublish": "Unpublish",
       "missingRequiredFields": "Missing required fields: {fields}",

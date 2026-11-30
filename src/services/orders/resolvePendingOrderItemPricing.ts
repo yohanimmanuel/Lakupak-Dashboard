@@ -76,7 +76,7 @@ function buildOfferSnapshots(
     unitPrice: Math.max(0, applied.unitPrice),
     offerApplied: true,
     offerBadgeSnapshot: hasPromoOnly ? 'Promotion' : 'Discount',
-    offerNameSnapshot: offer.notes || offer.description || 'Client offer',
+    offerNameSnapshot: offer.name || offer.notes || offer.description || 'Client offer',
     offerIdSnapshot: offer.id,
     originalPriceSnapshot: String(baseUnitPrice),
     discountAmount: discountAmount && discountAmount > 0 ? discountAmount : null,

@@ -250,6 +250,8 @@ function planMarker(raw: string): {
       updates?: unknown;
       placesSearch?: unknown;
       createProspect?: unknown;
+      createProduct?: unknown;
+      createOffer?: unknown;
     };
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     const hasPlacesSearch =
@@ -258,13 +260,21 @@ function planMarker(raw: string): {
       parsed.createProspect != null &&
       typeof parsed.createProspect === 'object' &&
       !Array.isArray(parsed.createProspect);
+    const hasCreateProduct =
+      parsed.createProduct != null &&
+      typeof parsed.createProduct === 'object' &&
+      !Array.isArray(parsed.createProduct);
+    const hasCreateOffer =
+      parsed.createOffer != null && typeof parsed.createOffer === 'object' && !Array.isArray(parsed.createOffer);
     const hasEdit =
       'plan' in parsed ||
       'name' in parsed ||
       'description' in parsed ||
       'updates' in parsed ||
       hasPlacesSearch ||
-      hasCreateProspect;
+      hasCreateProspect ||
+      hasCreateProduct ||
+      hasCreateOffer;
     if (!hasEdit) return null;
     const name = textField(parsed.name, 80);
     const description = textField(parsed.description, 400);
@@ -338,7 +348,7 @@ export function readAssistantWorkflow(content: string): {
     const end = jsonObjectEnd(text, index);
     if (end < 0) continue;
     const raw = text.slice(index, end);
-    if (!/"plan"|"recipeId"|"name"|"description"|"updates"|"placesSearch"|"createProspect"/.test(raw)) continue;
+    if (!/"plan"|"recipeId"|"name"|"description"|"updates"|"placesSearch"|"createProspect"|"createProduct"|"createOffer"/.test(raw)) continue;
     consider(raw, index, end);
     index = end - 1;
   }

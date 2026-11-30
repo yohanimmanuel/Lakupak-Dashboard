@@ -13,6 +13,8 @@ import { GripVertical } from 'lucide-react';
 import AutomationCopilot from '@/components/automations/AutomationCopilot';
 import type { WorkflowCanvasEdit, WorkflowPlanStep } from '@/lib/lakuAi/workflowPlan';
 import type { ProspectFormFill } from '@/lib/salesJobs/prospectFormFill';
+import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
+import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
 
 const WIDTH_KEY = 'laku-ai-panel-width';
 const DEFAULT_WIDTH = 384;
@@ -35,11 +37,21 @@ export type ProspectAiBridge = {
   applyFill: (fill: ProspectFormFill) => void;
 };
 
+export type ProductAiBridge = {
+  applyFill: (fill: ProductFormFill) => void;
+};
+
+export type OfferAiBridge = {
+  applyFill: (fill: OfferFormFill) => void;
+};
+
 type LakuAiPanelContextValue = {
   open: boolean;
   dockEmptyMessage: string | null;
   workflowBridge: WorkflowAiBridge | null;
   prospectBridge: ProspectAiBridge | null;
+  productBridge: ProductAiBridge | null;
+  offerBridge: OfferAiBridge | null;
   setOpen: (open: boolean) => void;
   openPanel: (options?: { dockEmptyMessage?: string | null }) => void;
   closePanel: () => void;
@@ -48,6 +60,10 @@ type LakuAiPanelContextValue = {
   unregisterWorkflowAi: () => void;
   registerProspectAi: (bridge: ProspectAiBridge) => void;
   unregisterProspectAi: () => void;
+  registerProductAi: (bridge: ProductAiBridge) => void;
+  unregisterProductAi: () => void;
+  registerOfferAi: (bridge: OfferAiBridge) => void;
+  unregisterOfferAi: () => void;
 };
 
 const LakuAiPanelContext = createContext<LakuAiPanelContextValue | null>(null);
@@ -90,6 +106,8 @@ export function LakuAiPanelProvider({ children }: { children: React.ReactNode })
   const [dockEmptyMessage, setDockEmptyMessage] = useState<string | null>(null);
   const [workflowBridge, setWorkflowBridge] = useState<WorkflowAiBridge | null>(null);
   const [prospectBridge, setProspectBridge] = useState<ProspectAiBridge | null>(null);
+  const [productBridge, setProductBridge] = useState<ProductAiBridge | null>(null);
+  const [offerBridge, setOfferBridge] = useState<OfferAiBridge | null>(null);
 
   const openPanel = useCallback((options?: { dockEmptyMessage?: string | null }) => {
     setDockEmptyMessage(options?.dockEmptyMessage ?? null);
@@ -124,12 +142,30 @@ export function LakuAiPanelProvider({ children }: { children: React.ReactNode })
     setProspectBridge(null);
   }, []);
 
+  const registerProductAi = useCallback((bridge: ProductAiBridge) => {
+    setProductBridge(bridge);
+  }, []);
+
+  const unregisterProductAi = useCallback(() => {
+    setProductBridge(null);
+  }, []);
+
+  const registerOfferAi = useCallback((bridge: OfferAiBridge) => {
+    setOfferBridge(bridge);
+  }, []);
+
+  const unregisterOfferAi = useCallback(() => {
+    setOfferBridge(null);
+  }, []);
+
   const value = useMemo(
     () => ({
       open,
       dockEmptyMessage,
       workflowBridge,
       prospectBridge,
+      productBridge,
+      offerBridge,
       setOpen,
       openPanel,
       closePanel,
@@ -138,12 +174,18 @@ export function LakuAiPanelProvider({ children }: { children: React.ReactNode })
       unregisterWorkflowAi,
       registerProspectAi,
       unregisterProspectAi,
+      registerProductAi,
+      unregisterProductAi,
+      registerOfferAi,
+      unregisterOfferAi,
     }),
     [
       open,
       dockEmptyMessage,
       workflowBridge,
       prospectBridge,
+      productBridge,
+      offerBridge,
       openPanel,
       closePanel,
       togglePanel,
@@ -151,6 +193,10 @@ export function LakuAiPanelProvider({ children }: { children: React.ReactNode })
       unregisterWorkflowAi,
       registerProspectAi,
       unregisterProspectAi,
+      registerProductAi,
+      unregisterProductAi,
+      registerOfferAi,
+      unregisterOfferAi,
     ],
   );
 
@@ -165,6 +211,8 @@ export function LakuAiStickyPanel() {
     closePanel,
     workflowBridge,
     prospectBridge,
+    productBridge,
+    offerBridge,
   } = useLakuAiPanel();
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [availableWidth, setAvailableWidth] = useState<number | undefined>(undefined);
@@ -289,6 +337,8 @@ export function LakuAiStickyPanel() {
             onApplyWorkflowPlanAction={workflowBridge?.onApplyWorkflowPlanAction}
             onApplyWorkflowRecipeAction={workflowBridge?.onApplyWorkflowRecipeAction}
             onApplyProspectFillAction={prospectBridge?.applyFill}
+            onApplyProductFillAction={productBridge?.applyFill}
+            onApplyOfferFillAction={offerBridge?.applyFill}
           />
         </div>
       </aside>

@@ -611,7 +611,7 @@ export function formatPlacesProspectingReply(
       lines.push('Gunakan tombol di bawah untuk membuka atau mengisi formulir pembeli.');
       lines.push('Baru ditambahkan:');
     } else if (listed.length) {
-      lines.push(`Ditemukan ${listed.length} outlet. Belum ada yang disimpan.`);
+      lines.push(`Ketemu ${listed.length} outlet yang cocok.`);
       lines.push('Pilih Isi kolom formulir, lalu Simpan di Klien → Pembeli (status Prospek) jika ingin menyimpan.');
       lines.push('Usulan:');
     } else {
@@ -624,7 +624,7 @@ export function formatPlacesProspectingReply(
       lines.push('Use the buttons below to open or fill the buyer form.');
       lines.push('Newly added:');
     } else if (listed.length) {
-      lines.push(`Found ${listed.length} outlets. Nothing was saved.`);
+      lines.push(`Found ${listed.length} outlets that fit.`);
       lines.push('Use Fill form fields, then Save in Clients → Buyers (status Prospect) if you want to keep them.');
       lines.push('Suggested:');
     } else {

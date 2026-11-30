@@ -123,6 +123,7 @@ export function offerGroupKey(offer: Offer): string {
     offer.startDate?.slice?.(0, 10) || offer.startDate || '',
     offer.endDate?.slice?.(0, 10) || offer.endDate || '',
     offer.status,
+    offer.name || '',
     offer.notes || '',
   ].join('|');
 }
@@ -394,6 +395,7 @@ export default function OfferTable({
       if (!q) return true;
       const hay = [
         offer.offerId,
+        offer.name,
         offer.buyerStoreName,
         offer.buyerOwner,
         offer.buyerId,
@@ -881,6 +883,7 @@ export default function OfferTable({
                   {allFilteredSelected && <Check className="w-3 h-3 text-white" />}
                   </button>
                 </th>
+              <th className="py-3 px-4 font-medium uppercase">{tTable('columns.name')}</th>
               <th className="py-3 px-4 font-medium uppercase">{tTable('columns.client')}</th>
               <th className="py-3 px-4 font-medium uppercase">{tTable('columns.target')}</th>
               <th className="py-3 px-4 font-medium uppercase">{tTable('columns.discount')}</th>
@@ -894,7 +897,7 @@ export default function OfferTable({
           <tbody className="bg-white">
             {filteredGroups.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-12 text-center text-gray-500">
+                <td colSpan={8} className="py-12 text-center text-gray-500">
                   <div className="flex flex-col items-center gap-2">
                     <Gift className="w-12 h-12 text-gray-400" />
                     <p className="text-sm">{tTable('empty')}</p>
@@ -939,6 +942,9 @@ export default function OfferTable({
                         {selected && <Check className="w-3 h-3 text-white" />}
                   </button>
                 </td>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-black">{offer.name || '—'}</div>
+                    </td>
                     <td className="py-3 px-4">
                       <div className="font-medium text-black">
                         {offer.buyerStoreName ||
@@ -1069,7 +1075,8 @@ export default function OfferTable({
           </button>
                       <div className="min-w-0">
                         <div className="font-medium text-black">
-                          {offer.buyerStoreName ||
+                          {offer.name ||
+                            offer.buyerStoreName ||
                             offer.buyerId ||
                             tTable('noClientAssigned')}
                         </div>

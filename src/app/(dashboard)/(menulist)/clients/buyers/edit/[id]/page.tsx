@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
 import BuyerModal from '@/components/clientmanagement/BuyerModal';
 import { useLakuAiPanel } from '@/components/lakuAi/LakuAiPanelContext';
 import { SkeletonClientProfilePage } from '@/components/skeleton/SkeletonClientProfilePage';
@@ -62,6 +62,7 @@ export default function EditBuyerPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [aiApplying, setAiApplying] = useState(false);
+  useShowApplyingOverlay(aiApplying, tBuyersModal('applyingFill'));
   const appliedFillRef = useRef(false);
   const applySeqRef = useRef(0);
   const buyerRef = useRef(buyer);
@@ -223,19 +224,7 @@ export default function EditBuyerPage() {
   }
 
   return (
-    <div className="relative flex min-h-full w-full min-w-0 flex-col bg-gradient-to-b from-gray-50 to-white p-4">
-      {aiApplying ? (
-        <div
-          className="absolute inset-0 z-[35] flex items-center justify-center bg-white/50"
-          role="status"
-          aria-live="polite"
-        >
-          <div className="flex items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-3">
-            <Loader2 className="h-4 w-4 animate-spin text-[#0a61d7]" />
-            <span className="text-sm font-medium text-black">{tBuyersModal('applyingFill')}</span>
-          </div>
-        </div>
-      ) : null}
+    <div className="flex min-h-full w-full min-w-0 flex-col bg-gradient-to-b from-gray-50 to-white p-4">
       <BuyerModal mode="edit" initialData={buyer} />
     </div>
   );

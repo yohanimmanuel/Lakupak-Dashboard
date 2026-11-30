@@ -26,6 +26,7 @@ export type ResolvedOffer = {
   startDate: Date;
   endDate: Date | null;
   status: string;
+  name: string | null;
   notes: string | null;
   description: string | null;
 };
@@ -72,6 +73,7 @@ function mapOffer(row: {
   startDate: Date;
   endDate: Date | null;
   status: string;
+  name?: string | null;
   notes: string | null;
   description: string | null;
 }): ResolvedOffer {
@@ -95,6 +97,7 @@ function mapOffer(row: {
     startDate: row.startDate,
     endDate: row.endDate,
     status: row.status,
+    name: row.name ?? null,
     notes: row.notes,
     description: row.description,
   };

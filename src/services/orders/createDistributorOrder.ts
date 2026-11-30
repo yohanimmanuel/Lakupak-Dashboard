@@ -364,7 +364,7 @@ async function priceDistributorLines(
       subtotal: money(unitPrice * item.packageQuantity, currency),
       offerApplied: Boolean(offer) || hasPromo,
       offerBadge,
-      offerName: offer ? offer.notes || offer.description || 'Client offer' : hasPromo ? 'Free items' : null,
+      offerName: offer ? offer.name || offer.notes || offer.description || 'Client offer' : hasPromo ? 'Free items' : null,
       offerId: offer?.id ?? null,
       discountAmount:
         applied && applied.discountAmount > 0 && offer?.discountType !== 'buy_x_get_y'
