@@ -1253,6 +1253,57 @@ function MarketplaceStorefrontSection() {
   );
 }
 
+const DISTRIBUTOR_LOGOS = [
+  { src: '/Distributor1.png', alt: 'CV Tiga Jaya', width: 601, height: 470 },
+  { src: '/Distributor2.png', alt: 'Tanjung Pesona Jaya', width: 142, height: 107 },
+  { src: '/Distributor3.png', alt: 'PT Indomarco Adi Prima', width: 708, height: 262 },
+  { src: '/Distributor4.png', alt: 'Tigaraksa Satria', width: 590, height: 212 },
+  { src: '/Distributor5.png', alt: 'Artaboga', width: 585, height: 406 },
+  { src: '/Distributor6.png', alt: 'Borwita Citra Prima', width: 655, height: 201 },
+  { src: '/Distributor7.png', alt: 'WSL', width: 195, height: 92 },
+] as const;
+
+function DistributorLogoMarquee() {
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  const tracks = reduceMotion ? [DISTRIBUTOR_LOGOS] : [DISTRIBUTOR_LOGOS, DISTRIBUTOR_LOGOS];
+
+  return (
+    <div
+      className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+    >
+      <div className={reduceMotion ? 'flex flex-wrap items-center justify-center gap-x-14 gap-y-8 px-6' : 'flex w-max animate-scroll items-center'}>
+        {tracks.map((track, trackIndex) => (
+          <div
+            key={trackIndex}
+            className="flex shrink-0 items-center gap-14 pr-14"
+            aria-hidden={trackIndex > 0 ? true : undefined}
+          >
+            {track.map((logo) => (
+              <Image
+                key={`${trackIndex}-${logo.src}`}
+                src={logo.src}
+                alt={trackIndex > 0 ? '' : logo.alt}
+                width={logo.width}
+                height={logo.height}
+                className="h-16 w-auto object-contain sm:h-20"
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const router = useRouter();
   const t = useTranslations('landing');
@@ -1389,22 +1440,14 @@ export default function LandingPage() {
           </HeroStagger>
         </section>
 
-        <section id="socialproof" className="py-14 sm:py-16 border-t border-gray-100">
+        <section id="socialproof" className="overflow-hidden py-14 sm:py-16 border-t border-gray-100">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Reveal>
               <p className="text-center text-sm font-medium text-gray-500 mb-8">{t('trust.title')}</p>
             </Reveal>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <Reveal key={n} delayMs={n * 40}>
-                  <div className="h-14 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
-                    <span className="text-xs text-gray-400">{t('trust.logoPlaceholder')}</span>
-              </div>
-                </Reveal>
-            ))}
-           </div>
-        </div>
-      </section>
+          </div>
+          <DistributorLogoMarquee />
+        </section>
 
         <section className="py-16 sm:py-20 bg-white border-t border-b border-gray-200">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">

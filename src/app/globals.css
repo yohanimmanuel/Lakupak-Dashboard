@@ -50,7 +50,7 @@ body {
 }
 
 .animate-scroll {
-  animation: scroll 20s linear infinite;
+  animation: scroll 36s linear infinite;
 }
 
 /* Fade in animations */
@@ -285,6 +285,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-scroll,
   .animate-showcase-float,
   .animate-showcase-float-slow,
   .animate-showcase-float-slower {
