@@ -1675,6 +1675,10 @@ export const updateProduct = async (args: {
   if (originalProduct !== undefined) cleanUpdateData.originalProduct = Boolean(originalProduct);
   if (returnPolicyDays !== undefined) cleanUpdateData.returnPolicyDays = Number(returnPolicyDays);
 
+  const { removeProductVariantsSuppliesInTransaction } = await import(
+    '@/lib/suppliers/syncProductSupplies'
+  );
+
   const product = await prisma.$transaction(async (tx) => {
     const updated = await tx.product.update({
       where: updateWhere,
@@ -1910,9 +1914,6 @@ export const updateProduct = async (args: {
           }
         }
         if (removedById.size > 0) {
-          const { removeProductVariantsSuppliesInTransaction } = await import(
-            '@/lib/suppliers/syncProductSupplies'
-          );
           await removeProductVariantsSuppliesInTransaction(tx, {
             userId,
             productId: productBeforeUpdate.productId,
@@ -1937,7 +1938,7 @@ export const updateProduct = async (args: {
     // historical transactions and are never regenerated from current stock.
 
     return updated;
-  });
+  }, { maxWait: 10_000, timeout: 20_000 });
 
   // Keep Meilisearch 1:1 with DB for marketplace-published products.
   // If Meili is unavailable, the marketplace resolver will fall back to DB search.
@@ -2073,6 +2074,9 @@ export const deleteProduct = async (args: { userId: number; id: string }) => {
 
   // Delete the catalog product while preserving supplier accounting snapshots.
   // If either operation fails, neither side is left partially updated.
+  const { removeProductSuppliesInTransaction } = await import(
+    '@/lib/suppliers/syncProductSupplies'
+  );
   await prisma.$transaction(async (tx) => {
     // Snapshot every supplier receipt's original VariantOption ID before product
     // deletion cascades the catalog variants and clears their live foreign keys.
@@ -2083,9 +2087,6 @@ export const deleteProduct = async (args: { userId: number; id: string }) => {
       });
     }
 
-    const { removeProductSuppliesInTransaction } = await import(
-      '@/lib/suppliers/syncProductSupplies'
-    );
     await removeProductSuppliesInTransaction(tx, {
       userId,
       productId: productToDelete.productId,
@@ -2095,7 +2096,7 @@ export const deleteProduct = async (args: { userId: number; id: string }) => {
     await tx.product.delete({
       where: isNumericId(id) ? { id: Number(id) } : { productId: id },
     });
-  });
+  }, { maxWait: 10_000, timeout: 20_000 });
 
   // Broadcast changes for marketplace (products affect public marketplace)
   try {
