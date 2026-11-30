@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, type Prisma } from '@/lib/db';
+import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { buildMobileBuyerId, parseMarketplaceUserIdFromBuyerId, syncOrderToBuyerProfile } from '@/utils/buyerSync';
 import { finalizeMarketplaceClientMatch, planMarketplaceClientMatch } from '@/lib/clientMatching/service';
@@ -557,7 +558,7 @@ async function appendItemsToPendingOrder(params: {
 
   const usedOfferIds: string[] = [];
   try {
-    await prisma.$transaction(async (tx) => {
+    await runInteractiveTransaction(async (tx) => {
       const locked = await lockPendingUnpaidOrder(tx, order.id);
       for (const item of orderItems) {
         const product = await tx.product.findFirst({
@@ -726,7 +727,7 @@ async function appendItemsToPendingOrder(params: {
         where: { id: order.id },
         data: { subtotal, totalAmount, totalOrders },
       });
-    }, { maxWait: 10_000, timeout: 20_000 });
+    });
   } catch (error) {
     if (error instanceof Error && error.message === ORDER_NOT_EDITABLE) {
       return NextResponse.json(
@@ -1240,7 +1241,7 @@ export async function createMobileMarketplaceOrders(
           where: { id: distributorUserIdFromClient },
           select: { currency: true },
         }))?.currency ?? 'IDR';
-      await prisma.$transaction(async (tx) => {
+      await runInteractiveTransaction(async (tx) => {
         const orderItemPromises = orderItems.map(async (item: OrderItemInput) => {
           const product = await tx.product.findFirst({
             where: { productId: String(item.productId || '') },
@@ -1362,7 +1363,7 @@ export async function createMobileMarketplaceOrders(
             },
           });
         }
-      }, { maxWait: 10_000, timeout: 20_000 });
+      });
       if (usedOfferIds.length > 0) {
         await updateOfferStatusesBasedOnLimits(usedOfferIds);
       }
@@ -1700,7 +1701,7 @@ export async function createMobileMarketplaceOrders(
           where: { id: distributorUserId },
           select: { currency: true },
         }))?.currency ?? 'IDR';
-      order = await prisma.$transaction(async (tx) => {
+      order = await runInteractiveTransaction(async (tx) => {
         const createdOrder = await tx.order.create({ data: orderData });
 
         if (itemsForDistributor.length > 0) {
@@ -1882,7 +1883,7 @@ export async function createMobileMarketplaceOrders(
         }
 
         return createdOrder;
-      }, { maxWait: 10_000, timeout: 20_000 });
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to create order';
       return NextResponse.json({ error: message }, { status: 400, headers });

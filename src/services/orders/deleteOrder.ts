@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import type { Prisma as PrismaTypes } from '@/lib/prisma-generated';
 import { Prisma } from '@/lib/prisma-generated';
 import { getOrderSecurityHeaders, validateOrderId } from '@/utils/order-security';
@@ -135,7 +136,7 @@ export async function deleteOrderHandler(request: NextRequest) {
       );
     }
 
-    const deletedOrderIds = await prisma.$transaction(async (tx: PrismaTypes.TransactionClient) => {
+    const deletedOrderIds = await runInteractiveTransaction(async (tx: PrismaTypes.TransactionClient) => {
       // Lock the full batch before reversing offer usage or deleting related records.
       await tx.$queryRaw<Array<{ orderId: string }>>`
         SELECT "orderId" FROM "Order"
@@ -242,7 +243,7 @@ export async function deleteOrderHandler(request: NextRequest) {
         throw new Error('The selected orders could not all be deleted.');
       }
       return orderIds;
-    }, { maxWait: 10_000, timeout: 30_000 });
+    }, { timeout: 30_000 });
 
     try {
       await broadcastOrderUpdate(deletedOrderIds);

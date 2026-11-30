@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import { Prisma } from '@/lib/prisma-generated';
 import { getOrderSecurityHeaders, validateOrderUpdate, sanitizeOrderData } from '@/utils/order-security';
 import { ensureAllPriceConsistency } from '@/utils/orderUtils';
@@ -49,10 +50,7 @@ async function runOrderTransaction<T>(
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await prisma.$transaction(run, {
-        maxWait: 10_000,
-        timeout: 30_000,
-      });
+      return await runInteractiveTransaction(run, { timeout: 30_000 });
     } catch (error) {
       lastError = error;
       if (attempt >= attempts || !isDeadlockError(error)) throw error;

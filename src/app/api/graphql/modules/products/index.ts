@@ -11,6 +11,7 @@ import { broadcastPriceUpdate, broadcastProductUpdate } from '@/utils/websocketB
 import { calculateSoldCounts, restoreCatalogPricesFromOriginals } from '@/utils/marketplaceMetrics';
 import { NotificationService } from '../notifications';
 import { prisma } from '../common/prisma';
+import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import {
   MAX_PRODUCT_LIMIT,
   MAX_MARKETPLACE_LIMIT,
@@ -1679,7 +1680,7 @@ export const updateProduct = async (args: {
     '@/lib/suppliers/syncProductSupplies'
   );
 
-  const product = await prisma.$transaction(async (tx) => {
+  const product = await runInteractiveTransaction(async (tx) => {
     const updated = await tx.product.update({
       where: updateWhere,
       data: {
@@ -1938,7 +1939,7 @@ export const updateProduct = async (args: {
     // historical transactions and are never regenerated from current stock.
 
     return updated;
-  }, { maxWait: 10_000, timeout: 20_000 });
+  });
 
   // Keep Meilisearch 1:1 with DB for marketplace-published products.
   // If Meili is unavailable, the marketplace resolver will fall back to DB search.
@@ -2077,7 +2078,7 @@ export const deleteProduct = async (args: { userId: number; id: string }) => {
   const { removeProductSuppliesInTransaction } = await import(
     '@/lib/suppliers/syncProductSupplies'
   );
-  await prisma.$transaction(async (tx) => {
+  await runInteractiveTransaction(async (tx) => {
     // Snapshot every supplier receipt's original VariantOption ID before product
     // deletion cascades the catalog variants and clears their live foreign keys.
     for (const variant of productToDelete.variantOptions) {
@@ -2096,7 +2097,7 @@ export const deleteProduct = async (args: { userId: number; id: string }) => {
     await tx.product.delete({
       where: isNumericId(id) ? { id: Number(id) } : { productId: id },
     });
-  }, { maxWait: 10_000, timeout: 20_000 });
+  });
 
   // Broadcast changes for marketplace (products affect public marketplace)
   try {

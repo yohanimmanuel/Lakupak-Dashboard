@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, type Prisma } from '@/lib/db';
+import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { generateSecureOrderId, getOrderSecurityHeaders } from '@/utils/order-security';
 import {
@@ -531,7 +532,7 @@ export async function createDistributorOrderHandler(request: NextRequest) {
     orderId = generateSecureOrderId();
     activeBuyerId = `LKB-${Math.floor(10000000 + Math.random() * 90000000)}`;
     try {
-      await prisma.$transaction(async (tx) => {
+      await runInteractiveTransaction(async (tx) => {
         await tx.buyer.create({
           data: {
             buyerId: activeBuyerId,
@@ -825,7 +826,7 @@ export async function updateDistributorOrderHandler(userId: number, body: Record
     : items.reduce((sum, item) => sum + item.packageQuantity, 0);
 
   try {
-  await prisma.$transaction(async (tx) => {
+  await runInteractiveTransaction(async (tx) => {
     // Serialize concurrent manual edits/status updates to this order so the same
     // deducted reservation cannot be restored or re-deducted twice.
     await tx.$queryRaw<Array<{ orderId: string }>>`
