@@ -211,7 +211,7 @@ function mapJob(job: {
   orderIds?: string[];
   clientIds?: string[];
   schedules?: { scheduledDate: Date; reminderHour: number; reminderMinute: number }[];
-  agent: { id: string; name: string; phone: string; role: string };
+  agent: { id: string; name: string; phone: string | null; role: string | null };
   client: { buyerId: string; customerNumber: string | null; storeName: string; owner: string; phone: string; address: string; status: string } | null;
 }, timeZone: string) {
   const schedules = (job.schedules ?? [])

@@ -238,12 +238,16 @@ model Buyer {
   orders       Order[]
   offers       Offer[]
   salesJobs    SalesJob[]
+  /// Sales agent responsible for this buyer. One buyer belongs to one agent.
+  salesAgentId String?
+  salesAgent   SalesAgent? @relation(fields: [salesAgentId], references: [id], onDelete: SetNull)
   matchCandidates ClientMatchCandidate[] @relation("MatchExistingClient")
   assortmentOpportunities AssortmentOpportunity[]
   buyerRecords BuyerRecord[]
   buyerReturnRecords BuyerReturnRecord[]
 
   @@unique([userId, customerNumber])
+  @@index([salesAgentId])
 }
 
 /// Distributor-owned market segment structure. Keeps VariantSegmentPrice rows
@@ -1091,14 +1095,18 @@ model OfferUsageTracking {
 model SalesAgent {
   id            String          @id @default(uuid())
   name          String
-  email         String          @unique
-  phone         String
-  role          String          // 'Sales Manager', 'Sales Rep', 'Sales Support', 'Lead Gen', 'Account Manager'
-  status        String          // 'active', 'inactive'
+  email         String?         @unique
+  phone         String?
+  role          String?         // 'Sales Manager', 'Sales Rep', 'Sales Support', 'Lead Gen', 'Account Manager'
+  status        String          @default("active") // 'active', 'inactive'
   avatar        String?
   territory     String?
   bio           String?         // About me / biography
   sex           String?         // Gender (e.g., 'Male', 'Female', 'Other')
+  /// Marketplace login username (same pattern as Driver.username). Globally unique when set.
+  username      String?         @unique
+  /// bcrypt hash; never returned to the client (same pattern as Driver.passwordHash).
+  passwordHash  String?
   teamId       String?
   userId       Int?
   createdAt     DateTime        @default(now()) @db.Timestamptz(3)
@@ -1109,6 +1117,7 @@ model SalesAgent {
   fieldReports  FieldReport[]
   salesTargets  SalesTarget[]
   favoriteProducts FavoriteProduct[]
+  assignedClients Buyer[]
   salesJobs        SalesJob[]
 
   @@index([teamId])
@@ -1168,6 +1177,10 @@ model FavoriteProduct {
   id            String          @id @default(uuid())
   salesAgentId  String
   productId     Int
+  /// entire = all variants; specific = only variantOptionIds
+  variantScope  String          @default("entire")
+  /// VariantOption.id list when variantScope is specific. Empty when entire.
+  variantOptionIds Json?
   createdAt     DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
   

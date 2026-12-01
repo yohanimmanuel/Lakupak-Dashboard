@@ -318,6 +318,12 @@ export async function tickSalesJobs(now = new Date()): Promise<{ suggested: numb
     const productName = new Map(products.map((product) => [product.productId, product.name]));
 
     const buckets = new Map<string, AgentBucket>();
+    const asAgent = (agent: {
+      id: string;
+      name: string;
+      phone: string | null;
+      status: string;
+    }): AgentRow => ({ ...agent, phone: agent.phone ?? '' });
     const bucketFor = (agent: AgentRow) => {
       const current = buckets.get(agent.id);
       if (current) return current;
@@ -328,7 +334,7 @@ export async function tickSalesJobs(now = new Date()): Promise<{ suggested: numb
     for (const row of dueSchedules) {
       if (!reminderIsDue(row, timeZone, now)) continue;
       addDigestJob(
-        bucketFor(row.job.agent),
+        bucketFor(asAgent(row.job.agent)),
         {
           id: row.job.id,
           jobType: row.job.jobType,
@@ -362,7 +368,7 @@ export async function tickSalesJobs(now = new Date()): Promise<{ suggested: numb
         },
       });
       for (const job of jobs) {
-        addDigestJob(bucketFor(job.agent), {
+        addDigestJob(bucketFor(asAgent(job.agent)), {
           id: job.id,
           jobType: job.jobType,
           priorityReason: job.priorityReason,

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react';
-import { User, Mail, Phone, MapPin, Upload, X, ChevronDown } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { User, Mail, Phone, MapPin, Upload, X, ChevronDown, AtSign, Lock, Eye, EyeOff, Key } from 'lucide-react';
 import { SalesAgent } from './TeamList';
 import { uploadToCloudinaryDirect } from '@/utils/cloudinaryDirect';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
@@ -13,7 +14,7 @@ interface BasicProfileInfoProps {
   mode: 'create' | 'edit';
 }
 
-const roleOptions: SalesAgent['role'][] = [
+const roleOptions: NonNullable<SalesAgent['role']>[] = [
   'Sales Manager',
   'Sales Rep',
   'Sales Support',
@@ -21,7 +22,7 @@ const roleOptions: SalesAgent['role'][] = [
   'Account Manager',
 ];
 
-const statusOptions: SalesAgent['status'][] = ['active', 'inactive'];
+const statusOptions: NonNullable<SalesAgent['status']>[] = ['active', 'inactive'];
 
 const GENDER_OPTIONS = [
   { value: 'Male', key: 'male' },
@@ -29,6 +30,17 @@ const GENDER_OPTIONS = [
   { value: 'Other', key: 'other' },
   { value: 'Prefer not to say', key: 'preferNotToSay' },
 ] as const;
+
+function passwordRules(password: string) {
+  return {
+    length: password.length >= 8 && password.length <= 128,
+    uppercase: /[A-Z]/.test(password),
+    lowercase: /[a-z]/.test(password),
+    digit: /\d/.test(password),
+    special: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
+    trimmed: password === password.trim(),
+  };
+}
 
 export default function BasicProfileInfo({
   formData,
@@ -42,23 +54,44 @@ export default function BasicProfileInfo({
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showSexDropdown, setShowSexDropdown] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
   const roleDropdownRef = useRef<HTMLDivElement>(null);
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   const sexDropdownRef = useRef<HTMLDivElement>(null);
   const prevIsCompleteRef = useRef<boolean | undefined>(undefined);
 
-  // Calculate tab completion during render (not in useEffect)
-  const isComplete = useMemo(() => {
-    return Boolean(
-      formData.name?.trim() &&
-      formData.email?.trim() &&
-      formData.phone?.trim() &&
-      formData.role
-    );
-  }, [formData.name, formData.email, formData.phone, formData.role]);
+  const isEdit = mode === 'edit';
+  const hasExistingPassword = Boolean(formData.hasPassword);
+  const passwordValue = formData.password || '';
+  const rules = passwordRules(passwordValue);
+  const isValidPassword = Object.values(rules).every(Boolean);
+  const passwordStrength = useMemo(() => {
+    const { length, uppercase, lowercase, digit, special } = rules;
+    return [length, uppercase, lowercase, digit, special].filter(Boolean).length;
+  }, [rules]);
 
-  // Notify parent when completion status changes - use useLayoutEffect to sync before paint
-  // This is better than useEffect for parent notifications as it happens synchronously
+  const isComplete = useMemo(() => {
+    const hasName = Boolean(formData.name?.trim());
+    const hasUsername = Boolean(formData.username?.trim());
+    if (!hasName || !hasUsername) return false;
+    if (isEdit) {
+      if (passwordValue) return isValidPassword;
+      return hasExistingPassword || Boolean(passwordValue && isValidPassword);
+    }
+    return Boolean(passwordValue) && isValidPassword;
+  }, [
+    formData.name,
+    formData.username,
+    passwordValue,
+    isValidPassword,
+    isEdit,
+    hasExistingPassword,
+  ]);
+
   useLayoutEffect(() => {
     if (prevIsCompleteRef.current !== isComplete) {
       prevIsCompleteRef.current = isComplete;
@@ -66,7 +99,6 @@ export default function BasicProfileInfo({
     }
   }, [isComplete, onTabCompletion]);
 
-  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (roleDropdownRef.current && !roleDropdownRef.current.contains(event.target as Node)) {
@@ -110,13 +142,29 @@ export default function BasicProfileInfo({
     onFormChange({ avatar: undefined });
   };
 
+  const applyPasswordChange = () => {
+    setChangePasswordError(null);
+    const nextRules = passwordRules(newPassword);
+    if (!Object.values(nextRules).every(Boolean)) {
+      setChangePasswordError(tBasicProfile('passwordRequirements'));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setChangePasswordError(tBasicProfile('passwordsDoNotMatch'));
+      return;
+    }
+    onFormChange({ password: newPassword });
+    setShowChangePasswordModal(false);
+    setNewPassword('');
+    setConfirmPassword('');
+  };
+
   return (
     <div className="space-y-6">
       <div>
         <h3 className="text-lg font-semibold text-gray-900 mb-1">{tBasicProfile('title')}</h3>
       </div>
 
-      {/* Avatar Upload */}
       <div className="flex flex-col items-center">
         <div className="relative mb-4">
           <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center overflow-hidden border-4 border-white shadow-md">
@@ -155,9 +203,7 @@ export default function BasicProfileInfo({
         </label>
       </div>
 
-      {/* Form Fields */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Name */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
             {tBasicProfile('fullName')} <span className="text-red-500">*</span>
@@ -175,10 +221,9 @@ export default function BasicProfileInfo({
           </div>
         </div>
 
-        {/* Email */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
-            {tBasicProfile('email')} <span className="text-red-500">*</span>
+            {tBasicProfile('email')}
           </label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -188,15 +233,13 @@ export default function BasicProfileInfo({
               onChange={(e) => onFormChange({ email: e.target.value })}
               placeholder={tBasicProfile('emailPlaceholder')}
               className="w-full pl-10 pr-4 py-2 text-black text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
-              required
             />
           </div>
         </div>
 
-        {/* Phone */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
-            {tBasicProfile('phone')} <span className="text-red-500">*</span>
+            {tBasicProfile('phone')}
           </label>
           <div className="relative">
             <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -206,15 +249,13 @@ export default function BasicProfileInfo({
               onChange={(e) => onFormChange({ phone: e.target.value })}
               placeholder={tBasicProfile('phonePlaceholder')}
               className="w-full pl-10 pr-4 py-2 text-black text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
-              required
             />
           </div>
         </div>
 
-        {/* Role */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
-            {tBasicProfile('role')} <span className="text-red-500">*</span>
+            {tBasicProfile('role')}
           </label>
           <div className="relative" ref={roleDropdownRef}>
             <button
@@ -232,6 +273,16 @@ export default function BasicProfileInfo({
             </button>
             {showRoleDropdown && (
               <div className="absolute z-50 w-full mt-1 bg-white border border-[#e6e6e6] rounded-lg shadow-lg max-h-40 overflow-y-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFormChange({ role: null });
+                    setShowRoleDropdown(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left hover:bg-gray-100 text-gray-500"
+                >
+                  {tBasicProfile('selectRole')}
+                </button>
                 {roleOptions.map((role) => (
                   <button
                     key={role}
@@ -252,10 +303,9 @@ export default function BasicProfileInfo({
           </div>
         </div>
 
-        {/* Status */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
-            {tBasicProfile('status')} <span className="text-red-500">*</span>
+            {tBasicProfile('status')}
           </label>
           <div className="relative" ref={statusDropdownRef}>
             <button
@@ -293,7 +343,6 @@ export default function BasicProfileInfo({
           </div>
         </div>
 
-        {/* Territory */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
             {tBasicProfile('territory')}
@@ -310,7 +359,6 @@ export default function BasicProfileInfo({
           </div>
         </div>
 
-        {/* Sex/Gender */}
         <div>
           <label className="block text-xs font-medium text-gray-700 mb-2">
             {tBasicProfile('sex')}
@@ -355,7 +403,116 @@ export default function BasicProfileInfo({
         </div>
       </div>
 
-      {/* About Me / Bio */}
+      <div>
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
+          {tBasicProfile('appCredentials')}
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-2">
+              {tBasicProfile('username')} <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                value={formData.username || ''}
+                onChange={(e) => onFormChange({ username: e.target.value })}
+                placeholder={tBasicProfile('usernamePlaceholder')}
+                autoComplete="off"
+                className="w-full pl-10 pr-4 py-2 text-black text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
+                required
+              />
+            </div>
+          </div>
+
+          {!isEdit || !hasExistingPassword ? (
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <label className="text-xs font-medium text-gray-700">
+                  {tBasicProfile('password')} <span className="text-red-500">*</span>
+                  <span className="text-[10px] text-gray-500 ml-1">
+                    {tBasicProfile('passwordHint')}
+                  </span>
+                </label>
+                <div className="flex items-center gap-0.5 shrink-0 ml-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className={`h-1.5 w-5 rounded-sm transition-colors ${
+                        i <= passwordStrength
+                          ? passwordStrength <= 1
+                            ? 'bg-red-500'
+                            : passwordStrength <= 2
+                              ? 'bg-amber-500'
+                              : passwordStrength <= 3
+                                ? 'bg-yellow-500'
+                                : 'bg-emerald-500'
+                          : 'bg-gray-200'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={passwordValue}
+                  onChange={(e) => onFormChange({ password: e.target.value })}
+                  placeholder={tBasicProfile('passwordPlaceholder')}
+                  autoComplete="new-password"
+                  className={`w-full pl-10 pr-10 py-2 text-black text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent ${
+                    passwordValue
+                      ? isValidPassword
+                        ? 'border-emerald-400'
+                        : 'border-amber-400'
+                      : 'border-gray-300'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-xs font-medium text-gray-700">{tBasicProfile('password')}</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChangePasswordError(null);
+                    setShowChangePasswordModal(true);
+                  }}
+                  className="flex items-center gap-1 text-xs font-semibold text-[#0a61d7] hover:text-[#084ba6] transition-colors"
+                >
+                  <Key className="w-3 h-3" />
+                  {tBasicProfile('changePassword')}
+                </button>
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="password"
+                  value="••••••••"
+                  disabled
+                  className="w-full pl-10 pr-4 py-2 text-gray-400 text-xs border border-gray-200 rounded-lg bg-gray-50 cursor-not-allowed"
+                />
+              </div>
+              {passwordValue && (
+                <p className="mt-1 text-[10px] text-emerald-600">✓ {tBasicProfile('passwordSet')}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
       <div>
         <label className="block text-xs font-medium text-gray-700 mb-2">
           {tBasicProfile('bio')}
@@ -369,13 +526,83 @@ export default function BasicProfileInfo({
         />
       </div>
 
-      {/* Additional Info */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
         <p className="text-xs text-blue-800">
           <strong>{tBasicProfile('note')}</strong> {tBasicProfile('requiredNote')}
         </p>
       </div>
+
+      {showChangePasswordModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50">
+            <div
+              className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-4"
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
+                  <Key className="w-5 h-5 text-gray-500" />
+                  {tBasicProfile('changePassword')}
+                </h3>
+                <button
+                  onClick={() => setShowChangePasswordModal(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-2">
+                    {tBasicProfile('newPassword')}
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full px-3 py-2 text-xs text-black border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7]"
+                    autoComplete="new-password"
+                  />
+                  <p className="mt-1 text-[10px] text-gray-500">{tBasicProfile('passwordHint')}</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-2">
+                    {tBasicProfile('confirmPassword')}
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full px-3 py-2 text-xs text-black border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7]"
+                    autoComplete="new-password"
+                  />
+                </div>
+                {changePasswordError ? (
+                  <p className="text-xs text-red-600">{changePasswordError}</p>
+                ) : null}
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowChangePasswordModal(false)}
+                    className="px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                  >
+                    {tBasicProfile('cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applyPasswordChange}
+                    className="px-3 py-2 text-xs font-semibold text-white bg-[#0a61d7] hover:bg-[#084ba6] rounded-lg"
+                  >
+                    {tBasicProfile('savePassword')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
-

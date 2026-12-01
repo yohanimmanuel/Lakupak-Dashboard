@@ -2,25 +2,25 @@
 
 import React, { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Package, FileText, Target, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, User, Package, Users, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import BasicProfileInfo from '@/components/sales/BasicProfileInfo';
-import FavouriteProducts from '@/components/sales/FavouriteProducts';
-import SalesReporting from '@/components/sales/SalesReporting';
-import SalesTarget from '@/components/sales/SalesTarget';
+import AssignedProducts from '@/components/sales/AssignedProducts';
+import AssignedClients from '@/components/sales/AssignedClients';
+import SalesReportTab from '@/components/sales/SalesReportTab';
 import { SalesAgent } from '@/components/sales/TeamList';
 import { useUserStore } from '@/store/userStore';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
 
-type TabId = 'profile' | 'products' | 'reporting' | 'target';
+type TabId = 'profile' | 'products' | 'clients' | 'report';
 
-const TAB_IDS: TabId[] = ['profile', 'products', 'reporting', 'target'];
+const TAB_IDS: TabId[] = ['profile', 'products', 'clients', 'report'];
 
 const TAB_ICONS: Record<TabId, React.ReactNode> = {
   profile: <User className="w-5 h-5" />,
   products: <Package className="w-5 h-5" />,
-  reporting: <FileText className="w-5 h-5" />,
-  target: <Target className="w-5 h-5" />,
+  clients: <Users className="w-5 h-5" />,
+  report: <FileText className="w-5 h-5" />,
 };
 
 interface Tab {
@@ -35,6 +35,8 @@ const CREATE_SALES_AGENT_MUTATION = `
     createSalesAgent(userId: $userId, input: $input) {
       id
       name
+      username
+      hasPassword
       email
       phone
       role
@@ -57,14 +59,18 @@ export default function CreateSalesAgentPage() {
   // Form state
   const [formData, setFormData] = useState<Partial<SalesAgent>>({
     name: '',
+    username: '',
+    password: '',
     email: '',
     phone: '',
-    role: 'Sales Rep',
+    role: null,
     status: 'active',
     territory: '',
     avatar: undefined,
     favoriteProducts: [],
-    fieldReports: [],
+    productAssignments: [],
+    assignedBuyerIds: [],
+    assignedClients: [],
     salesTargets: [],
   });
 
@@ -72,8 +78,8 @@ export default function CreateSalesAgentPage() {
   const [tabCompletion, setTabCompletion] = useState({
     profile: false,
     products: false,
-    reporting: false,
-    target: false,
+    clients: false,
+    report: false,
   });
 
   const tabs: Tab[] = TAB_IDS.map((id) => ({
@@ -96,14 +102,11 @@ export default function CreateSalesAgentPage() {
   }, []);
 
   const validateForm = (): boolean => {
-    const isProfileComplete = Boolean(
+    return Boolean(
       formData.name?.trim() &&
-      formData.email?.trim() &&
-      formData.phone?.trim() &&
-      formData.role
+      formData.username?.trim() &&
+      formData.password?.trim()
     );
-    
-    return isProfileComplete;
   };
 
   const isReadyToCreate = validateForm();
@@ -121,28 +124,28 @@ export default function CreateSalesAgentPage() {
 
     setIsCreating(true);
     try {
-      // Prepare field reports
-      const fieldReports = (formData.fieldReports || []).map(report => ({
-        date: report.date,
-        location: report.location,
-        startTime: report.startTime,
-        endTime: report.endTime,
-        activities: report.activities || null,
-        notes: report.notes,
-      }));
+      const salesTargets = (formData.salesTargets || [])
+        .filter((target) => target.period?.trim() && (target.goal ?? 0) > 0)
+        .map((target) => ({
+          period: target.period,
+          goal: target.goal,
+          achieved: target.achieved || 0,
+          unitsSold: target.unitsSold || 0,
+        }));
 
-      // Prepare sales targets
-      const salesTargets = (formData.salesTargets || []).map((target: { id?: string; period: string; goal: number; achieved?: number; unitsSold?: number }) => ({
-        period: target.period,
-        goal: target.goal,
-        achieved: target.achieved || 0,
-        unitsSold: target.unitsSold || 0,
-      }));
+      const assignedBuyerIds = formData.assignedBuyerIds?.length
+        ? formData.assignedBuyerIds
+        : null;
 
-      // Prepare favorite product IDs (database IDs)
-      const favoriteProductIds = (formData.favoriteProducts || [])
-        .map(fp => fp.productDbId)
-        .filter((id): id is number => id !== undefined && id !== null);
+      const productAssignments = (formData.productAssignments || [])
+        .filter((pa) => pa.productDbId != null)
+        .map((pa) => ({
+          productId: pa.productId,
+          productDbId: pa.productDbId as number,
+          variantScope: pa.variantScope,
+          variantOptionIds:
+            pa.variantScope === 'entire' ? [] : pa.variantOptionIds,
+        }));
 
       const result = await fetchGraphQL<{
         createSalesAgent: SalesAgent;
@@ -150,18 +153,21 @@ export default function CreateSalesAgentPage() {
         userId: user.id,
         input: {
           name: formData.name!,
-          email: formData.email!,
-          phone: formData.phone!,
-          role: formData.role!,
+          username: formData.username!.trim(),
+          password: formData.password!,
+          email: formData.email?.trim() || null,
+          phone: formData.phone?.trim() || null,
+          role: formData.role || null,
           status: formData.status || 'active',
           avatar: formData.avatar || null,
           territory: formData.territory || null,
           bio: formData.bio || null,
           sex: formData.sex || null,
           teamId: formData.teamId || null,
-          fieldReports: fieldReports.length > 0 ? fieldReports : null,
           salesTargets: salesTargets.length > 0 ? salesTargets : null,
-          favoriteProductIds: favoriteProductIds.length > 0 ? favoriteProductIds : null,
+          productAssignments:
+            productAssignments.length > 0 ? productAssignments : null,
+          assignedBuyerIds,
         },
       });
 
@@ -192,11 +198,11 @@ export default function CreateSalesAgentPage() {
       case 'profile':
         return <BasicProfileInfo {...commonProps} />;
       case 'products':
-        return <FavouriteProducts {...commonProps} />;
-      case 'reporting':
-        return <SalesReporting {...commonProps} />;
-      case 'target':
-        return <SalesTarget {...commonProps} />;
+        return <AssignedProducts {...commonProps} />;
+      case 'clients':
+        return <AssignedClients {...commonProps} />;
+      case 'report':
+        return <SalesReportTab {...commonProps} />;
       default:
         return <BasicProfileInfo {...commonProps} />;
     }
@@ -227,12 +233,12 @@ export default function CreateSalesAgentPage() {
                 <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.products')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${tabCompletion.reporting ? 'bg-green-500' : 'bg-gray-300'}`} />
-                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.reporting')}</span>
+                <div className={`h-2 w-2 rounded-full ${tabCompletion.clients ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.clients')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${tabCompletion.target ? 'bg-green-500' : 'bg-gray-300'}`} />
-                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.target')}</span>
+                <div className={`h-2 w-2 rounded-full ${tabCompletion.report ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.report')}</span>
               </div>
               {!isReadyToCreate && (
                 <div className="flex items-center gap-1 text-amber-600">

@@ -140,7 +140,7 @@ function actionHref(opportunity: SalesConversionOpportunity): string {
     return `/orders/details/${encodeURIComponent(opportunity.orderId)}`;
   }
   if (opportunity.kind === 'sales_task') {
-    return '/sales/jobs';
+    return '/sales';
   }
   if (opportunity.buyerId) {
     return `/clients/buyers/details/${encodeURIComponent(opportunity.buyerId)}`;

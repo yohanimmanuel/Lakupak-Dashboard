@@ -16,7 +16,9 @@ export interface FavoriteProduct {
   productType: string;
   brand?: string;
   images?: string[];
-  sellingPrice?: string;
+  sellingPrice?: string | number;
+  variantScope?: 'entire' | 'specific' | string;
+  variantOptionIds?: number[];
 }
 
 export interface FieldReport {
@@ -46,13 +48,35 @@ export interface SalesTarget {
   updatedAt?: string;
 }
 
+export type SalesAgentProductAssignment = {
+  productId: string;
+  productDbId?: number;
+  variantScope: 'entire' | 'specific';
+  variantOptionIds: number[];
+  name?: string;
+  productType?: string;
+  brand?: string | null;
+  images?: string[];
+  sellingPrice?: number;
+};
+
+export type SalesAgentAssignedClient = {
+  buyerId: string;
+  storeName: string;
+  owner: string;
+};
+
 export interface SalesAgent {
   id: string;
   name: string;
-  email: string;
-  phone: string;
-  role: 'Sales Manager' | 'Sales Rep' | 'Sales Support' | 'Lead Gen' | 'Account Manager';
-  status: 'active' | 'inactive';
+  email?: string | null;
+  phone?: string | null;
+  role?: 'Sales Manager' | 'Sales Rep' | 'Sales Support' | 'Lead Gen' | 'Account Manager' | null;
+  status?: 'active' | 'inactive' | null;
+  username?: string | null;
+  /** Client-only: plaintext password while creating/editing. Never returned from API. */
+  password?: string;
+  hasPassword?: boolean;
   avatar?: string;
   territory?: string;
   bio?: string;
@@ -62,6 +86,10 @@ export interface SalesAgent {
   teamId?: string;
   teamName?: string;
   favoriteProducts?: FavoriteProduct[];
+  /** Offer-style product + variant SKU assignments. */
+  productAssignments?: SalesAgentProductAssignment[];
+  assignedClients?: SalesAgentAssignedClient[];
+  assignedBuyerIds?: string[];
   fieldReports?: FieldReport[];
   salesTargets?: SalesTarget[];
   userId?: number;
@@ -84,7 +112,7 @@ interface TeamListProps {
   onEditAgent?: (agent: SalesAgent) => void;
   onDeleteAgent?: (agentId: string) => Promise<void>;
   onEditTeam?: (team: SalesTeam) => void;
-  onCreateTeam?: () => void;
+  onCreateTeam?: (team: Pick<SalesTeam, 'id' | 'name' | 'memberIds'>) => void;
   onRefresh?: () => void;
 }
 
@@ -140,6 +168,7 @@ export default function TeamList({
   const [editingTeam, setEditingTeam] = useState<SalesTeam | null>(null);
   const [teamName, setTeamName] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(new Set());
+  const [isSavingTeam, setIsSavingTeam] = useState(false);
 
   // Reset pagination when search, tab, or filters change
   useEffect(() => {
@@ -267,6 +296,7 @@ export default function TeamList({
   };
 
   const handleCloseTeamModal = () => {
+    if (isSavingTeam) return;
     setShowTeamModal(false);
     setEditingTeam(null);
     setTeamName('');
@@ -304,6 +334,8 @@ export default function TeamList({
       return;
     }
 
+    if (isSavingTeam) return;
+
     try {
       const user = useUserStore.getState().user;
       if (!user?.id) {
@@ -311,8 +343,11 @@ export default function TeamList({
         return;
       }
 
+      setIsSavingTeam(true);
+      const memberIds = Array.from(selectedMemberIds);
+      const name = teamName.trim();
+
       if (editingTeam) {
-        // Update team
         const UPDATE_TEAM_MUTATION = `
           mutation UpdateSalesTeam($userId: Int!, $input: UpdateSalesTeamInput!) {
             updateSalesTeam(userId: $userId, input: $input) {
@@ -327,21 +362,18 @@ export default function TeamList({
           userId: user.id,
           input: {
             id: editingTeam.id,
-            name: teamName.trim(),
-            memberIds: Array.from(selectedMemberIds),
+            name,
+            memberIds,
           },
         });
 
-        if (onEditTeam) {
-          onEditTeam({
-            id: editingTeam.id,
-            name: teamName.trim(),
-            memberIds: Array.from(selectedMemberIds),
-            members: agents.filter(agent => selectedMemberIds.has(agent.id)),
-          });
-        }
+        onEditTeam?.({
+          id: editingTeam.id,
+          name,
+          memberIds,
+          members: agents.filter(agent => selectedMemberIds.has(agent.id)),
+        });
       } else {
-        // Create team
         const CREATE_TEAM_MUTATION = `
           mutation CreateSalesTeam($userId: Int!, $input: CreateSalesTeamInput!) {
             createSalesTeam(userId: $userId, input: $input) {
@@ -352,28 +384,36 @@ export default function TeamList({
           }
         `;
 
-        await fetchGraphQL(CREATE_TEAM_MUTATION, {
+        const created = await fetchGraphQL<{
+          createSalesTeam: { id: string; name: string; memberIds: string[] };
+        }>(CREATE_TEAM_MUTATION, {
           userId: user.id,
-          input: {
-            name: teamName.trim(),
-            memberIds: Array.from(selectedMemberIds),
-          },
+          input: { name, memberIds },
         });
 
-        if (onCreateTeam) {
-          onCreateTeam();
-        }
+        onCreateTeam?.({
+          id: created.createSalesTeam.id,
+          name: created.createSalesTeam.name,
+          memberIds: created.createSalesTeam.memberIds,
+        });
       }
 
-      handleCloseTeamModal();
+      setShowTeamModal(false);
+      setEditingTeam(null);
+      setTeamName('');
+      setSelectedMemberIds(new Set());
     } catch (error) {
       console.error('Error saving team:', error);
       alert(error instanceof Error ? error.message : tTeamList('teamModal.saveFailed'));
+    } finally {
+      setIsSavingTeam(false);
     }
   };
 
   // Get unique roles and statuses from agents
-  const uniqueRoles = Array.from(new Set(agents.map(agent => agent.role))).sort();
+  const uniqueRoles = Array.from(
+    new Set(agents.map((agent) => agent.role).filter((role): role is NonNullable<typeof role> => Boolean(role))),
+  ).sort();
   const roleOptions = ['All Roles', ...uniqueRoles];
   const statusOptions = ['All Status', 'Active', 'Inactive'];
 
@@ -381,9 +421,10 @@ export default function TeamList({
     const searchLower = search.toLowerCase();
     const matchesSearch = (
       agent.name.toLowerCase().includes(searchLower) ||
-      agent.email.toLowerCase().includes(searchLower) ||
-      agent.phone.toLowerCase().includes(searchLower) ||
-      agent.role.toLowerCase().includes(searchLower) ||
+      (agent.email || '').toLowerCase().includes(searchLower) ||
+      (agent.phone || '').toLowerCase().includes(searchLower) ||
+      (agent.role || '').toLowerCase().includes(searchLower) ||
+      (agent.username || '').toLowerCase().includes(searchLower) ||
       (agent.territory && agent.territory.toLowerCase().includes(searchLower))
     );
     
@@ -461,7 +502,8 @@ export default function TeamList({
       team.name.toLowerCase().includes(searchLower) ||
       team.members.some(member => 
         member.name.toLowerCase().includes(searchLower) ||
-        member.email.toLowerCase().includes(searchLower)
+        (member.email || '').toLowerCase().includes(searchLower) ||
+        (member.username || '').toLowerCase().includes(searchLower)
       )
     );
   });
@@ -470,7 +512,7 @@ export default function TeamList({
     return formatCurrency(amount, userCurrency);
   };
 
-  const statusBadge = (status: string) => {
+  const statusBadge = (status?: string | null) => {
     if (status === "active" || status === "Active") return "bg-green-100 text-green-500";
     if (status === "inactive" || status === "Inactive") return "bg-gray-100 text-gray-500";
     return "bg-gray-100 text-gray-500";
@@ -545,7 +587,7 @@ export default function TeamList({
             >
               <span className="inline-flex items-center gap-1">
                 <Filter className="h-4 w-4" />
-                {selectedRole === 'All Roles' ? translateRoleFilter(selectedRole) : translateAgentRole(selectedRole)}
+                {selectedRole === 'All Roles' ? translateRoleFilter(selectedRole) : translateAgentRole(selectedRole || '')}
               </span>
               <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
             </button>
@@ -564,7 +606,7 @@ export default function TeamList({
                         : 'text-gray-700 hover:bg-gray-100'
                     }`}
                   >
-                    {role === 'All Roles' ? translateRoleFilter(role) : translateAgentRole(role)}
+                    {role === 'All Roles' ? translateRoleFilter(role) : translateAgentRole(role || '')}
                   </button>
                 ))}
               </div>
@@ -750,10 +792,10 @@ export default function TeamList({
                       </td>
                       <td className="py-3 px-4 text-xs text-black">{agent.phone}</td>
                       <td className="py-3 px-4 text-xs text-black">{agent.email}</td>
-                      <td className="py-3 px-4 text-xs text-black">{translateAgentRole(agent.role)}</td>
+                      <td className="py-3 px-4 text-xs text-black">{translateAgentRole(agent.role || '')}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-block px-2 py-1 rounded-full text-xs font-bold ${statusBadge(agent.status)}`}>
-                          {translateAgentStatus(agent.status)}
+                          {translateAgentStatus(agent.status || 'active')}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -932,7 +974,7 @@ export default function TeamList({
                                   </td>
                                   <td className="py-3 px-4 text-xs text-black">{member.phone}</td>
                                   <td className="py-3 px-4 text-xs text-black">{member.email}</td>
-                                  <td className="py-3 px-4 text-xs text-black">{translateAgentRole(member.role)}</td>
+                                  <td className="py-3 px-4 text-xs text-black">{translateAgentRole(member.role || '')}</td>
                                   <td className="py-3 px-4 text-center">
                                     <div className="flex items-center justify-center gap-2">
                                       <button
@@ -1108,7 +1150,7 @@ export default function TeamList({
                             <div className="text-xs font-medium text-gray-900">{agent.name}</div>
                             <div className="text-xs text-gray-500">{agent.email}</div>
                           </div>
-                          <div className="text-xs text-gray-500">{translateAgentRole(agent.role)}</div>
+                          <div className="text-xs text-gray-500">{translateAgentRole(agent.role || '')}</div>
                         </label>
                       ))}
                     </div>
@@ -1127,16 +1169,25 @@ export default function TeamList({
               <button
                 type="button"
                 onClick={handleCloseTeamModal}
-                className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-[#e6e6e6] rounded-lg hover:bg-gray-50 transition-colors"
+                disabled={isSavingTeam}
+                className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-[#e6e6e6] rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
               >
                 {tTeamList('teamModal.cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleSaveTeam}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#0a61d7] rounded-lg hover:bg-[#0851b8] transition-colors"
+                disabled={isSavingTeam}
+                className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0a61d7] rounded-lg hover:bg-[#0851b8] transition-colors disabled:opacity-50"
               >
-                {editingTeam ? tTeamList('teamModal.updateTeam') : tTeamList('teamModal.createTeam')}
+                {isSavingTeam ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {editingTeam ? tTeamList('teamModal.updating') : tTeamList('teamModal.creating')}
+                  </>
+                ) : (
+                  editingTeam ? tTeamList('teamModal.updateTeam') : tTeamList('teamModal.createTeam')
+                )}
               </button>
             </div>
           </div>

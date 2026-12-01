@@ -427,12 +427,12 @@ export const LAKU_APP_MODULES = [
     path: '/offers/rates',
     role: 'Create and manage product offers / discounts for buyers.',
   },
-  // MVP pause: do not expose these as navigable module paths to the assistant
-  // {
-  //   id: 'sales',
-  //   path: '/sales',
-  //   role: 'Sales team, jobs, field reports, and sales targets.',
-  // },
+  {
+    id: 'sales',
+    path: '/sales',
+    role: 'Sales overview and sales team. Sales jobs stay paused.',
+  },
+  // MVP pause: analytics is not a navigable module path
   // {
   //   id: 'analytics',
   //   path: '/analytics',

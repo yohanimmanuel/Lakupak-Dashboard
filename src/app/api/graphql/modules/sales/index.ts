@@ -1,4 +1,4 @@
-import { type Prisma } from '@/lib/db';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../common/prisma';
 import { sanitizePagination, buildPaginationInfo, parseMoney } from '../common/utils';
 
@@ -72,6 +72,87 @@ const getFavoriteProductModel = (tx?: unknown) => {
   };
 };
 
+/** Point the distributor's buyers at this agent. A buyer belongs to one agent. */
+async function assignBuyersToAgent(
+  tx: unknown,
+  userId: number,
+  salesAgentId: string,
+  buyerIds: string[],
+) {
+  const buyer = (tx as { buyer?: {
+    findMany: (args: unknown) => Promise<Array<{ buyerId: string }>>;
+    updateMany: (args: unknown) => Promise<{ count: number }>;
+  } }).buyer;
+  if (!buyer) {
+    throw new Error('Buyer model not available in transaction.');
+  }
+
+  await buyer.updateMany({
+    where: { userId, salesAgentId },
+    data: { salesAgentId: null },
+  });
+
+  if (buyerIds.length === 0) return;
+
+  const found = await buyer.findMany({
+    where: { userId, buyerId: { in: buyerIds } },
+    select: { buyerId: true },
+  });
+  if (found.length !== buyerIds.length) {
+    throw new Error('One or more clients are invalid or do not belong to you');
+  }
+
+  await buyer.updateMany({
+    where: { userId, buyerId: { in: buyerIds } },
+    data: { salesAgentId },
+  });
+}
+
+function validateSalesAgentPassword(password: string): void {
+  if (password.length < 8) throw new Error('Sales agent password must be at least 8 characters long.');
+  if (password.length > 128) throw new Error('Sales agent password is too long (max 128 characters).');
+  const hasUpper = /[A-Z]/.test(password);
+  const hasLower = /[a-z]/.test(password);
+  const hasNumber = /\d/.test(password);
+  const hasSpecial = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
+  if (!hasUpper || !hasLower || !hasNumber || !hasSpecial) {
+    throw new Error(
+      'Sales agent password must include at least one uppercase letter, one lowercase letter, one digit, and one special character.',
+    );
+  }
+}
+
+function parseVariantOptionIds(val: unknown): number[] {
+  if (Array.isArray(val)) {
+    return val.filter((x): x is number => typeof x === 'number');
+  }
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val) as unknown;
+      return parseVariantOptionIds(parsed);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+const salesAgentRelationInclude = {
+  team: true,
+  fieldReports: true,
+  salesTargets: true,
+  assignedClients: true,
+  favoriteProducts: {
+    include: {
+      product: {
+        include: {
+          variantOptions: true,
+        },
+      },
+    },
+  },
+};
+
 // ============================================================================ //
 // TYPE DEFS
 // ============================================================================ //
@@ -85,6 +166,30 @@ export const salesTypeDefs = /* GraphQL */ `
     brand: String
     images: [String!]
     sellingPrice: Float
+    variantScope: String!
+    variantOptionIds: [Int!]!
+  }
+
+  """Buyer assigned to a sales agent. Stored on Buyer.salesAgentId."""
+  type SalesAgentClient {
+    buyerId: String!
+    storeName: String!
+    owner: String!
+  }
+
+  type SalesAgentOrder {
+    orderId: String!
+    buyerId: String
+    storeName: String!
+    orderStatus: String!
+    orderDate: String!
+    totalAmount: Float!
+    unitsSold: Int!
+  }
+
+  type SalesAgentOrderConnection {
+    nodes: [SalesAgentOrder!]!
+    pagination: PaginationInfo!
   }
 
   type FieldReport {
@@ -112,9 +217,11 @@ export const salesTypeDefs = /* GraphQL */ `
   type SalesAgent {
     id: String!
     name: String!
-    email: String!
-    phone: String!
-    role: String!
+    email: String
+    phone: String
+    role: String
+    username: String
+    hasPassword: Boolean!
     status: String!
     avatar: String
     territory: String
@@ -124,6 +231,7 @@ export const salesTypeDefs = /* GraphQL */ `
     teamName: String
     userId: Int
     favoriteProducts: [FavoriteProduct!]!
+    assignedClients: [SalesAgentClient!]!
     fieldReports: [FieldReport!]!
     salesTargets: [SalesTarget!]!
     createdAt: String!
@@ -168,25 +276,17 @@ export const salesTypeDefs = /* GraphQL */ `
     unitsSold: Int
   }
 
-  input CreateSalesAgentInput {
-    name: String!
-    email: String!
-    phone: String!
-    role: String!
-    status: String!
-    avatar: String
-    territory: String
-    bio: String
-    sex: String
-    teamId: String
-    fieldReports: [FieldReportInput!]
-    salesTargets: [SalesTargetInput!]
-    favoriteProductIds: [Int!]
+  input SalesAgentProductAssignmentInput {
+    productDbId: Int!
+    productId: String!
+    variantScope: String!
+    variantOptionIds: [Int!]!
   }
 
-  input UpdateSalesAgentInput {
-    id: String!
-    name: String
+  input CreateSalesAgentInput {
+    name: String!
+    username: String!
+    password: String!
     email: String
     phone: String
     role: String
@@ -196,9 +296,30 @@ export const salesTypeDefs = /* GraphQL */ `
     bio: String
     sex: String
     teamId: String
+    productAssignments: [SalesAgentProductAssignmentInput!]
+    assignedBuyerIds: [String!]
     fieldReports: [FieldReportInput!]
     salesTargets: [SalesTargetInput!]
-    favoriteProductIds: [Int!]
+  }
+
+  input UpdateSalesAgentInput {
+    id: String!
+    name: String
+    username: String
+    password: String
+    email: String
+    phone: String
+    role: String
+    status: String
+    avatar: String
+    territory: String
+    bio: String
+    sex: String
+    teamId: String
+    productAssignments: [SalesAgentProductAssignmentInput!]
+    assignedBuyerIds: [String!]
+    fieldReports: [FieldReportInput!]
+    salesTargets: [SalesTargetInput!]
   }
 
   input CreateSalesTeamInput {
@@ -234,6 +355,13 @@ export const salesTypeDefs = /* GraphQL */ `
     ): SalesAgentConnection!
 
     salesAgent(userId: Int!, id: String!): SalesAgent
+
+    salesAgentOrders(
+      userId: Int!
+      agentId: String!
+      page: Int = 1
+      limit: Int = 10
+    ): SalesAgentOrderConnection!
 
     salesTeams(
       userId: Int!
@@ -284,46 +412,14 @@ export const salesTypeDefs = /* GraphQL */ `
 
 // Type definitions for Prisma models
 // These will be properly typed once Prisma generates the types
-type SalesAgentInclude = {
-  team: true;
-  fieldReports: true;
-  salesTargets: true;
-  favoriteProducts: {
-    include: {
-      product: {
-        include: {
-          variantOptions: true;
-        };
-      };
-    };
-  };
-};
-
-type SalesTeamInclude = {
-  members: {
-    include: {
-      team: true;
-      fieldReports: true;
-      salesTargets: true;
-      favoriteProducts: {
-        include: {
-          product: {
-            include: {
-              variantOptions: true;
-            };
-          };
-        };
-      };
-    };
-  };
-};
-
 type SalesAgentModel = {
   id: string;
   name: string;
-  email: string;
-  phone: string;
-  role: string;
+  email: string | null;
+  phone: string | null;
+  role: string | null;
+  username: string | null;
+  passwordHash: string | null;
   status: string;
   avatar: string | null;
   territory: string | null;
@@ -335,6 +431,11 @@ type SalesAgentModel = {
     id: string;
     name: string;
   } | null;
+  assignedClients?: Array<{
+    buyerId: string;
+    storeName: string;
+    owner: string;
+  }>;
   fieldReports: Array<{
     id: string;
     date: Date;
@@ -357,6 +458,8 @@ type SalesAgentModel = {
   }>;
   favoriteProducts: Array<{
     productId: number; // Foreign key from FavoriteProduct model
+    variantScope: string;
+    variantOptionIds: unknown;
     product: {
       productId: string;
       name: string;
@@ -389,6 +492,8 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
     email: agent.email,
     phone: agent.phone,
     role: agent.role,
+    username: agent.username,
+    hasPassword: Boolean(agent.passwordHash),
     status: agent.status,
     avatar: agent.avatar,
     territory: agent.territory,
@@ -397,6 +502,11 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
     teamId: agent.teamId,
     teamName: agent.team?.name || undefined,
     userId: agent.userId,
+    assignedClients: (agent.assignedClients || []).map((buyer) => ({
+      buyerId: buyer.buyerId,
+      storeName: buyer.storeName ?? '',
+      owner: buyer.owner ?? '',
+    })),
     favoriteProducts: (agent.favoriteProducts || []).map((fp) => ({
       productId: fp.product.productId,
       productDbId: (fp as { productId: number }).productId, // Database ID from FavoriteProduct relation (foreign key)
@@ -407,6 +517,8 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
       sellingPrice: fp.product.variantOptions?.find((vo) => vo.isDefault)?.sellingPrice 
         ? parseMoney(fp.product.variantOptions.find((vo) => vo.isDefault)!.sellingPrice)
         : 0, // Convert Decimal to number
+      variantScope: fp.variantScope,
+      variantOptionIds: parseVariantOptionIds(fp.variantOptionIds),
     })),
     fieldReports: (agent.fieldReports || []).map((fr) => ({
       id: fr.id,
@@ -498,20 +610,7 @@ const fetchSalesAgentsConnection = async (args: {
       skip: (safePage - 1) * safeLimit,
       take: safeLimit,
       orderBy: { createdAt: 'desc' },
-      include: {
-        team: true,
-        fieldReports: true,
-        salesTargets: true,
-        favoriteProducts: {
-          include: {
-            product: {
-              include: {
-                variantOptions: true,
-              },
-            },
-          },
-        },
-      },
+      include: salesAgentRelationInclude,
     }),
     salesAgent.count({ where: whereClause }),
   ]);
@@ -530,20 +629,7 @@ const fetchSingleSalesAgent = async (args: { userId: number; id: string }) => {
       id,
       userId,
     },
-    include: {
-      team: true,
-      fieldReports: true,
-      salesTargets: true,
-      favoriteProducts: {
-        include: {
-          product: {
-            include: {
-              variantOptions: true,
-            },
-          },
-        },
-      },
-    },
+    include: salesAgentRelationInclude,
   });
 
   if (!agent) {
@@ -580,20 +666,7 @@ const fetchSalesTeamsConnection = async (args: {
       orderBy: { createdAt: 'desc' },
       include: {
         members: {
-          include: {
-            team: true,
-            fieldReports: true,
-            salesTargets: true,
-            favoriteProducts: {
-              include: {
-                product: {
-                  include: {
-                    variantOptions: true,
-                  },
-                },
-              },
-            },
-          },
+          include: salesAgentRelationInclude,
         },
       },
     }),
@@ -617,20 +690,7 @@ const fetchSingleSalesTeam = async (args: { userId: number; id: string }) => {
     },
     include: {
       members: {
-        include: {
-          team: true,
-          fieldReports: true,
-          salesTargets: true,
-          favoriteProducts: {
-            include: {
-              product: {
-                include: {
-                  variantOptions: true,
-                },
-              },
-            },
-          },
-        },
+        include: salesAgentRelationInclude,
       },
     },
   });
@@ -642,19 +702,30 @@ const fetchSingleSalesTeam = async (args: { userId: number; id: string }) => {
   return mapSalesTeam(team);
 };
 
+type SalesAgentProductAssignmentInput = {
+  productDbId: number;
+  productId: string;
+  variantScope: string;
+  variantOptionIds: number[];
+};
+
 const createSalesAgent = async (args: {
   userId: number;
   input: {
     name: string;
-    email: string;
-    phone: string;
-    role: string;
-    status: string;
+    username: string;
+    password: string;
+    email?: string | null;
+    phone?: string | null;
+    role?: string | null;
+    status?: string | null;
     avatar?: string | null;
     territory?: string | null;
     bio?: string | null;
     sex?: string | null;
     teamId?: string | null;
+    productAssignments?: SalesAgentProductAssignmentInput[] | null;
+    assignedBuyerIds?: string[] | null;
     fieldReports?: Array<{
       date: string;
       location?: string | null;
@@ -669,23 +740,45 @@ const createSalesAgent = async (args: {
       achieved?: number | null;
       unitsSold?: number | null;
     }> | null;
-    favoriteProductIds?: number[] | null;
   };
 }) => {
   const { userId, input } = args;
 
-  if (!input.name || !input.email || !input.phone || !input.role) {
-    throw new Error('Missing required fields: name, email, phone, role');
+  if (!input.name || !input.username || !input.password) {
+    throw new Error('Missing required fields: name, username, password');
   }
 
-  // Check if email already exists
-  const salesAgent = getSalesAgentModel();
-  const existingAgent = await salesAgent.findUnique({
-    where: { email: input.email },
-  });
+  const username = input.username.trim();
+  if (!username) {
+    throw new Error('Username is required');
+  }
 
-  if (existingAgent) {
-    throw new Error('Sales agent with this email already exists');
+  const rawPassword = input.password;
+  if (rawPassword !== rawPassword.trim()) {
+    throw new Error('Sales agent password must not start or end with spaces.');
+  }
+  validateSalesAgentPassword(rawPassword);
+  const passwordHash = await bcrypt.hash(rawPassword, 12);
+
+  const email = input.email?.trim() ? input.email.trim() : null;
+  const phone = input.phone?.trim() ? input.phone.trim() : null;
+  const role = input.role?.trim() ? input.role.trim() : null;
+
+  const salesAgent = getSalesAgentModel();
+  const existingUsername = await salesAgent.findFirst({
+    where: { username },
+  });
+  if (existingUsername) {
+    throw new Error('Sales agent with this username already exists');
+  }
+
+  if (email) {
+    const existingEmail = await salesAgent.findFirst({
+      where: { email },
+    });
+    if (existingEmail) {
+      throw new Error('Sales agent with this email already exists');
+    }
   }
 
   const agent = await prisma.$transaction(async (tx) => {
@@ -696,9 +789,11 @@ const createSalesAgent = async (args: {
     const createdAgent = await (salesAgentModel as { create: (args: unknown) => Promise<SalesAgentModel> }).create({
       data: {
         name: input.name,
-        email: input.email,
-        phone: input.phone,
-        role: input.role,
+        username,
+        passwordHash,
+        email,
+        phone,
+        role,
         status: input.status || 'active',
         avatar: input.avatar,
         territory: input.territory,
@@ -731,15 +826,20 @@ const createSalesAgent = async (args: {
       },
     });
 
-    // Create favorite products if provided
-    if (input.favoriteProductIds && input.favoriteProductIds.length > 0) {
-        await getFavoriteProductModel(tx).createMany({
-        data: input.favoriteProductIds.map((productId) => ({
+    if (input.productAssignments && input.productAssignments.length > 0) {
+      await getFavoriteProductModel(tx).createMany({
+        data: input.productAssignments.map((pa) => ({
           salesAgentId: createdAgent.id,
-          productId,
+          productId: pa.productDbId,
+          variantScope: pa.variantScope,
+          variantOptionIds: pa.variantOptionIds,
         })),
         skipDuplicates: true,
       });
+    }
+
+    if (input.assignedBuyerIds && input.assignedBuyerIds.length > 0) {
+      await assignBuyersToAgent(tx, userId, createdAgent.id, input.assignedBuyerIds);
     }
 
     return createdAgent;
@@ -747,20 +847,7 @@ const createSalesAgent = async (args: {
 
   const agentWithRelations = await (prisma as unknown as { salesAgent: { findUnique: (args: unknown) => Promise<SalesAgentModel | null> } }).salesAgent.findUnique({
     where: { id: agent.id },
-    include: {
-      team: true,
-      fieldReports: true,
-      salesTargets: true,
-      favoriteProducts: {
-        include: {
-          product: {
-            include: {
-              variantOptions: true,
-            },
-          },
-        },
-      },
-    },
+    include: salesAgentRelationInclude,
   });
 
   if (!agentWithRelations) {
@@ -775,6 +862,8 @@ const updateSalesAgent = async (args: {
   input: {
     id: string;
     name?: string | null;
+    username?: string | null;
+    password?: string | null;
     email?: string | null;
     phone?: string | null;
     role?: string | null;
@@ -784,6 +873,8 @@ const updateSalesAgent = async (args: {
     bio?: string | null;
     sex?: string | null;
     teamId?: string | null;
+    productAssignments?: SalesAgentProductAssignmentInput[] | null;
+    assignedBuyerIds?: string[] | null;
     fieldReports?: Array<{
       id?: string | null;
       date: string;
@@ -800,7 +891,6 @@ const updateSalesAgent = async (args: {
       achieved?: number | null;
       unitsSold?: number | null;
     }> | null;
-    favoriteProductIds?: number[] | null;
   };
 }) => {
   const { userId, input } = args;
@@ -817,26 +907,62 @@ const updateSalesAgent = async (args: {
     throw new Error('Sales agent not found or you do not have permission to update it');
   }
 
-  // Check email uniqueness if email is being updated
-  if (input.email && input.email !== existingAgent.email) {
-    const salesAgent = getSalesAgentModel();
-    const emailExists = await salesAgent.findUnique({
-      where: { email: input.email },
+  if (input.username !== undefined && input.username !== null) {
+    const username = input.username.trim();
+    if (!username) {
+      throw new Error('Username cannot be empty');
+    }
+    const usernameTaken = await salesAgent.findFirst({
+      where: {
+        username,
+        NOT: { id: input.id },
+      },
     });
+    if (usernameTaken) {
+      throw new Error('Sales agent with this username already exists');
+    }
+  }
 
+  const nextEmail =
+    input.email !== undefined
+      ? (input.email?.trim() ? input.email.trim() : null)
+      : undefined;
+  if (nextEmail) {
+    const emailExists = await salesAgent.findFirst({
+      where: {
+        email: nextEmail,
+        NOT: { id: input.id },
+      },
+    });
     if (emailExists) {
       throw new Error('Sales agent with this email already exists');
     }
   }
 
   const updatedAgent = await prisma.$transaction(async (tx) => {
-    // Update basic fields
     const updateData: Record<string, unknown> = {};
 
     if (input.name !== undefined) updateData.name = input.name;
-    if (input.email !== undefined) updateData.email = input.email;
-    if (input.phone !== undefined) updateData.phone = input.phone;
-    if (input.role !== undefined) updateData.role = input.role;
+    if (input.username !== undefined && input.username !== null) {
+      updateData.username = input.username.trim();
+    }
+    if (input.password !== undefined && input.password !== null && input.password !== '') {
+      const rawPassword = input.password;
+      if (rawPassword !== rawPassword.trim()) {
+        throw new Error('Sales agent password must not start or end with spaces.');
+      }
+      validateSalesAgentPassword(rawPassword);
+      updateData.passwordHash = await bcrypt.hash(rawPassword, 12);
+    }
+    if (input.email !== undefined) {
+      updateData.email = input.email?.trim() ? input.email.trim() : null;
+    }
+    if (input.phone !== undefined) {
+      updateData.phone = input.phone?.trim() ? input.phone.trim() : null;
+    }
+    if (input.role !== undefined) {
+      updateData.role = input.role?.trim() ? input.role.trim() : null;
+    }
     if (input.status !== undefined) updateData.status = input.status;
     if (input.avatar !== undefined) updateData.avatar = input.avatar;
     if (input.territory !== undefined) updateData.territory = input.territory;
@@ -853,14 +979,11 @@ const updateSalesAgent = async (args: {
       data: updateData,
     });
 
-    // Update field reports
     if (input.fieldReports !== undefined) {
-      // Delete existing reports
       await getFieldReportModel(tx).deleteMany({
         where: { salesAgentId: input.id },
       });
 
-      // Create new reports
       if (input.fieldReports && input.fieldReports.length > 0) {
         await getFieldReportModel(tx).createMany({
           data: input.fieldReports.map((fr) => ({
@@ -876,14 +999,11 @@ const updateSalesAgent = async (args: {
       }
     }
 
-    // Update sales targets
     if (input.salesTargets !== undefined) {
-      // Delete existing targets
       await getSalesTargetModel(tx).deleteMany({
         where: { salesAgentId: input.id },
       } as never);
 
-      // Create new targets
       if (input.salesTargets && input.salesTargets.length > 0) {
         await getSalesTargetModel(tx).createMany({
           data: input.salesTargets.map((st) => ({
@@ -897,23 +1017,26 @@ const updateSalesAgent = async (args: {
       }
     }
 
-    // Update favorite products
-    if (input.favoriteProductIds !== undefined) {
-      // Delete existing favorites
+    if (input.productAssignments !== undefined) {
       await getFavoriteProductModel(tx).deleteMany({
         where: { salesAgentId: input.id },
       });
 
-      // Create new favorites
-      if (input.favoriteProductIds && input.favoriteProductIds.length > 0) {
+      if (input.productAssignments && input.productAssignments.length > 0) {
         await getFavoriteProductModel(tx).createMany({
-          data: input.favoriteProductIds.map((productId: number) => ({
+          data: input.productAssignments.map((pa) => ({
             salesAgentId: input.id,
-            productId,
+            productId: pa.productDbId,
+            variantScope: pa.variantScope,
+            variantOptionIds: pa.variantOptionIds,
           })),
           skipDuplicates: true,
         });
       }
+    }
+
+    if (input.assignedBuyerIds !== undefined) {
+      await assignBuyersToAgent(tx, userId, input.id, input.assignedBuyerIds ?? []);
     }
 
     return agent;
@@ -921,20 +1044,7 @@ const updateSalesAgent = async (args: {
 
   const agentWithRelations = await (prisma as unknown as { salesAgent: { findUnique: (args: unknown) => Promise<SalesAgentModel | null> } }).salesAgent.findUnique({
     where: { id: updatedAgent.id },
-    include: {
-      team: true,
-      fieldReports: true,
-      salesTargets: true,
-      favoriteProducts: {
-        include: {
-          product: {
-            include: {
-              variantOptions: true,
-            },
-          },
-        },
-      },
-    },
+    include: salesAgentRelationInclude,
   });
 
   if (!agentWithRelations) {
@@ -942,6 +1052,72 @@ const updateSalesAgent = async (args: {
   }
 
   return mapSalesAgent(agentWithRelations);
+};
+
+const fetchSalesAgentOrders = async (args: {
+  userId: number;
+  agentId: string;
+  page?: number;
+  limit?: number;
+}) => {
+  const { userId, agentId, page = 1, limit = 10 } = args;
+  const { page: safePage, limit: safeLimit } = sanitizePagination(page, limit);
+
+  const salesAgent = getSalesAgentModel();
+  const agent = await salesAgent.findFirst({
+    where: { id: agentId, userId },
+    include: { assignedClients: { select: { buyerId: true } } },
+  });
+
+  if (!agent) {
+    throw new Error('Sales agent not found or you do not have permission to view it');
+  }
+
+  const buyerIds = (
+    (agent as { assignedClients?: Array<{ buyerId: string }> }).assignedClients || []
+  ).map((buyer) => buyer.buyerId);
+
+  if (buyerIds.length === 0) {
+    return {
+      nodes: [],
+      pagination: buildPaginationInfo(safePage, safeLimit, 0),
+    };
+  }
+
+  const whereClause = {
+    userId,
+    buyerId: { in: buyerIds },
+    isDeleted: false,
+  };
+
+  const [orders, totalCount] = await Promise.all([
+    prisma.order.findMany({
+      where: whereClause,
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
+      orderBy: { orderDate: 'desc' },
+      include: {
+        orderItemsRel: { select: { packageQuantity: true } },
+      },
+    }),
+    prisma.order.count({ where: whereClause }),
+  ]);
+
+  return {
+    nodes: orders.map((order) => ({
+      orderId: order.orderId,
+      buyerId: order.buyerId,
+      storeName: order.storeName,
+      orderStatus: order.orderStatus,
+      orderDate: order.orderDate.toISOString(),
+      totalAmount: parseMoney(order.totalAmount),
+      unitsSold: (order.orderItemsRel ?? []).reduce(
+        (sum, item) => sum + (item.packageQuantity ?? 0),
+        0,
+      ),
+    })),
+    pagination: buildPaginationInfo(safePage, safeLimit, totalCount),
+  };
 };
 
 const deleteSalesAgent = async (args: { userId: number; id: string }) => {
@@ -1024,34 +1200,15 @@ const createSalesTeam = async (args: {
     return createdTeam;
   });
 
-  const salesTeam = getSalesTeamModel();
-  const teamWithRelations = await salesTeam.findUnique({
-    where: { id: team.id },
-    include: {
-      members: {
-        include: {
-          team: true,
-          fieldReports: true,
-          salesTargets: true,
-          favoriteProducts: {
-            include: {
-              product: {
-                include: {
-                  variantOptions: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!teamWithRelations) {
-    throw new Error('Failed to fetch created sales team');
-  }
-
-  return mapSalesTeam(teamWithRelations);
+  return {
+    id: team.id,
+    name: team.name,
+    memberIds: input.memberIds,
+    members: [],
+    userId: team.userId,
+    createdAt: team.createdAt.toISOString(),
+    updatedAt: team.updatedAt.toISOString(),
+  };
 };
 
 const updateSalesTeam = async (args: {
@@ -1127,33 +1284,27 @@ const updateSalesTeam = async (args: {
     return existingTeam;
   });
 
-  const teamWithRelations = await salesTeamModel.findUnique({
-    where: { id: updatedTeam.id },
-    include: {
-      members: {
-        include: {
-          team: true,
-          fieldReports: true,
-          salesTargets: true,
-          favoriteProducts: {
-            include: {
-              product: {
-                include: {
-                  variantOptions: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!teamWithRelations) {
-    throw new Error('Failed to fetch updated sales team');
+  const savedName = input.name !== undefined && input.name !== null ? input.name : existingTeam.name;
+  let savedMemberIds = input.memberIds ?? null;
+  if (!savedMemberIds) {
+    const members = await (prisma as unknown as {
+      salesAgent: { findMany: (args: unknown) => Promise<Array<{ id: string }>> };
+    }).salesAgent.findMany({
+      where: { teamId: existingTeam.id, userId },
+      select: { id: true },
+    });
+    savedMemberIds = members.map((member) => member.id);
   }
 
-  return mapSalesTeam(teamWithRelations);
+  return {
+    id: existingTeam.id,
+    name: savedName,
+    memberIds: savedMemberIds,
+    members: [],
+    userId: existingTeam.userId,
+    createdAt: existingTeam.createdAt.toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
 };
 
 const deleteSalesTeam = async (args: { userId: number; id: string }) => {
@@ -1226,6 +1377,14 @@ export const salesResolvers = {
     salesAgent: async (_: unknown, args: { userId: number; id: string }) => {
       return fetchSingleSalesAgent(args);
     },
+    salesAgentOrders: async (_: unknown, args: {
+      userId: number;
+      agentId: string;
+      page?: number;
+      limit?: number;
+    }) => {
+      return fetchSalesAgentOrders(args);
+    },
     salesTeams: async (_: unknown, args: {
       userId: number;
       page?: number;
@@ -1239,71 +1398,10 @@ export const salesResolvers = {
     },
   },
   Mutation: {
-    createSalesAgent: async (_: unknown, args: {
-      userId: number;
-      input: {
-        name: string;
-        email: string;
-        phone: string;
-        role: string;
-        status: string;
-        avatar?: string | null;
-        territory?: string | null;
-        bio?: string | null;
-        sex?: string | null;
-        teamId?: string | null;
-        fieldReports?: Array<{
-          date: string;
-          location?: string | null;
-          startTime?: string | null;
-          endTime?: string | null;
-          activities?: Record<string, unknown> | null;
-          notes?: string | null;
-        }> | null;
-        salesTargets?: Array<{
-          period: string;
-          goal: number;
-          achieved?: number | null;
-          unitsSold?: number | null;
-        }> | null;
-        favoriteProductIds?: number[] | null;
-      };
-    }) => {
+    createSalesAgent: async (_: unknown, args: Parameters<typeof createSalesAgent>[0]) => {
       return createSalesAgent(args);
     },
-    updateSalesAgent: async (_: unknown, args: {
-      userId: number;
-      input: {
-        id: string;
-        name?: string | null;
-        email?: string | null;
-        phone?: string | null;
-        role?: string | null;
-        status?: string | null;
-        avatar?: string | null;
-        territory?: string | null;
-        bio?: string | null;
-        sex?: string | null;
-        teamId?: string | null;
-        fieldReports?: Array<{
-          id?: string | null;
-          date: string;
-          location?: string | null;
-          startTime?: string | null;
-          endTime?: string | null;
-          activities?: Record<string, unknown> | null;
-          notes?: string | null;
-        }> | null;
-        salesTargets?: Array<{
-          id?: string | null;
-          period: string;
-          goal: number;
-          achieved?: number | null;
-          unitsSold?: number | null;
-        }> | null;
-        favoriteProductIds?: number[] | null;
-      };
-    }) => {
+    updateSalesAgent: async (_: unknown, args: Parameters<typeof updateSalesAgent>[0]) => {
       return updateSalesAgent(args);
     },
     deleteSalesAgent: async (_: unknown, args: { userId: number; id: string }) => {

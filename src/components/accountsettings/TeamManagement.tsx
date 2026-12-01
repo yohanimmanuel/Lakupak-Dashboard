@@ -24,6 +24,7 @@ import { useUserStore } from '@/store/userStore';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useSettingsTranslations } from '@/hooks/useSettingsTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
+import { loadAgentOrders, sumTargetProgress, type OrderStat } from '@/lib/sales/targetProgress';
 
 const ALL_ROLES_FILTER = '__all__';
 const UNASSIGNED_TERRITORY = 'Unassigned';
@@ -136,12 +137,11 @@ type AgentData = {
 const transformAgentToMember = (
   agent: AgentData,
   formatLastActive: (lastActiveDate: Date | null) => string,
+  orders: OrderStat[] = [],
 ): SalesMember => {
-  // Calculate sales metrics from targets
-  const latestTarget = agent.salesTargets
-    .sort((a, b) => new Date(b.period).getTime() - new Date(a.period).getTime())[0];
-  const salesTarget = latestTarget?.goal || 0;
-  const currentSales = latestTarget?.achieved || 0;
+  const progress = sumTargetProgress(agent.salesTargets, orders);
+  const salesTarget = progress.goal;
+  const currentSales = progress.achieved;
   const conversionRate = salesTarget > 0 ? (currentSales / salesTarget) * 100 : 0;
 
   // Get last active from field reports
@@ -178,6 +178,17 @@ const transformAgentToMember = (
     permissions: getPermissions(agent.role),
   };
 };
+
+async function membersWithOrderProgress(
+  agents: AgentData[],
+  userId: number,
+  formatLastActive: (lastActiveDate: Date | null) => string,
+): Promise<SalesMember[]> {
+  const orderLists = await Promise.all(
+    agents.map((agent) => loadAgentOrders(userId, agent.id).catch(() => [] as OrderStat[])),
+  );
+  return agents.map((agent, index) => transformAgentToMember(agent, formatLastActive, orderLists[index]));
+}
 
 export default function TeamManagement() {
   const { user } = useUserStore();
@@ -309,8 +320,10 @@ export default function TeamManagement() {
         ]);
 
         // Transform sales agents to SalesMember format
-        const transformedMembers: SalesMember[] = agentsData.salesAgents.nodes.map((agent) =>
-          transformAgentToMember(agent, formatLastActive),
+        const transformedMembers = await membersWithOrderProgress(
+          agentsData.salesAgents.nodes,
+          user.id,
+          formatLastActive,
         );
 
         // Transform sales teams to SalesTeam format
@@ -455,8 +468,10 @@ export default function TeamManagement() {
       });
 
       // Transform and update members (reuse transformation logic)
-      const transformedMembers: SalesMember[] = agentsData.salesAgents.nodes.map((agent) =>
-        transformAgentToMember(agent, formatLastActive),
+      const transformedMembers = await membersWithOrderProgress(
+        agentsData.salesAgents.nodes,
+        user.id,
+        formatLastActive,
       );
 
       setSalesMembers(transformedMembers);
@@ -538,6 +553,7 @@ export default function TeamManagement() {
   };
 
   const getSalesProgress = (current: number, target: number) => {
+    if (!target) return 0;
     return Math.min((current / target) * 100, 100);
   };
 
@@ -614,6 +630,7 @@ export default function TeamManagement() {
                           <span>{tTeam('target')} {formatCurrency(team.monthlyTarget)}</span>
                           <span>{getSalesProgress(team.currentSales, team.monthlyTarget).toFixed(1)}%</span>
                         </div>
+                        <p className="text-xs text-gray-600 mb-1">{tTeam('achieved')} {formatCurrency(team.currentSales)}</p>
                         <div className="w-full bg-gray-200 rounded-full h-2">
                           <div 
                             className="bg-[#0a61d7] h-2 rounded-full" 
@@ -764,7 +781,7 @@ export default function TeamManagement() {
                           <span className="font-medium text-black">{formatCurrency(member.salesTarget)}</span>
                         </div>
                         <div className="text-xs">
-                          <span className="text-gray-500">{tTeam('sales')} </span>
+                          <span className="text-gray-500">{tTeam('achieved')} </span>
                           <span className="font-medium text-black">{formatCurrency(member.currentSales)}</span>
                         </div>
                         <div className="text-xs">

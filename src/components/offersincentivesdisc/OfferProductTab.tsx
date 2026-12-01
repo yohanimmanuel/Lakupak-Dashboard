@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Check, Grid, List, Package, X, ChevronDown } from 'lucide-react';
 import type {
   OfferWizardFormData,
@@ -468,9 +469,15 @@ export default function OfferProductTab({
         onPageChange={setPage}
       />
 
-      {modalProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-lg border border-[#e6e6e6] w-full max-w-lg max-h-[90vh] flex flex-col">
+      {modalProduct &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div
+            className="bg-white rounded-lg border border-[#e6e6e6] w-full max-w-lg max-h-[90vh] flex flex-col"
+            role="dialog"
+            aria-modal="true"
+          >
             <div className="flex items-center justify-between p-4 border-b border-[#e6e6e6]">
               <div>
                 <h3 className="text-lg font-semibold text-black">
@@ -654,7 +661,8 @@ export default function OfferProductTab({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

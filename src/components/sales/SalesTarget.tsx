@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Target, Plus, Trash2, DollarSign } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { SalesAgent } from './TeamList';
 import { useUserStore } from '@/store/userStore';
 import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
+import { loadAgentOrders, parsePeriod, totalsForPeriod, type OrderStat } from '@/lib/sales/targetProgress';
 
 interface SalesTargetRow {
   id: string;
@@ -15,10 +16,91 @@ interface SalesTargetRow {
   unitsSold: number;
 }
 
+const MONTH_KEYS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+] as const;
+
+function canonicalPeriodValue(period: string): string {
+  const parsed = parsePeriod(period);
+  if (!parsed) return '';
+  const key = MONTH_KEYS[parsed.month];
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+function PeriodSelect({
+  value,
+  placeholder,
+  options,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const current = options.find((option) => option.value === value)?.label ?? placeholder;
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className={`relative w-full ${open ? 'z-30' : ''}`}>
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-1 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+        onClick={() => setOpen((next) => !next)}
+      >
+        <span className={`min-w-0 flex-1 truncate text-left ${value ? 'text-gray-700' : 'text-gray-400'}`}>
+          {current}
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0" />
+      </button>
+      {open ? (
+        <div className="absolute left-0 z-30 mt-2 max-h-56 w-full min-w-52 overflow-y-auto rounded-lg border border-[#e6e6e6] bg-white shadow">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`block w-full px-4 py-2 text-left text-sm hover:bg-gray-100 ${
+                option.value === value ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'
+              }`}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 interface SalesTargetProps {
   formData: Partial<SalesAgent>;
   onFormChange: (updates: Partial<SalesAgent>) => void;
-  onTabCompletion: (tabId: 'target', isComplete: boolean) => void;
+  onTabCompletion: (tabId: 'target' | 'clients' | 'report', isComplete: boolean) => void;
   mode: 'create' | 'edit';
 }
 
@@ -54,6 +136,9 @@ export default function SalesTarget({
   });
 
   const userCurrency = user?.currency || getDefaultCurrency();
+  const [orderStats, setOrderStats] = useState<OrderStat[]>([]);
+  const orderStatsRef = useRef(orderStats);
+  orderStatsRef.current = orderStats;
 
   // Use ref to track previous formData.salesTargets to avoid unnecessary updates
   const prevFormDataTargetsRef = useRef<typeof formData.salesTargets | undefined>(undefined);
@@ -104,60 +189,96 @@ export default function SalesTarget({
     onTabCompletion('target', hasValidTargets);
   }, [hasValidTargets, onTabCompletion]);
 
-  const handleAddRow = () => {
-    const newRow: SalesTargetRow = {
-      id: `target-${Date.now()}`,
-      period: '',
-      goal: 0,
-      achieved: 0,
-      unitsSold: 0,
-    };
-    const updatedRows = [...targetRows, newRow];
-    setTargetRows(updatedRows);
-    // Sync with formData
-    onFormChange({ 
-      salesTargets: updatedRows.map(r => ({
-        id: r.id,
-        period: r.period,
-        goal: r.goal,
-        achieved: r.achieved,
-        unitsSold: r.unitsSold,
-      }))
+  const publishRows = (rows: SalesTargetRow[]) => {
+    const next = rows.map((row) => {
+      const totals = totalsForPeriod(row.period, orderStatsRef.current);
+      return { ...row, achieved: totals.achieved, unitsSold: totals.unitsSold };
     });
+    setTargetRows(next);
+    onFormChange({
+      salesTargets: next.map((row) => ({
+        id: row.id,
+        period: row.period,
+        goal: row.goal,
+        achieved: row.achieved,
+        unitsSold: row.unitsSold,
+      })),
+    });
+  };
+
+  useEffect(() => {
+    if (mode !== 'edit' || !formData.id || !user?.id) {
+      setOrderStats([]);
+      return;
+    }
+
+    let cancelled = false;
+    const userId = user.id;
+    const agentId = formData.id;
+    const loadOrders = async () => {
+      if (userId == null) return;
+      try {
+        const collected = await loadAgentOrders(userId, agentId);
+        if (!cancelled) setOrderStats(collected);
+      } catch (error) {
+        console.error('Failed to calculate sales target progress', error);
+        if (!cancelled) setOrderStats([]);
+      }
+    };
+
+    void loadOrders();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, formData.id, user?.id]);
+
+  useEffect(() => {
+    const current = targetRowsRef.current;
+    const next = current.map((row) => {
+      const totals = totalsForPeriod(row.period, orderStats);
+      return { ...row, achieved: totals.achieved, unitsSold: totals.unitsSold };
+    });
+    const changed = next.some(
+      (row, index) =>
+        row.achieved !== current[index]?.achieved ||
+        row.unitsSold !== current[index]?.unitsSold,
+    );
+    if (!changed) return;
+    setTargetRows(next);
+    onFormChange({
+      salesTargets: next.map((row) => ({
+        id: row.id,
+        period: row.period,
+        goal: row.goal,
+        achieved: row.achieved,
+        unitsSold: row.unitsSold,
+      })),
+    });
+  }, [orderStats, onFormChange]);
+
+  const handleAddRow = () => {
+    publishRows([
+      ...targetRows,
+      {
+        id: `target-${Date.now()}`,
+        period: '',
+        goal: 0,
+        achieved: 0,
+        unitsSold: 0,
+      },
+    ]);
   };
 
   const handleDeleteRow = (rowId: string) => {
     if (targetRows.length > 1) {
-      const updatedRows = targetRows.filter(r => r.id !== rowId);
-      setTargetRows(updatedRows);
-      // Sync with formData
-      onFormChange({ 
-        salesTargets: updatedRows.map(r => ({
-          id: r.id,
-          period: r.period,
-          goal: r.goal,
-          achieved: r.achieved,
-          unitsSold: r.unitsSold,
-        }))
-      });
+      publishRows(targetRows.filter((row) => row.id !== rowId));
     }
   };
 
-  const handleUpdateRow = (rowId: string, field: keyof SalesTargetRow, value: string | number) => {
-    const updatedRows = targetRows.map(r => 
-      r.id === rowId ? { ...r, [field]: value } : r
+  const handleUpdateRow = (rowId: string, field: 'period' | 'goal', value: string | number) => {
+    publishRows(
+      targetRows.map((row) => (row.id === rowId ? { ...row, [field]: value } : row)),
     );
-    setTargetRows(updatedRows);
-    // Sync with formData
-    onFormChange({ 
-      salesTargets: updatedRows.map(r => ({
-        id: r.id,
-        period: r.period,
-        goal: r.goal,
-        achieved: r.achieved,
-        unitsSold: r.unitsSold,
-      }))
-    });
   };
 
   const formatCurrencyAmount = (amount: number) => {
@@ -165,35 +286,21 @@ export default function SalesTarget({
     return formatCurrency(amount, userCurrency);
   };
 
-  // Common month options
-  const monthOptions = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ];
-
-  const translateMonth = (month: string) => {
-    const key = month.toLowerCase();
-    return tSalesTarget.has(`months.${key}`) ? tSalesTarget(`months.${key}`) : month;
-  };
+  const monthChoices = MONTH_KEYS.map((key) => ({
+    value: key.charAt(0).toUpperCase() + key.slice(1),
+    label: tSalesTarget.has(`months.${key}`) ? tSalesTarget(`months.${key}`) : key,
+  }));
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-1">{tSalesTarget('title')}</h3>
-        </div>
-        <button
-          onClick={handleAddRow}
-          className="flex items-center gap-2 px-4 py-2 bg-[#0a61d7] text-white rounded-lg hover:bg-[#0851b8] transition-colors font-medium"
-        >
-          <Plus className="w-4 h-4" />
-          {tSalesTarget('addRow')}
-        </button>
+      <div>
+        <h3 className="text-lg font-semibold text-gray-900 mb-1">{tSalesTarget('title')}</h3>
+        <p className="text-sm text-gray-500">{tSalesTarget('optionalNote')}</p>
       </div>
 
       {/* Sales Target Table */}
-      <div className="border border-[#e6e6e6] rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="border border-[#e6e6e6] rounded-lg">
+        <div>
           <table className="w-full">
             <thead>
               <tr className="bg-gray-100 border-b border-[#e6e6e6]">
@@ -209,7 +316,7 @@ export default function SalesTarget({
                 <th className="text-right py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
                   {tSalesTarget('unitsSold')}
                 </th>
-                <th className="text-center py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider w-20">
+                <th className="text-center py-3 px-4 text-xs font-medium text-gray-500 uppercase tracking-wider w-28">
                   {tSalesTarget('actions')}
                 </th>
               </tr>
@@ -218,66 +325,63 @@ export default function SalesTarget({
               {targetRows.map((row) => (
                 <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                   <td className="py-3 px-4">
-                    <input
-                      type="text"
-                      value={row.period}
-                      onChange={(e) => handleUpdateRow(row.id, 'period', e.target.value)}
+                    <PeriodSelect
+                      value={canonicalPeriodValue(row.period)}
                       placeholder={tSalesTarget('periodPlaceholder')}
-                      list="months-list"
-                      className="w-full text-xs text-black border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
+                      options={monthChoices}
+                      onChange={(period) => handleUpdateRow(row.id, 'period', period)}
                     />
-                    <datalist id="months-list">
-                      {monthOptions.map(month => (
-                        <option key={month} value={month} label={translateMonth(month)} />
-                      ))}
-                    </datalist>
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <DollarSign className="w-4 h-4 text-gray-400" />
-                      <input
-                        type="number"
-                        value={row.goal || ''}
-                        onChange={(e) => handleUpdateRow(row.id, 'goal', parseFloat(e.target.value) || 0)}
-                        placeholder="0"
-                        className="w-full text-xs text-black text-right border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
-                        min="0"
-                      />
-                    </div>
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <DollarSign className="w-4 h-4 text-gray-400" />
-                      <input
-                        type="number"
-                        value={row.achieved || ''}
-                        onChange={(e) => handleUpdateRow(row.id, 'achieved', parseFloat(e.target.value) || 0)}
-                        placeholder="0"
-                        className="w-full text-xs text-black text-right border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
-                        min="0"
-                      />
-                    </div>
                   </td>
                   <td className="py-3 px-4">
                     <input
                       type="number"
-                      value={row.unitsSold || ''}
-                      onChange={(e) => handleUpdateRow(row.id, 'unitsSold', parseInt(e.target.value) || 0)}
+                      value={row.goal || ''}
+                      onChange={(e) => handleUpdateRow(row.id, 'goal', parseFloat(e.target.value) || 0)}
                       placeholder="0"
                       className="w-full text-xs text-black text-right border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
                       min="0"
                     />
                   </td>
-                  <td className="py-3 px-4 text-center">
-                    {targetRows.length > 1 && (
+                  <td className="py-3 px-4">
+                    <input
+                      type="text"
+                      value={formatCurrency(row.achieved || 0, userCurrency)}
+                      readOnly
+                      disabled
+                      aria-label={tSalesTarget('achieved', { currency: userCurrency })}
+                      className="w-full cursor-not-allowed text-xs text-right text-gray-500 border border-gray-200 rounded-lg px-3 py-2 bg-gray-50"
+                    />
+                  </td>
+                  <td className="py-3 px-4">
+                    <input
+                      type="text"
+                      value={String(row.unitsSold || 0)}
+                      readOnly
+                      disabled
+                      aria-label={tSalesTarget('unitsSold')}
+                      className="w-full cursor-not-allowed text-xs text-right text-gray-500 border border-gray-200 rounded-lg px-3 py-2 bg-gray-50"
+                    />
+                  </td>
+                  <td className="py-3 px-4">
+                    <div className="flex items-center justify-center gap-1">
                       <button
+                        type="button"
+                        onClick={handleAddRow}
+                        className="p-2 text-[#0a61d7] hover:bg-blue-50 rounded-lg transition-colors"
+                        aria-label={tSalesTarget('addRow')}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleDeleteRow(row.id)}
-                        className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                        disabled={targetRows.length <= 1}
+                        className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent"
                         aria-label={tSalesTarget('deleteRow')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))}

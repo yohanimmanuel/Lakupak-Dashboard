@@ -1,37 +1,21 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, Eye, Package, X, Clock, User, Building2, Target, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Edit, Package, ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SalesAgent } from './TeamList';
 import { useUserStore } from '@/store/userStore';
-import { fetchGraphQL } from '@/lib/graphqlClient';
 import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { formatDateLong } from '@/utils/dateUtils';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
-import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
+import { getVisiblePageNumbers } from '@/utils/tablePagination';
+import { loadAgentOrders, sumTargetProgress, totalsForPeriod, type AgentOrder } from '@/lib/sales/targetProgress';
 
 interface SalesDetailsProps {
   agent: SalesAgent;
   onEdit?: () => void;
   onBack?: () => void;
-}
-
-interface FieldReport {
-  id: string;
-  date: string;
-  dateKey?: string;
-  activities?: {
-    visits: number;
-    customersMet: number;
-    productsDemonstrated: number;
-    salesMade: number;
-    manualOverride?: boolean;
-  };
-  notes?: string;
-  location?: string;
-  startTime?: string;
-  endTime?: string;
 }
 
 interface SalesTarget {
@@ -48,124 +32,50 @@ interface FavoriteProduct {
   productType: string;
   brand?: string;
   images?: string[];
-  sellingPrice?: string;
-}
-
-type JobDay = { date: string; visits: number; customersMet: number; productsDemonstrated: number; salesMade: number };
-
-function jobDateKey(value: string): string {
-  if (/^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jakarta',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(parsed);
-}
-
-function periodIncludesDate(period: string, dateKey: string): boolean {
-  const [yearText, monthText] = dateKey.split('-');
-  const year = Number(yearText);
-  const month = Number(monthText);
-  if (!year || !month) return false;
-  const monthEn = new Date(Date.UTC(year, month - 1, 1)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' }).toLowerCase();
-  const monthId = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'][month - 1];
-  const normalized = period.toLowerCase();
-  const yearMatch = normalized.match(/20\d{2}/);
-  if (!yearMatch || Number(yearMatch[0]) !== year) return false;
-  if (normalized.includes(monthEn) || normalized.includes(monthId)) return true;
-  const quarter = Math.floor((month - 1) / 3) + 1;
-  return normalized.includes(`q${quarter}`);
+  sellingPrice?: string | number;
+  variantScope?: string;
+  variantOptionIds?: number[];
 }
 
 export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProps) {
-  const { tSalesDetails, translateAgentRole, translateAgentStatus, tShared } = useSalesTranslations();
+  const { tSalesDetails, tSalesReport, translateAgentRole, translateAgentStatus } = useSalesTranslations();
   const router = useRouter();
   const user = useUserStore(state => state.user);
-  const [selectedMonth] = useState('October, 2024');
-  const [selectedYear] = useState('This year (2024)');
-  const [selectedReport, setSelectedReport] = useState<FieldReport | null>(null);
-  const [showReportModal, setShowReportModal] = useState(false);
+  const [orders, setOrders] = useState<AgentOrder[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
   const [reportPage, setReportPage] = useState(1);
-  const reportsPerPage = TABLE_PAGE_SIZE;
+  const reportsPerPage = 5;
   const [targetPage, setTargetPage] = useState(1);
-  const targetsPerPage = TABLE_PAGE_SIZE;
-  const [jobDays, setJobDays] = useState<Record<string, JobDay>>({});
+  const targetsPerPage = 5;
 
   useEffect(() => {
     if (!user?.id || !agent.id) return;
-    fetchGraphQL<{ salesJobDayAggregates: JobDay[] }>(
-      `query JobDays($userId: Int!, $agentId: String!) {
-        salesJobDayAggregates(userId: $userId, agentId: $agentId) {
-          date visits customersMet productsDemonstrated salesMade
-        }
-      }`,
-      { userId: user.id, agentId: agent.id },
-    )
-      .then((data) => {
-        const next: Record<string, JobDay> = {};
-        for (const row of data.salesJobDayAggregates) next[row.date] = row;
-        setJobDays(next);
+    let cancelled = false;
+    setLoadingOrders(true);
+    loadAgentOrders(user.id, agent.id)
+      .then((rows) => {
+        if (!cancelled) setOrders(rows);
       })
-      .catch(() => setJobDays({}));
+      .catch(() => {
+        if (!cancelled) setOrders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingOrders(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id, agent.id]);
 
   // Get user currency for display - safe to use on both server and client
   const userCurrency = user?.currency || getDefaultCurrency();
 
-  // Use field reports from agent data, format dates properly
-  const fieldReports: FieldReport[] = (agent.fieldReports || []).map(report => ({
-    id: report.id,
-    date: formatDateLong(report.date) || report.date,
-    dateKey: jobDateKey(report.date),
-    location: report.location,
-    startTime: report.startTime,
-    endTime: report.endTime,
-    activities: report.activities as {
-      visits: number;
-      customersMet: number;
-      productsDemonstrated: number;
-      salesMade: number;
-    } | undefined,
-    notes: report.notes,
-  }));
-
-  const displayReports: FieldReport[] = (() => {
-    const rows = new Map<string, FieldReport>();
-    for (const report of fieldReports) {
-      const key = report.dateKey || report.id;
-      const agg = report.dateKey ? jobDays[report.dateKey] : undefined;
-      if (agg && !report.activities?.manualOverride) rows.set(key, { ...report, activities: { ...agg } });
-      else rows.set(key, report);
-    }
-    for (const [key, agg] of Object.entries(jobDays)) {
-      if (!rows.has(key)) rows.set(key, { id: `jobs-${key}`, date: formatDateLong(key) || key, dateKey: key, activities: agg });
-    }
-    return Array.from(rows.values()).sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
-  })();
-
-  const achievedAmount = (target: SalesTarget) => {
-    const fromJobs = Object.entries(jobDays).reduce(
-      (sum, [date, row]) => (periodIncludesDate(target.period, date) ? sum + row.salesMade : sum),
-      0,
-    );
-    return fromJobs + target.achieved;
-  };
-
-  // Use sales targets from agent data
   const salesTargets: SalesTarget[] = agent.salesTargets || [];
+  const progressFor = (target: SalesTarget) => totalsForPeriod(target.period, orders);
+  const totals = sumTargetProgress(salesTargets, orders);
 
   // Use favorite products from agent data (limit to 3 for display)
   const favoriteProducts: FavoriteProduct[] = (agent.favoriteProducts || []).slice(0, 3);
-
-  // Find current month target based on selectedMonth
-  // Extract month name from selectedMonth (e.g., "October, 2024" -> "October")
-  const currentMonthName = selectedMonth.split(',')[0]?.trim() || '';
-  const currentMonthTarget = salesTargets.find(target => 
-    target.period && target.period.toLowerCase().includes(currentMonthName.toLowerCase())
-  ) || (salesTargets.length > 0 ? salesTargets[0] : null);
 
   const handleBack = () => {
     if (onBack) {
@@ -183,18 +93,8 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
     return Math.min((achieved / goal) * 100, 100);
   };
 
-  const handleViewReport = (report: FieldReport) => {
-    setSelectedReport(report);
-    setShowReportModal(true);
-  };
-
-  const handleCloseReportModal = () => {
-    setShowReportModal(false);
-    setSelectedReport(null);
-  };
-
-  const progressPercentage = currentMonthTarget && currentMonthTarget.goal > 0
-    ? getProgressPercentage(achievedAmount(currentMonthTarget), currentMonthTarget.goal)
+  const progressPercentage = totals.goal > 0
+    ? getProgressPercentage(totals.achieved, totals.goal)
     : 0;
 
   return (
@@ -244,14 +144,14 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
                 </div>
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-1">{agent.name}</h2>
-              <p className="text-sm text-gray-600">{translateAgentRole(agent.role)}</p>
+              <p className="text-sm text-gray-600">{agent.role ? translateAgentRole(agent.role) : '—'}</p>
             </div>
 
             {/* Sales Target Summary */}
-            {currentMonthTarget && (
+            {salesTargets.length > 0 && (
               <div className="py-4 border-b border-[#e6e6e6]">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-medium text-gray-700">{tSalesDetails('salesTargetLabel', { period: currentMonthTarget.period })}</span>
+                  <span className="text-sm font-medium text-gray-700">{tSalesDetails('totalTarget')}</span>
                   <span className="text-sm font-semibold text-gray-900">
                     {tSalesDetails('achievedPercent', { percent: Math.round(progressPercentage) })}
                   </span>
@@ -272,12 +172,12 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
                   <div className="flex items-center gap-2">
                     <div className="w-1 h-4 bg-orange-500 rounded"></div>
                     <span className="text-xs text-gray-500">{tSalesDetails('target')}</span>
-                    <span className="text-xs font-semibold text-gray-900 ml-auto">{formatCurrencyAmount(currentMonthTarget.goal)}</span>
+                    <span className="text-xs font-semibold text-gray-900 ml-auto">{formatCurrencyAmount(totals.goal)}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="w-1 h-4 bg-[#0a61d7] rounded"></div>
                     <span className="text-xs text-gray-500">{tSalesDetails('achieved')}</span>
-                    <span className="text-xs font-semibold text-gray-900 ml-auto">{formatCurrencyAmount(achievedAmount(currentMonthTarget))}</span>
+                    <span className="text-xs font-semibold text-gray-900 ml-auto">{formatCurrencyAmount(totals.achieved)}</span>
                   </div>
                 </div>
               </div>
@@ -316,7 +216,7 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
                         : 'bg-gray-100 text-gray-700'
                     }`}
                   >
-                    {translateAgentStatus(agent.status)}
+                    {translateAgentStatus(agent.status || 'active')}
                   </span>
                 </div>
               </div>
@@ -383,54 +283,70 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
             </p>
           </div>
 
-          {/* Daily Field Report */}
           <div className="bg-white rounded-lg border border-[#e6e6e6] p-4">
             <div className="mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">{tSalesDetails('dailyFieldReport')}</h3>
-              {Object.keys(jobDays).length > 0 && (
-                <p className="text-xs text-gray-500 mt-1">{tSalesDetails('fromCompletedJobs')}</p>
-              )}
+              <h3 className="text-lg font-semibold text-gray-900">{tSalesReport('ordersTitle')}</h3>
+              <p className="text-sm text-gray-500 mt-1">{tSalesReport('ordersSubtitle')}</p>
             </div>
-            
-            <div className="flex items-center gap-2 mb-4">
-              <Calendar className="w-4 h-4 text-gray-400" />
-              <span className="text-sm text-gray-600">{tSalesDetails('filters.defaultMonth')}</span>
-            </div>
-            
 
-            {/* Pagination */}
             {(() => {
-              const totalReportPages = Math.ceil(displayReports.length / reportsPerPage);
-              const fromReport = (reportPage - 1) * reportsPerPage + 1;
-              const toReport = Math.min(reportPage * reportsPerPage, displayReports.length);
-              const paginatedReports = displayReports.slice((reportPage - 1) * reportsPerPage, reportPage * reportsPerPage);
-              
+              const totalReportPages = Math.max(1, Math.ceil(orders.length / reportsPerPage));
+              const fromReport = orders.length === 0 ? 0 : (reportPage - 1) * reportsPerPage + 1;
+              const toReport = Math.min(reportPage * reportsPerPage, orders.length);
+              const paginatedOrders = orders.slice((reportPage - 1) * reportsPerPage, reportPage * reportsPerPage);
+
               return (
                 <>
-                  <div className="space-y-3">
-                    {paginatedReports.map((report) => (
-                      <div
-                        key={report.id}
-                        className="flex items-center justify-between p-3 border border-[#e6e6e6] rounded-lg hover:bg-gray-50 transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="text-sm text-gray-900">{report.date}</span>
-                        </div>
-                        <button 
-                          onClick={() => handleViewReport(report)}
-                          className="text-sm text-[#0a61d7] hover:text-[#0851b8] font-medium"
-                        >
-                          {tSalesDetails('viewReport')}
-                        </button>
-                      </div>
-                    ))}
+                  <div className="overflow-x-auto rounded-lg border border-[#e6e6e6]">
+                    <table className="min-w-full text-xs">
+                      <thead className="bg-gray-100 text-gray-500 whitespace-nowrap">
+                        <tr>
+                          <th className="py-3 px-4 font-medium uppercase text-left">{tSalesReport('columns.orderId')}</th>
+                          <th className="py-3 px-4 font-medium uppercase text-left">{tSalesReport('columns.store')}</th>
+                          <th className="py-3 px-4 font-medium uppercase text-left">{tSalesReport('columns.status')}</th>
+                          <th className="py-3 px-4 font-medium uppercase text-left">{tSalesReport('columns.date')}</th>
+                          <th className="py-3 px-4 font-medium uppercase text-right">{tSalesReport('columns.total')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white">
+                        {loadingOrders ? (
+                          <tr>
+                            <td colSpan={5} className="py-12 text-center text-sm text-gray-500">{tSalesReport('loadingOrders')}</td>
+                          </tr>
+                        ) : paginatedOrders.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-12 text-center text-gray-500">
+                              <div className="flex flex-col items-center gap-2">
+                                <ShoppingBag className="w-12 h-12 text-gray-400" />
+                                <p className="text-sm">{tSalesReport('ordersEmpty')}</p>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          paginatedOrders.map((order) => (
+                            <tr key={order.orderId} className="border-b border-gray-100">
+                              <td className="py-3 px-4">
+                                <Link
+                                  href={`/orders/details/${encodeURIComponent(order.orderId)}`}
+                                  className="font-medium text-[#0a61d7] hover:underline"
+                                >
+                                  {order.orderId}
+                                </Link>
+                              </td>
+                              <td className="py-3 px-4 text-gray-700">{order.storeName}</td>
+                              <td className="py-3 px-4 text-gray-700">{order.orderStatus}</td>
+                              <td className="py-3 px-4 text-gray-700">{formatDateLong(order.orderDate)}</td>
+                              <td className="py-3 px-4 text-right text-black font-medium">{formatCurrencyAmount(order.totalAmount)}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
 
-                  {displayReports.length > 0 && (
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between mt-6 gap-2">
-                      {/* Left: Showing X to Y of Z */}
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between mt-6 gap-2">
                       <div className="text-sm text-gray-500">
-                        {tSalesDetails('pagination.showing', { from: fromReport, to: toReport, total: displayReports.length })}
+                        {tSalesDetails('pagination.showing', { from: fromReport, to: toReport, total: orders.length })}
                       </div>
                       {/* Right: Pagination Controls */}
                       <div className="flex items-center gap-3">
@@ -466,7 +382,6 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
                         </button>
                       </div>
                     </div>
-                  )}
                 </>
               );
             })()}
@@ -476,14 +391,6 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
           <div className="bg-white rounded-lg border border-[#e6e6e6] p-4">
             <div className="mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{tSalesDetails('salesTarget')}</h3>
-              {Object.keys(jobDays).length > 0 && (
-                <p className="text-xs text-gray-500 mt-1">{tSalesDetails('fromCompletedJobs')}</p>
-              )}
-            </div>
-            
-            <div className="flex items-center gap-2 mb-4">
-              <Calendar className="w-4 h-4 text-gray-400" />
-              <span className="text-sm text-gray-600">{tSalesDetails('filters.defaultYear')}</span>
             </div>
             
             {(() => {
@@ -509,8 +416,8 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
                           <tr key={idx} className="border-b border-[#e6e6e6] transition-colors">
                             <td className="py-3 px-4 text-xs font-medium text-gray-900">{target.period}</td>
                             <td className="py-3 px-4 text-xs text-black text-right">{formatCurrencyAmount(target.goal)}</td>
-                            <td className="py-3 px-4 text-xs text-black text-right">{formatCurrencyAmount(achievedAmount(target))}</td>
-                            <td className="py-3 px-4 text-xs text-black text-right">{target.unitsSold} {tSalesDetails('units')}</td>
+                            <td className="py-3 px-4 text-xs text-black text-right">{formatCurrencyAmount(progressFor(target).achieved)}</td>
+                            <td className="py-3 px-4 text-xs text-black text-right">{progressFor(target).unitsSold} {tSalesDetails('units')}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -565,98 +472,6 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
           </div>
         </div>
       </div>
-
-      {/* Field Report Detail Modal */}
-      {showReportModal && selectedReport && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={handleCloseReportModal}>
-          <div 
-            className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-hidden mx-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 border-b border-[#e6e6e6]">
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900">{tSalesDetails('reportModalTitle')}</h2>
-                <p className="text-sm text-gray-500 mt-1">{selectedReport.date}</p>
-              </div>
-              <button
-                onClick={handleCloseReportModal}
-                className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg p-2 transition-colors"
-              >
-                <X className="w-6 h-6"/>
-              </button>
-            </div>
-            
-            {/* Modal Content */}
-            <div className="p-4 overflow-y-auto max-h-[100vh]">
-              <div className="space-y-4">
-                {/* Time and Location */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                    <Clock className="w-5 h-5 text-gray-400" />
-                    <div>
-                      <p className="text-xs text-gray-500">{tSalesDetails('workingHours')}</p>
-                      <p className="text-sm font-medium text-gray-900">
-                        {selectedReport.startTime} - {selectedReport.endTime}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                    <MapPin className="w-5 h-5 text-gray-400" />
-                    <div>
-                      <p className="text-xs text-gray-500">{tSalesDetails('location')}</p>
-                      <p className="text-sm font-medium text-gray-900">
-                        {selectedReport.location || tShared('notAvailable')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Activities Summary */}
-                {selectedReport.activities && (
-                  <div className="border border-[#e6e6e6] rounded-lg p-4">
-                    <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <Target className="w-4 h-4" />
-                      {tSalesDetails('dailyActivitiesSummary')}
-                    </h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="text-center p-3 bg-blue-50 rounded-lg">
-                        <p className="text-2xl font-bold text-blue-600">{selectedReport.activities.visits}</p>
-                        <p className="text-xs text-gray-600 mt-1">{tSalesDetails('visits')}</p>
-                      </div>
-                      <div className="text-center p-3 bg-green-50 rounded-lg">
-                        <p className="text-2xl font-bold text-green-600">{selectedReport.activities.customersMet}</p>
-                        <p className="text-xs text-gray-600 mt-1">{tSalesDetails('customersMet')}</p>
-                      </div>
-                      <div className="text-center p-3 bg-purple-50 rounded-lg">
-                        <p className="text-2xl font-bold text-purple-600">{selectedReport.activities.productsDemonstrated}</p>
-                        <p className="text-xs text-gray-600 mt-1">{tSalesDetails('productsDemonstrated')}</p>
-                      </div>
-                      <div className="text-center p-3 bg-orange-50 rounded-lg">
-                        <p className="text-2xl font-bold text-orange-600">{selectedReport.activities.salesMade}</p>
-                        <p className="text-xs text-gray-600 mt-1">{tSalesDetails('salesMade')}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Notes Section */}
-                {selectedReport.notes && (
-                  <div className="border border-[#e6e6e6] rounded-lg p-4">
-                    <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                      <User className="w-4 h-4" />
-                      {tSalesDetails('notesObservations')}
-                    </h3>
-                    <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-                      {selectedReport.notes}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

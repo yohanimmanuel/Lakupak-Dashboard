@@ -2,26 +2,26 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, User, Package, FileText, Target, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, User, Package, Users, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import BasicProfileInfo from '@/components/sales/BasicProfileInfo';
-import FavouriteProducts from '@/components/sales/FavouriteProducts';
-import SalesReporting from '@/components/sales/SalesReporting';
-import SalesTarget from '@/components/sales/SalesTarget';
+import AssignedProducts from '@/components/sales/AssignedProducts';
+import AssignedClients from '@/components/sales/AssignedClients';
+import SalesReportTab from '@/components/sales/SalesReportTab';
 import { SalesAgent } from '@/components/sales/TeamList';
 import { useUserStore } from '@/store/userStore';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
 import { SkeletonWizardPage } from '@/components/skeleton/SkeletonWizardPage';
 
-type TabId = 'profile' | 'products' | 'reporting' | 'target';
+type TabId = 'profile' | 'products' | 'clients' | 'report';
 
-const TAB_IDS: TabId[] = ['profile', 'products', 'reporting', 'target'];
+const TAB_IDS: TabId[] = ['profile', 'products', 'clients', 'report'];
 
 const TAB_ICONS: Record<TabId, React.ReactNode> = {
   profile: <User className="w-5 h-5" />,
   products: <Package className="w-5 h-5" />,
-  reporting: <FileText className="w-5 h-5" />,
-  target: <Target className="w-5 h-5" />,
+  clients: <Users className="w-5 h-5" />,
+  report: <FileText className="w-5 h-5" />,
 };
 
 interface Tab {
@@ -46,23 +46,20 @@ export default function EditSalesAgentPage() {
   // Form state
   const [formData, setFormData] = useState<Partial<SalesAgent>>({
     name: '',
+    username: '',
+    password: '',
+    hasPassword: false,
     email: '',
     phone: '',
-    role: 'Sales Rep',
+    role: null,
     status: 'active',
     territory: '',
     avatar: undefined,
     favoriteProducts: [],
-    fieldReports: [],
+    productAssignments: [],
+    assignedBuyerIds: [],
+    assignedClients: [],
     salesTargets: [],
-  });
-
-  // Tab completion status
-  const [tabCompletion, setTabCompletion] = useState({
-    profile: false,
-    products: false,
-    reporting: false,
-    target: false,
   });
 
   const tabs: Tab[] = TAB_IDS.map((id) => ({
@@ -77,6 +74,8 @@ export default function EditSalesAgentPage() {
       salesAgent(userId: $userId, id: $id) {
         id
         name
+        username
+        hasPassword
         email
         phone
         role
@@ -95,15 +94,8 @@ export default function EditSalesAgentPage() {
           brand
           images
           sellingPrice
-        }
-        fieldReports {
-          id
-          date
-          location
-          startTime
-          endTime
-          activities
-          notes
+          variantScope
+          variantOptionIds
         }
         salesTargets {
           id
@@ -111,6 +103,11 @@ export default function EditSalesAgentPage() {
           goal
           achieved
           unitsSold
+        }
+        assignedClients {
+          buyerId
+          storeName
+          owner
         }
       }
     }
@@ -139,9 +136,13 @@ export default function EditSalesAgentPage() {
           return;
         }
 
+        const favorites = data.salesAgent.favoriteProducts || [];
         setFormData({
           id: data.salesAgent.id,
           name: data.salesAgent.name,
+          username: data.salesAgent.username || '',
+          hasPassword: Boolean(data.salesAgent.hasPassword),
+          password: '',
           email: data.salesAgent.email,
           phone: data.salesAgent.phone,
           role: data.salesAgent.role,
@@ -152,9 +153,26 @@ export default function EditSalesAgentPage() {
           sex: data.salesAgent.sex,
           teamId: data.salesAgent.teamId,
           teamName: data.salesAgent.teamName,
-          favoriteProducts: data.salesAgent.favoriteProducts || [],
-          fieldReports: data.salesAgent.fieldReports || [],
+          favoriteProducts: favorites,
+          productAssignments: favorites.map((fp) => ({
+            productId: fp.productId,
+            productDbId: fp.productDbId,
+            variantScope:
+              ((fp as { variantScope?: string }).variantScope as 'entire' | 'specific') ||
+              'entire',
+            variantOptionIds: (fp as { variantOptionIds?: number[] }).variantOptionIds || [],
+            name: fp.name,
+            productType: fp.productType,
+            brand: fp.brand,
+            images: fp.images,
+            sellingPrice:
+              typeof fp.sellingPrice === 'string'
+                ? Number(fp.sellingPrice)
+                : fp.sellingPrice,
+          })),
           salesTargets: data.salesAgent.salesTargets || [],
+          assignedClients: data.salesAgent.assignedClients || [],
+          assignedBuyerIds: (data.salesAgent.assignedClients || []).map((c) => c.buyerId),
         });
       } catch (error) {
         console.error('Error fetching agent:', error);
@@ -174,23 +192,10 @@ export default function EditSalesAgentPage() {
     setFormData(prev => ({ ...prev, ...updates }));
   }, []);
 
-  const handleTabCompletion = useCallback((tabId: TabId, isComplete: boolean) => {
-    setTabCompletion(prev => {
-      // Only update if the value actually changed to prevent infinite loops
-      if (prev[tabId] === isComplete) return prev;
-      return { ...prev, [tabId]: isComplete };
-    });
-  }, []);
+  const handleTabCompletion = useCallback((_tabId: TabId, _isComplete: boolean) => {}, []);
 
   const validateForm = (): boolean => {
-    const isProfileComplete = Boolean(
-      formData.name?.trim() &&
-      formData.email?.trim() &&
-      formData.phone?.trim() &&
-      formData.role
-    );
-    
-    return isProfileComplete;
+    return Boolean(formData.name?.trim() && formData.username?.trim());
   };
 
   const isReadyToSave = validateForm();
@@ -200,6 +205,8 @@ export default function EditSalesAgentPage() {
       updateSalesAgent(userId: $userId, input: $input) {
         id
         name
+        username
+        hasPassword
         email
         phone
         role
@@ -225,56 +232,38 @@ export default function EditSalesAgentPage() {
 
     setIsSaving(true);
     try {
-      // Prepare field reports (id is optional, only include if it exists)
-      const fieldReports = (formData.fieldReports || []).map(report => {
-        const reportData: {
-          id?: string;
-          date: string;
-          location?: string | null;
-          startTime?: string | null;
-          endTime?: string | null;
-          activities?: Record<string, unknown> | null;
-          notes?: string | null;
-        } = {
-          date: report.date,
-          location: report.location || null,
-          startTime: report.startTime || null,
-          endTime: report.endTime || null,
-          activities: report.activities || null,
-          notes: report.notes || null,
-        };
-        // Only include id if it exists (for updates)
-        if (report.id) {
-          reportData.id = report.id;
-        }
-        return reportData;
-      });
+      const salesTargets = (formData.salesTargets || [])
+        .filter((target) => target.period?.trim() && (target.goal ?? 0) > 0)
+        .map((target) => {
+          const targetData: {
+            id?: string;
+            period: string;
+            goal: number;
+            achieved: number;
+            unitsSold: number;
+          } = {
+            period: target.period,
+            goal: target.goal,
+            achieved: target.achieved || 0,
+            unitsSold: target.unitsSold || 0,
+          };
+          if (target.id) {
+            targetData.id = target.id;
+          }
+          return targetData;
+        });
 
-      // Prepare sales targets (id is optional, only include if it exists)
-      const salesTargets = (formData.salesTargets || []).map(target => {
-        const targetData: {
-          id?: string;
-          period: string;
-          goal: number;
-          achieved: number;
-          unitsSold: number;
-        } = {
-          period: target.period,
-          goal: target.goal,
-          achieved: target.achieved || 0,
-          unitsSold: target.unitsSold || 0,
-        };
-        // Only include id if it exists (for updates)
-        if (target.id) {
-          targetData.id = target.id;
-        }
-        return targetData;
-      });
+      const assignedBuyerIds = formData.assignedBuyerIds ?? [];
 
-      // Prepare favorite product IDs (database IDs)
-      const favoriteProductIds = (formData.favoriteProducts || [])
-        .map(fp => fp.productDbId)
-        .filter((id): id is number => id !== undefined && id !== null);
+      const productAssignments = (formData.productAssignments || [])
+        .filter((pa) => pa.productDbId != null)
+        .map((pa) => ({
+          productId: pa.productId,
+          productDbId: pa.productDbId as number,
+          variantScope: pa.variantScope,
+          variantOptionIds:
+            pa.variantScope === 'entire' ? [] : pa.variantOptionIds,
+        }));
 
       const result = await fetchGraphQL<{
         updateSalesAgent: SalesAgent;
@@ -283,18 +272,21 @@ export default function EditSalesAgentPage() {
         input: {
           id: agentId,
           name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          role: formData.role,
-          status: formData.status,
+          username: formData.username?.trim() || null,
+          ...(formData.password ? { password: formData.password } : {}),
+          email: formData.email?.trim() || null,
+          phone: formData.phone?.trim() || null,
+          role: formData.role || null,
+          status: formData.status || 'active',
           avatar: formData.avatar || null,
           territory: formData.territory || null,
           bio: formData.bio || null,
           sex: formData.sex || null,
           teamId: formData.teamId || null,
-          fieldReports: fieldReports.length > 0 ? fieldReports : null,
           salesTargets: salesTargets.length > 0 ? salesTargets : null,
-          favoriteProductIds: favoriteProductIds.length > 0 ? favoriteProductIds : null,
+          productAssignments:
+            productAssignments.length > 0 ? productAssignments : [],
+          assignedBuyerIds,
         },
       });
 
@@ -329,18 +321,18 @@ export default function EditSalesAgentPage() {
       case 'profile':
         return <BasicProfileInfo {...commonProps} />;
       case 'products':
-        return <FavouriteProducts {...commonProps} />;
-      case 'reporting':
-        return <SalesReporting {...commonProps} />;
-      case 'target':
-        return <SalesTarget {...commonProps} />;
+        return <AssignedProducts {...commonProps} />;
+      case 'clients':
+        return <AssignedClients {...commonProps} />;
+      case 'report':
+        return <SalesReportTab {...commonProps} />;
       default:
         return <BasicProfileInfo {...commonProps} />;
     }
   };
 
   if (loading) {
-    return <SkeletonWizardPage tabs={4} actions={1} />;
+    return <SkeletonWizardPage tabs={3} actions={1} />;
   }
 
   return (
@@ -360,20 +352,20 @@ export default function EditSalesAgentPage() {
             <h1 className="truncate text-2xl font-bold text-black">{tAgentForm('editTitle')}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${tabCompletion.profile ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <div className="h-2 w-2 rounded-full bg-green-500" />
                 <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.profile')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${tabCompletion.products ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <div className="h-2 w-2 rounded-full bg-green-500" />
                 <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.products')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${tabCompletion.reporting ? 'bg-green-500' : 'bg-gray-300'}`} />
-                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.reporting')}</span>
+                <div className="h-2 w-2 rounded-full bg-green-500" />
+                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.clients')}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${tabCompletion.target ? 'bg-green-500' : 'bg-gray-300'}`} />
-                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.target')}</span>
+                <div className="h-2 w-2 rounded-full bg-green-500" />
+                <span className="text-xs text-gray-600">{tAgentForm('statusIndicators.report')}</span>
               </div>
               {!isReadyToSave && (
                 <div className="flex items-center gap-1 text-amber-600">

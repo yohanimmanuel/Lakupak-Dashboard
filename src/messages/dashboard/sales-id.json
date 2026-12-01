@@ -153,6 +153,8 @@
       "cancel": "Batal",
       "createTeam": "Buat Tim",
       "updateTeam": "Perbarui Tim",
+      "creating": "Membuat...",
+      "updating": "Memperbarui...",
       "closeModal": "Tutup modal",
       "teamNameRequired": "Silakan masukkan nama tim/wilayah",
       "selectAgentRequired": "Silakan pilih minimal satu agen penjualan",
@@ -196,22 +198,22 @@
     "saving": "Menyimpan...",
     "completeRequiredFields": "Lengkapi field wajib",
     "wizardTabs": {
-      "profile": "Profil Dasar",
-      "products": "Produk Favorit",
-      "reporting": "Laporan Penjualan",
-      "target": "Target Penjualan"
+      "profile": "Profil",
+      "products": "Produk",
+      "clients": "Klien",
+      "report": "Sales"
     },
     "wizardTabDescriptions": {
       "profile": "Informasi pribadi dan kontak",
-      "products": "Produk yang dijual",
-      "reporting": "Preferensi pelaporan",
-      "target": "Target dan sasaran penjualan"
+      "products": "Tugaskan produk katalog dan SKU varian untuk agen ini",
+      "clients": "Pembeli yang menjadi tanggung jawab agen ini",
+      "report": "Target opsional dan laporan pesanan otomatis"
     },
     "statusIndicators": {
       "profile": "Profil",
       "products": "Produk",
-      "reporting": "Laporan",
-      "target": "Target"
+      "clients": "Klien",
+      "report": "Sales"
     },
     "validation": {
       "completeBeforeCreate": "Silakan lengkapi semua field wajib sebelum membuat agen.",
@@ -248,8 +250,23 @@
     "selectGender": "Pilih jenis kelamin",
     "bio": "Tentang Saya / Biografi",
     "bioPlaceholder": "Masukkan biografi singkat atau deskripsi tentang agen penjualan ini...",
-    "requiredNote": "Field yang ditandai * wajib diisi. Agen dapat memperbarui informasi profilnya nanti.",
+    "requiredNote": "Nama, nama pengguna, dan kata sandi wajib. Email, telepon, jabatan, dan status opsional. Kredensial mengikuti akun aplikasi driver.",
     "note": "Catatan:",
+    "appCredentials": "Kredensial marketplace",
+    "username": "Nama pengguna",
+    "usernamePlaceholder": "sales.username",
+    "password": "Kata sandi",
+    "passwordPlaceholder": "Atur kata sandi",
+    "passwordHint": "(min. 8 karakter: huruf besar, huruf kecil, angka, karakter khusus)",
+    "passwordRequirements": "Kata sandi minimal 8 karakter dan harus berisi huruf besar, huruf kecil, angka, serta karakter khusus.",
+    "passwordsDoNotMatch": "Kata sandi tidak cocok.",
+    "changePassword": "Ubah kata sandi",
+    "passwordSet": "Kata sandi baru akan disimpan",
+    "newPassword": "Kata sandi baru",
+    "confirmPassword": "Konfirmasi kata sandi",
+    "savePassword": "Simpan kata sandi",
+    "cancel": "Batal",
+    "unknownError": "Kesalahan tidak diketahui",
     "genderOptions": {
       "male": "Laki-laki",
       "female": "Perempuan",
@@ -257,6 +274,49 @@
       "preferNotToSay": "Tidak ingin menyebutkan"
     },
     "uploadFailed": "Gagal mengunggah avatar: {error}"
+  },
+  "assignedProducts": {
+    "title": "Produk Ditugaskan",
+    "subtitle": "Pilih produk dan tentukan seluruh produk atau SKU varian tertentu untuk agen penjualan ini.",
+    "loading": "Memuat produk...",
+    "searchPlaceholder": "Cari produk berdasarkan nama, SKU, atau merek...",
+    "productsSelected": "{count} produk dipilih",
+    "selectAll": "Pilih semua produk",
+    "selectRow": "Pilih produk",
+    "bulkSelected": "{count} produk dipilih",
+    "bulkHint": "Pilih tindakan untuk produk yang dipilih",
+    "bulkSelectProduct": "Pilih produk",
+    "bulkRemove": "Hapus pilihan",
+    "selectedCount": "{count} produk ditugaskan",
+    "clearAll": "Hapus semua",
+    "changeScope": "Ubah",
+    "empty": "Tidak ada produk ditemukan",
+    "emptyHint": "Coba sesuaikan pencarian Anda",
+    "entireProduct": "Seluruh produk (semua varian)",
+    "entireProductHint": "Tugaskan setiap SKU varian untuk produk ini.",
+    "specificVariants": "Varian tertentu",
+    "specificVariantsHint": "Tugaskan hanya SKU varian yang Anda pilih.",
+    "allVariants": "Semua varian",
+    "variantsSelected": "{count} varian",
+    "variantModalTitle": "Tugaskan produk",
+    "confirm": "Tambah produk",
+    "updateSelection": "Perbarui pilihan",
+    "cancel": "Batal",
+    "remove": "Hapus",
+    "gridView": "Tampilan grid",
+    "listView": "Tampilan daftar",
+    "product": "Produk",
+    "brand": "Merek",
+    "priceRange": "Harga",
+    "noBrand": "Tanpa merek",
+    "noVariants": "Produk ini tidak memiliki varian",
+    "sku": "SKU",
+    "tip": "Penugasan produk bersifat opsional. Pilih seluruh produk atau SKU varian tertentu untuk menentukan apa yang dapat dijual agen ini.",
+    "pagination": {
+      "showing": "Menampilkan {from} hingga {to} dari {total}"
+    },
+    "previousPage": "Halaman sebelumnya",
+    "nextPage": "Halaman berikutnya"
   },
   "favouriteProducts": {
     "title": "Produk Favorit yang Dijual",
@@ -268,6 +328,44 @@
     "emptyTitle": "Tidak ada produk ditemukan",
     "emptyHint": "Coba sesuaikan pencarian atau filter Anda",
     "tip": "Pilih produk dari katalog yang menjadi spesialisasi agen penjualan ini. Ini membantu melacak performa dan meningkatkan analisis penjualan.",
+    "pagination": {
+      "showing": "Menampilkan {from} hingga {to} dari {total}"
+    },
+    "previousPage": "Halaman sebelumnya",
+    "nextPage": "Halaman berikutnya"
+  },
+  "assignedClients": {
+    "title": "Klien Ditugaskan",
+    "subtitle": "Pilih pembeli yang menjadi tanggung jawab agen ini. Penugasan bersifat opsional.",
+    "search": "Cari berdasarkan nama toko, pemilik, atau ID klien...",
+    "noClients": "Tidak ada klien yang sesuai dengan pencarian.",
+    "store": "Toko",
+    "owner": "Pemilik",
+    "buyerId": "ID Klien",
+    "selectedCount": "{count} klien dipilih",
+    "loadingBuyers": "Memuat klien...",
+    "pagination": {
+      "showing": "Menampilkan {from} hingga {to} dari {total}"
+    },
+    "previousPage": "Halaman sebelumnya",
+    "nextPage": "Halaman berikutnya"
+  },
+  "salesReportTab": {
+    "title": "Laporan Penjualan",
+    "subtitle": "Atur target periode secara opsional, lalu tinjau pesanan otomatis dari klien yang ditugaskan.",
+    "targetsTitle": "Target Penjualan (Opsional)",
+    "ordersTitle": "Laporan Penjualan",
+    "ordersSubtitle": "Pesanan untuk klien yang ditugaskan muncul di sini secara otomatis. Tabel ini hanya baca.",
+    "ordersCreateHint": "Setelah agen dibuat dan klien ditugaskan, pesanan mereka akan tampil di tabel ini.",
+    "ordersEmpty": "Belum ada pesanan untuk klien yang ditugaskan.",
+    "loadingOrders": "Memuat pesanan...",
+    "columns": {
+      "orderId": "ID Pesanan",
+      "store": "Toko / Pembeli",
+      "status": "Status",
+      "date": "Tanggal Pesanan",
+      "total": "Total"
+    },
     "pagination": {
       "showing": "Menampilkan {from} hingga {to} dari {total}"
     },
@@ -294,9 +392,10 @@
   },
   "salesTarget": {
     "title": "Target Penjualan",
+    "optionalNote": "Opsional — biarkan kosong jika Anda tidak ingin menetapkan sasaran periode untuk agen ini.",
     "addRow": "Tambah Baris",
     "period": "Periode",
-    "periodPlaceholder": "contoh: Oktober",
+    "periodPlaceholder": "Pilih bulan",
     "goal": "Target ({currency})",
     "achieved": "Tercapai ({currency})",
     "unitsSold": "Unit Terjual",
@@ -307,7 +406,7 @@
     "totalAchieved": "Total Tercapai",
     "totalUnitsSold": "Total Unit Terjual",
     "units": "Unit",
-    "note": "Tambahkan target penjualan per periode (bulan, kuartal, atau tahun). Kolom Target wajib diisi. Tercapai dan Unit Terjual dapat diperbarui seiring perkembangan penjualan.",
+    "note": "Isi bulan dan target. Tercapai dan unit terjual dihitung otomatis dari laporan penjualan tahun ini untuk klien yang ditugaskan.",
     "months": {
       "january": "Januari",
       "february": "Februari",
@@ -327,6 +426,7 @@
     "backToTeamList": "Kembali ke daftar tim",
     "editDetails": "Edit detail",
     "salesTargetLabel": "Target penjualan {period}",
+    "totalTarget": "Total target",
     "achievedPercent": "{percent}% tercapai",
     "target": "Target",
     "achieved": "Tercapai",

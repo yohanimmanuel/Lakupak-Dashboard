@@ -15,7 +15,7 @@ import {
   SettingsIcon,
   X,
   StoreIcon,
-  // BadgeDollarSign,
+  BadgeDollarSign,
   // ChartAreaIcon,
   // NetworkIcon,
   CircleHelp,
@@ -101,16 +101,17 @@ const mainMenuItems = [
       { icon: <ListIcon className="w-5 h-5" />, label: 'Campaign', href: '/offers/campaign' },
     ],
   },
-  // MVP pause: sales + analytics nav
-  // {
-  //   label: 'Sales',
-  //   href: '/sales',
-  //   icon: <BadgeDollarSign className="w-5 h-5" />,
-  //   submenu: [
-  //     { icon: <ListIcon className="w-5 h-5" />, label: 'Team', href: '/sales/team' },
-  //     { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
-  //   ],
-  // },
+  {
+    label: 'Sales',
+    href: '/sales',
+    icon: <BadgeDollarSign className="w-5 h-5" />,
+    submenu: [
+      { icon: <ListIcon className="w-5 h-5" />, label: 'Team', href: '/sales/team' },
+      // MVP pause: sales jobs
+      // { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
+    ],
+  },
+  // MVP pause: analytics nav
   // {
   //   label: 'Analytics',
   //   href: '/analytics',

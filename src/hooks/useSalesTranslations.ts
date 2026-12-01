@@ -9,8 +9,11 @@ export function useSalesTranslations() {
   const tAgentForm = useTranslations('dashboard.sales.agentForm');
   const tBasicProfile = useTranslations('dashboard.sales.basicProfile');
   const tFavouriteProducts = useTranslations('dashboard.sales.favouriteProducts');
+  const tAssignedProducts = useTranslations('dashboard.sales.assignedProducts');
   const tSalesReporting = useTranslations('dashboard.sales.salesReporting');
   const tSalesTarget = useTranslations('dashboard.sales.salesTarget');
+  const tAssignedClients = useTranslations('dashboard.sales.assignedClients');
+  const tSalesReport = useTranslations('dashboard.sales.salesReportTab');
   const tSalesDetails = useTranslations('dashboard.sales.salesDetails');
   const tShared = useTranslations('dashboard.sales.shared');
   const tCommon = useTranslations('dashboard.common');
@@ -53,8 +56,11 @@ export function useSalesTranslations() {
     tAgentForm,
     tBasicProfile,
     tFavouriteProducts,
+    tAssignedProducts,
     tSalesReporting,
     tSalesTarget,
+    tAssignedClients,
+    tSalesReport,
     tSalesDetails,
     tShared,
     tCommon,

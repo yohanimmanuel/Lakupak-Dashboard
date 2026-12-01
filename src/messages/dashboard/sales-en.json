@@ -153,6 +153,8 @@
       "cancel": "Cancel",
       "createTeam": "Create Team",
       "updateTeam": "Update Team",
+      "creating": "Creating...",
+      "updating": "Updating...",
       "closeModal": "Close modal",
       "teamNameRequired": "Please enter a team/region name",
       "selectAgentRequired": "Please select at least one sales agent",
@@ -196,22 +198,22 @@
     "saving": "Saving...",
     "completeRequiredFields": "Complete required fields",
     "wizardTabs": {
-      "profile": "Basic Profile",
-      "products": "Favourite Products",
-      "reporting": "Sales Reporting",
-      "target": "Sales Target"
+      "profile": "Profile",
+      "products": "Products",
+      "clients": "Clients",
+      "report": "Sales"
     },
     "wizardTabDescriptions": {
       "profile": "Personal and contact information",
-      "products": "Products to be sold",
-      "reporting": "Reporting preferences",
-      "target": "Sales goals and targets"
+      "products": "Assign catalog products and variant SKUs for this agent",
+      "clients": "Buyers this agent is responsible for",
+      "report": "Optional targets and automatic order report"
     },
     "statusIndicators": {
       "profile": "Profile",
       "products": "Products",
-      "reporting": "Reporting",
-      "target": "Target"
+      "clients": "Clients",
+      "report": "Sales"
     },
     "validation": {
       "completeBeforeCreate": "Please complete all required fields before creating the agent.",
@@ -248,8 +250,23 @@
     "selectGender": "Select gender",
     "bio": "About Me / Biography",
     "bioPlaceholder": "Enter a brief biography or description about this sales agent...",
-    "requiredNote": "Fields marked with * are required. The agent will be able to update their profile information later.",
+    "requiredNote": "Name, username, and password are required. Email, phone, role, and status are optional. Credentials work like driver app accounts.",
     "note": "Note:",
+    "appCredentials": "Marketplace credentials",
+    "username": "Username",
+    "usernamePlaceholder": "sales.username",
+    "password": "Password",
+    "passwordPlaceholder": "Set a password",
+    "passwordHint": "(min 8 chars: uppercase, lowercase, digit, special character)",
+    "passwordRequirements": "Password must be at least 8 characters and include uppercase, lowercase, a digit, and a special character.",
+    "passwordsDoNotMatch": "Passwords do not match.",
+    "changePassword": "Change password",
+    "passwordSet": "New password will be saved",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "savePassword": "Save password",
+    "cancel": "Cancel",
+    "unknownError": "Unknown error",
     "genderOptions": {
       "male": "Male",
       "female": "Female",
@@ -257,6 +274,49 @@
       "preferNotToSay": "Prefer not to say"
     },
     "uploadFailed": "Failed to upload avatar: {error}"
+  },
+  "assignedProducts": {
+    "title": "Assigned Products",
+    "subtitle": "Select products and choose entire product or specific variant SKUs for this sales agent.",
+    "loading": "Loading products...",
+    "searchPlaceholder": "Search products by name, SKU, or brand...",
+    "productsSelected": "{count} product(s) selected",
+    "selectAll": "Select all products",
+    "selectRow": "Select product",
+    "bulkSelected": "{count} product(s) selected",
+    "bulkHint": "Choose an action for the selected products",
+    "bulkSelectProduct": "Select product",
+    "bulkRemove": "Remove",
+    "selectedCount": "{count} product(s) assigned",
+    "clearAll": "Clear all",
+    "changeScope": "Change",
+    "empty": "No products found",
+    "emptyHint": "Try adjusting your search",
+    "entireProduct": "Entire product (all variants)",
+    "entireProductHint": "Assign every variant SKU for this product.",
+    "specificVariants": "Specific variants",
+    "specificVariantsHint": "Assign only the variant SKUs you select.",
+    "allVariants": "All variants",
+    "variantsSelected": "{count} variants",
+    "variantModalTitle": "Assign product",
+    "confirm": "Add product",
+    "updateSelection": "Update selection",
+    "cancel": "Cancel",
+    "remove": "Remove",
+    "gridView": "Grid view",
+    "listView": "List view",
+    "product": "Product",
+    "brand": "Brand",
+    "priceRange": "Price",
+    "noBrand": "No brand",
+    "noVariants": "This product has no variants",
+    "sku": "SKU",
+    "tip": "Product assignments are optional. Choose entire products or specific variant SKUs to define what this agent can sell.",
+    "pagination": {
+      "showing": "Showing {from} to {to} of {total}"
+    },
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
   },
   "favouriteProducts": {
     "title": "Favourite Products to be Sold",
@@ -268,6 +328,44 @@
     "emptyTitle": "No products found",
     "emptyHint": "Try adjusting your search or filters",
     "tip": "Select products from your catalog that this sales agent specializes in selling. This helps track performance and improve sales analysis.",
+    "pagination": {
+      "showing": "Showing {from} to {to} of {total}"
+    },
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
+  },
+  "assignedClients": {
+    "title": "Assigned Clients",
+    "subtitle": "Choose which buyers this agent is responsible for. Assignments are optional.",
+    "search": "Search by store name, owner, or client ID...",
+    "noClients": "No clients match your search.",
+    "store": "Store",
+    "owner": "Owner",
+    "buyerId": "Client ID",
+    "selectedCount": "{count} client(s) selected",
+    "loadingBuyers": "Loading clients...",
+    "pagination": {
+      "showing": "Showing {from} to {to} of {total}"
+    },
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
+  },
+  "salesReportTab": {
+    "title": "Sales Report",
+    "subtitle": "Set optional period targets, then review orders placed for this agent’s assigned clients.",
+    "targetsTitle": "Sales Targets (Optional)",
+    "ordersTitle": "Sales Report",
+    "ordersSubtitle": "Orders for assigned clients appear here automatically. This list is read-only.",
+    "ordersCreateHint": "After you create the agent and assign clients, their orders will show in this table.",
+    "ordersEmpty": "No orders yet for the assigned clients.",
+    "loadingOrders": "Loading orders...",
+    "columns": {
+      "orderId": "Order ID",
+      "store": "Store / Buyer",
+      "status": "Status",
+      "date": "Order Date",
+      "total": "Total Amount"
+    },
     "pagination": {
       "showing": "Showing {from} to {to} of {total}"
     },
@@ -293,10 +391,11 @@
     "prefilledFromJobs": "These numbers start from completed jobs on this date. Edit them if the visit happened outside a job."
   },
   "salesTarget": {
-    "title": "Sales Target",
+    "title": "Sales Targets",
+    "optionalNote": "Optional — leave rows blank if you do not want to set period goals for this agent.",
     "addRow": "Add Row",
     "period": "Period",
-    "periodPlaceholder": "e.g., October",
+    "periodPlaceholder": "Select month",
     "goal": "Goal ({currency})",
     "achieved": "Achieved ({currency})",
     "unitsSold": "Unit Sold",
@@ -307,7 +406,7 @@
     "totalAchieved": "Total Achieved",
     "totalUnitsSold": "Total Units Sold",
     "units": "Units",
-    "note": "Add sales targets by period (month, quarter, or year). The Goal column is required. Achieved and Unit Sold can be updated as sales progress.",
+    "note": "Add a month and a target. Achieved and units sold are calculated from this year’s sales report for the assigned clients.",
     "months": {
       "january": "January",
       "february": "February",
@@ -327,6 +426,7 @@
     "backToTeamList": "Back to team list",
     "editDetails": "Edit details",
     "salesTargetLabel": "{period} sales target",
+    "totalTarget": "Total target",
     "achievedPercent": "{percent}% achieved",
     "target": "Target",
     "achieved": "Achieved",

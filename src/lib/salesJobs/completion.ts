@@ -341,7 +341,8 @@ export function buildStoredCompletion(jobType: string, value: unknown): Completi
   return cleared(notes);
 }
 
-export function isFieldRep(role: string): boolean {
+export function isFieldRep(role: string | null | undefined): boolean {
+  if (!role) return false;
   const normalized = role.toLowerCase();
   if (normalized.includes('manager')) return false;
   return normalized.includes('rep') || normalized.includes('canvass') || normalized.includes('sales');

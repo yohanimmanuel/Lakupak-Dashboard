@@ -32,11 +32,12 @@ function interpolate(template: string, vars: Record<string, string>): string {
 
 /** Active sales reps only (excludes manager, support, lead gen, account manager). */
 export async function listActiveSalesReps(userId: number): Promise<SalesRepAgent[]> {
-  return prisma.salesAgent.findMany({
+  const rows = await prisma.salesAgent.findMany({
     where: { userId, status: 'active', role: SALES_REP_ROLE },
     orderBy: { createdAt: 'asc' },
     select: { id: true, name: true, phone: true, territory: true },
   });
+  return rows.filter((row): row is SalesRepAgent => Boolean(row.phone));
 }
 
 /** Distinct non-empty territories covered by active sales reps. */

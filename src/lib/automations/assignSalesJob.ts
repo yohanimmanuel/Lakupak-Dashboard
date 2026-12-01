@@ -39,7 +39,13 @@ export async function executeAssignSalesJob(args: {
   // Recipients: the salesmen picked on the action, or the job's own salesman.
   const requestedIds = Array.from(new Set((args.recipientAgentIds ?? []).map((id) => id.trim()).filter(Boolean)));
   type Recipient = { id: string; name: string; phone: string; status: string };
-  let candidates: Recipient[] = [job.agent];
+  const asRecipient = (row: {
+    id: string;
+    name: string;
+    phone: string | null;
+    status: string;
+  }): Recipient => ({ ...row, phone: row.phone ?? '' });
+  let candidates: Recipient[] = [asRecipient(job.agent)];
   if (requestedIds.length) {
     const rows = await prisma.salesAgent.findMany({
       where: { id: { in: requestedIds }, userId: args.userId },
@@ -48,7 +54,8 @@ export async function executeAssignSalesJob(args: {
     const byId = new Map(rows.map((row) => [row.id, row]));
     candidates = requestedIds
       .map((id) => byId.get(id))
-      .filter((row): row is Recipient => Boolean(row));
+      .filter((row): row is NonNullable<typeof row> => Boolean(row))
+      .map(asRecipient);
   }
   const recipients = candidates.filter((rep) => rep.status === 'active' && rep.phone.trim());
   if (recipients.length === 0) {

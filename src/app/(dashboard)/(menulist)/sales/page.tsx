@@ -4,7 +4,6 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Users,
-  Briefcase,
   X,
   ArrowRight,
   UserPlus,
@@ -17,7 +16,6 @@ import SalesConversionTable from '@/components/dashboard/SalesConversionTable';
 const TIP_CONFIG = [
   { id: 'new-customers', icon: UserPlus, actionLink: '/clients' },
   { id: 'promotions', icon: Gift, actionLink: '/offers/rates' },
-  { id: 'sales-jobs', icon: Briefcase, actionLink: '/sales/jobs' },
 ] as const;
 
 type TipId = (typeof TIP_CONFIG)[number]['id'];
@@ -35,7 +33,6 @@ interface SalesTip {
 
 const TOOL_CONFIG = [
   { id: 'teams' as const, icon: Users, link: '/sales/team' },
-  { id: 'jobs' as const, icon: Briefcase, link: '/sales/jobs' },
 ];
 
 export default function SalesPage() {

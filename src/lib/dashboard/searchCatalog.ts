@@ -98,23 +98,31 @@ export const DASHBOARD_SEARCH_CATALOG: DashboardSearchEntry[] = [
     href: '/offers/campaign',
     keywords: ['banner', 'campaign', 'homepage', 'kampanye'],
   },
-  // MVP pause: sales / analytics / automation search entries
-  // {
-  //   id: 'sales',
-  //   title: 'Sales',
-  //   description: 'Sales team, jobs, and follow-up',
-  //   section: 'Main',
-  //   href: '/sales',
-  //   keywords: ['sales', 'penjualan', 'team'],
-  // },
-  // {
-  //   id: 'sales-team',
-  //   title: 'Sales team',
-  //   description: 'Sales agents and team roles',
-  //   section: 'Sales',
-  //   href: '/sales/team',
-  //   keywords: ['agents', 'sales', 'tim'],
-  // },
+  {
+    id: 'sales',
+    title: 'Sales',
+    description: 'Sales overview and team',
+    section: 'Main',
+    href: '/sales',
+    keywords: ['sales', 'penjualan', 'team'],
+  },
+  {
+    id: 'sales-team',
+    title: 'Sales team',
+    description: 'Sales agents and team roles',
+    section: 'Sales',
+    href: '/sales/team',
+    keywords: ['agents', 'sales', 'tim'],
+  },
+  {
+    id: 'sales-team-create',
+    title: 'Add team member',
+    description: 'Create a sales agent',
+    section: 'Sales',
+    href: '/sales/team/create',
+    keywords: ['invite', 'agent'],
+  },
+  // MVP pause: sales jobs, prospects, analytics, and automation search entries
   // {
   //   id: 'sales-prospects',
   //   title: 'Prospect',
@@ -122,14 +130,6 @@ export const DASHBOARD_SEARCH_CATALOG: DashboardSearchEntry[] = [
   //   section: 'Sales',
   //   href: '/sales/prospects',
   //   keywords: ['prospect', 'outlet', 'prospek', 'retailer'],
-  // },
-  // {
-  //   id: 'sales-team-create',
-  //   title: 'Add team member',
-  //   description: 'Create a sales agent',
-  //   section: 'Sales',
-  //   href: '/sales/team/create',
-  //   keywords: ['invite', 'agent'],
   // },
   // {
   //   id: 'automation',
