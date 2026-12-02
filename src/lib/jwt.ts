@@ -12,7 +12,7 @@ function getJwtSecret(): Secret {
 }
 
 /** Identifies which account namespace `sub` refers to. */
-export type JwtPrincipalType = 'dashboard' | 'marketplace' | 'driver'
+export type JwtPrincipalType = 'dashboard' | 'marketplace' | 'driver' | 'sales'
 
 export const JWT_ISSUER_DASHBOARD = 'laku-dashboard'
 export const JWT_ISSUER_MARKETPLACE = 'laku-marketplace'
@@ -25,6 +25,8 @@ export type AppJwtPayload = {
   type?: JwtPrincipalType
   /** Distributor storefront opened by the referral code used at sign-in. */
   distributorId?: number
+  /** Buyer.buyerId the salesman is ordering for. Sales tokens only. */
+  buyerId?: string
   /** Standard JWT iss claim when present (legacy tokens may omit). */
   iss?: string
   aud?: string | string[]
@@ -59,7 +61,7 @@ export function verifyAccessToken(token: string): AppJwtPayload {
 
   const rawType = (decoded as { type?: unknown }).type
   let type: JwtPrincipalType | undefined
-  if (rawType === 'dashboard' || rawType === 'marketplace' || rawType === 'driver') {
+  if (rawType === 'dashboard' || rawType === 'marketplace' || rawType === 'driver' || rawType === 'sales') {
     type = rawType
   }
 
@@ -70,12 +72,17 @@ export function verifyAccessToken(token: string): AppJwtPayload {
     typeof rawDistributorId === 'number' && Number.isInteger(rawDistributorId) && rawDistributorId > 0
       ? rawDistributorId
       : undefined
+  const rawBuyerId = (decoded as { buyerId?: unknown }).buyerId
+  const buyerId = typeof rawBuyerId === 'string' && rawBuyerId.trim().length > 0 && rawBuyerId.length <= 80
+    ? rawBuyerId.trim()
+    : undefined
 
   return {
     sub: subValue,
     phone: (decoded as { phone?: string }).phone,
     type,
     distributorId,
+    buyerId,
     iss,
     aud,
   }

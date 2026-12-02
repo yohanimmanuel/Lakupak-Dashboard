@@ -7,11 +7,18 @@ import {
 } from '@/lib/jwt';
 import { normalizeMarketplacePhone } from '@/utils/marketplacePhone';
 import { activeStorefrontDistributorId } from '@/lib/marketplace/access';
+import { resolveSalesSession } from '@/lib/sales/marketplaceSession';
 
-export type GraphQLPrincipalType = 'dashboard' | 'marketplace';
+export type GraphQLPrincipalType = 'dashboard' | 'marketplace' | 'sales';
 
 export type GraphQLAuthContext = {
-  user: { id: number; type: GraphQLPrincipalType; distributorId?: number | null } | null;
+  user: {
+    id: number;
+    type: GraphQLPrincipalType;
+    distributorId?: number | null;
+    salesAgentId?: string;
+    buyerId?: string | null;
+  } | null;
 };
 
 export function getContextUser(ctx: unknown): GraphQLAuthContext['user'] {
@@ -35,7 +42,32 @@ export function requireDashboardUser(ctx: unknown, argsUserId?: number): number 
 
 export function requireMarketplaceUser(ctx: unknown, argsUserId: number): number {
   const user = getContextUser(ctx);
-  if (!user || user.type !== 'marketplace') {
+  if (!user) {
+    throw new GraphQLError('Authentication required', {
+      extensions: { code: 'UNAUTHENTICATED' },
+    });
+  }
+  // A salesman token is signed in. Cart, profile, and activity belong to store accounts,
+  // so this is a permission miss, not an expired session.
+  if (user.type !== 'marketplace') {
+    throw new GraphQLError('Forbidden', {
+      extensions: { code: 'FORBIDDEN' },
+    });
+  }
+  if (argsUserId !== user.id) {
+    throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } });
+  }
+  return user.id;
+}
+
+export type MarketplaceActor =
+  | { kind: 'marketplace'; userId: number }
+  | { kind: 'sales'; loginId: number };
+
+/** Buyer activity and salesman activity share the same GraphQL operations. */
+export function requireMarketplaceActor(ctx: unknown, argsUserId: number): MarketplaceActor {
+  const user = getContextUser(ctx);
+  if (!user) {
     throw new GraphQLError('Authentication required', {
       extensions: { code: 'UNAUTHENTICATED' },
     });
@@ -43,7 +75,11 @@ export function requireMarketplaceUser(ctx: unknown, argsUserId: number): number
   if (argsUserId !== user.id) {
     throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } });
   }
-  return user.id;
+  if (user.type === 'sales') return { kind: 'sales', loginId: user.id };
+  if (user.type !== 'marketplace') {
+    throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } });
+  }
+  return { kind: 'marketplace', userId: user.id };
 }
 
 /** Wrap a dashboard resolver that scopes data by `args.userId`. */
@@ -110,7 +146,7 @@ export function inferJwtPrincipalNamespace(payload: AppJwtPayload): GraphQLPrinc
   if (payload.type === 'dashboard' || payload.type === 'marketplace') {
     return payload.type;
   }
-  if (payload.type === 'driver') {
+  if (payload.type === 'driver' || payload.type === 'sales') {
     return null;
   }
 
@@ -155,6 +191,17 @@ export async function resolveGraphQLUserFromAccessToken(
   payload: AppJwtPayload,
 ): Promise<GraphQLAuthContext['user']> {
   if (payload.type === 'driver') return null;
+  if (payload.type === 'sales') {
+    const sales = await resolveSalesSession(payload.sub, payload.distributorId, payload.buyerId);
+    if (!sales.ok) return null;
+    return {
+      id: sales.session.loginId,
+      type: 'sales',
+      distributorId: sales.session.distributorId,
+      salesAgentId: sales.session.salesAgentId,
+      buyerId: sales.session.buyerId,
+    };
+  }
 
   let namespace = inferJwtPrincipalNamespace(payload);
   if (!namespace && !payload.type && !payload.iss) {

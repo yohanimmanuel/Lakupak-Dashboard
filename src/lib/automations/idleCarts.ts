@@ -94,6 +94,7 @@ export async function findIdleCartsForDistributor(args: {
   };
   const byUser = new Map<number, Acc>();
   for (const line of cartLines) {
+    if (line.userId == null) continue;
     const prev = byUser.get(line.userId);
     const productName =
       nameByProductId.get(line.productId) ||

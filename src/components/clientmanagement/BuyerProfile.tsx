@@ -1025,7 +1025,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
         )}
       </div>
       {/* Second Row: Order/Product Details */}
-      <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
+      <div className="min-w-0 max-w-full bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-4">
           <div className="font-semibold text-md text-black">{tBuyersProfile('orderSection')}</div>
         </div>
@@ -1035,7 +1035,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
           <div className="text-xs text-gray-600 bg-gray-100 rounded px-3 py-1">{tBuyersProfile('outstandingLabel')} <span className="font-bold text-[#f65911]">{formatCurrency(totalOutstanding, userCurrency)}</span></div>
         </div>
         {/* Above Order & Product Details table */}
-        <div className="min-w-0 overflow-x-auto rounded-lg">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-lg">
           <table className="w-max min-w-full whitespace-nowrap text-xs font-medium text-left">
             <thead>
               <tr className="text-gray-500 bg-gray-100 whitespace-nowrap">
@@ -1188,6 +1188,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               )}
             </tbody>
           </table>
+        </div>
           {/* Pagination Info and Controls */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between mt-4 gap-2">
             <div className="text-xs text-gray-500">
@@ -1227,10 +1228,9 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               </button>
             </div>
           </div>
-        </div>
       </div>
       {/* Return History — accepted + completed returns only */}
-      <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
+      <div className="min-w-0 max-w-full bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-4">
           <div className="font-semibold text-md text-black">{tBuyersProfile('returnSection')}</div>
         </div>
@@ -1242,7 +1242,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
             </span>
           </div>
         </div>
-        <div className="min-w-0 overflow-x-auto rounded-lg">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-lg">
           <table className="w-max min-w-full whitespace-nowrap text-xs font-medium text-left">
             <thead>
               <tr className="text-gray-500 bg-gray-100 whitespace-nowrap">
@@ -1306,6 +1306,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               )}
             </tbody>
           </table>
+        </div>
           <div className="flex flex-col md:flex-row md:items-center md:justify-between mt-4 gap-2">
             <div className="text-xs text-gray-500">
               {tShared('pagination.showing', {
@@ -1344,7 +1345,6 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               </button>
             </div>
           </div>
-        </div>
       </div>
       {/* Active rates / Offers — match Order & Product Details card/table styling */}
       <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 relative">

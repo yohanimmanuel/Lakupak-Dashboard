@@ -1,11 +1,14 @@
-import type { Prisma } from '@/lib/db';
+import { Prisma } from '@/lib/prisma-generated';
 import { prisma } from '../../common/prisma';
 
 const RECENTLY_VIEWED_PRODUCT_LIMIT = 20;
 
+type ActivityOwner = { userId: number } | { salesLoginId: number };
+
 type UserActivityRow = {
   id: number;
-  userId: number;
+  userId: number | null;
+  salesLoginId: number | null;
   productId: string;
   productData: Prisma.JsonValue;
   activityType: string;
@@ -14,12 +17,34 @@ type UserActivityRow = {
   updatedAt: Date;
 };
 
-async function fetchRecentlyViewedActivities(userId: number): Promise<UserActivityRow[]> {
+function resolveActivityOwner(args: {
+  userId?: number | null;
+  salesLoginId?: number | null;
+}): ActivityOwner {
+  if (args.salesLoginId != null && args.salesLoginId > 0) {
+    return { salesLoginId: args.salesLoginId };
+  }
+  if (args.userId != null && args.userId > 0) return { userId: args.userId };
+  throw new Error('Activity owner required');
+}
+
+function ownerFilter(owner: ActivityOwner) {
+  return 'salesLoginId' in owner
+    ? { salesLoginId: owner.salesLoginId, userId: null }
+    : { userId: owner.userId, salesLoginId: null };
+}
+
+async function fetchRecentlyViewedActivities(owner: ActivityOwner): Promise<UserActivityRow[]> {
+  const ownerSql =
+    'salesLoginId' in owner
+      ? Prisma.sql`ua."salesLoginId" = ${owner.salesLoginId} AND ua."userId" IS NULL`
+      : Prisma.sql`ua."userId" = ${owner.userId} AND ua."salesLoginId" IS NULL`;
   // Latest view per product, ordered by most recent view across products
   return prisma.$queryRaw<UserActivityRow[]>`
     SELECT
       ranked.id,
       ranked."userId",
+      ranked."salesLoginId",
       ranked."productId",
       ranked."productData",
       ranked."activityType",
@@ -34,7 +59,7 @@ async function fetchRecentlyViewedActivities(userId: number): Promise<UserActivi
           ORDER BY ua."createdAt" DESC, ua.id DESC
         ) AS rn
       FROM "public"."UserActivity" ua
-      WHERE ua."userId" = ${userId}
+      WHERE ${ownerSql}
         AND ua."activityType" = 'viewed'
     ) ranked
     WHERE ranked.rn = 1
@@ -46,7 +71,7 @@ async function fetchRecentlyViewedActivities(userId: number): Promise<UserActivi
 function mapActivityRow(activity: UserActivityRow) {
   return {
     id: activity.id,
-    userId: activity.userId,
+    userId: activity.userId ?? activity.salesLoginId ?? 0,
     productId: activity.productId,
     productData: activity.productData as Prisma.InputJsonValue,
     activityType: activity.activityType as 'favorite' | 'viewed' | 'purchased' | 'cart',
@@ -57,13 +82,15 @@ function mapActivityRow(activity: UserActivityRow) {
 }
 
 export const fetchMobileUserActivity = async (args: {
-  userId: number;
+  userId?: number | null;
+  salesLoginId?: number | null;
   type: string;
 }) => {
-  const { userId, type } = args;
+  const { type } = args;
+  const owner = resolveActivityOwner(args);
 
   if (type === 'viewed') {
-    const activities = await fetchRecentlyViewedActivities(userId);
+    const activities = await fetchRecentlyViewedActivities(owner);
     return {
       success: true,
       activities: activities.map(mapActivityRow),
@@ -72,7 +99,7 @@ export const fetchMobileUserActivity = async (args: {
 
   const activities = await prisma.userActivity.findMany({
     where: {
-      userId,
+      ...ownerFilter(owner),
       activityType: type,
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -85,20 +112,23 @@ export const fetchMobileUserActivity = async (args: {
 };
 
 export const addUserActivity = async (args: {
-  userId: number;
+  userId?: number | null;
+  salesLoginId?: number | null;
   productId: string;
   productData: Record<string, unknown>;
   activityType: string;
   metadata?: Record<string, unknown>;
 }) => {
-  const { userId, productId, productData, activityType, metadata } = args;
+  const { productId, productData, activityType, metadata } = args;
+  const owner = resolveActivityOwner(args);
+  const ownerData = ownerFilter(owner);
 
   const result = await prisma.$transaction(async (tx) => {
     // Each product view is a separate analytics event for seller dashboards
     if (activityType === 'viewed') {
       const newActivity = await tx.userActivity.create({
         data: {
-          userId,
+          ...ownerData,
           productId,
           productData: productData as Prisma.InputJsonValue,
           activityType,
@@ -111,7 +141,7 @@ export const addUserActivity = async (args: {
 
     const existingActivity = await tx.userActivity.findFirst({
       where: {
-        userId,
+        ...ownerData,
         productId,
         activityType,
       },
@@ -132,7 +162,7 @@ export const addUserActivity = async (args: {
 
     const newActivity = await tx.userActivity.create({
       data: {
-        userId,
+        ...ownerData,
         productId,
         productData: productData as Prisma.InputJsonValue,
         activityType,
@@ -147,7 +177,7 @@ export const addUserActivity = async (args: {
     success: true,
     activity: {
       id: result.row.id,
-      userId: result.row.userId,
+      userId: result.row.userId ?? result.row.salesLoginId ?? 0,
       productId: result.row.productId,
       productData: result.row.productData as Prisma.InputJsonValue,
       activityType: result.row.activityType as 'favorite' | 'viewed' | 'purchased' | 'cart',
@@ -160,15 +190,17 @@ export const addUserActivity = async (args: {
 };
 
 export const deleteUserActivity = async (args: {
-  userId: number;
+  userId?: number | null;
+  salesLoginId?: number | null;
   productId: string;
   type: string;
 }) => {
-  const { userId, productId, type } = args;
+  const { productId, type } = args;
+  const owner = resolveActivityOwner(args);
 
   const deletedActivity = await prisma.userActivity.deleteMany({
     where: {
-      userId,
+      ...ownerFilter(owner),
       productId,
       activityType: type
     }

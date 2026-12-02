@@ -85,7 +85,7 @@ export const ordersTypeDefs = /* GraphQL */ `
   type OrderReturnRequest {
     id: Int!
     orderId: String!
-    marketplaceUserId: Int!
+    marketplaceUserId: Int
     reason: String!
     reasonDetail: String
     imageUrls: [String!]!

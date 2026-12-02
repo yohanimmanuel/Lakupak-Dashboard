@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
+import { getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
 import { buildMobileBuyerId } from '@/utils/buyerSync';
 import { checkoutSellerBankRateLimiter, getClientIp } from '@/utils/rateLimiter';
 
@@ -27,15 +28,31 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const headers = getSecurityHeaders();
 
   try {
-    const auth = await getAuthenticatedMarketplaceUserId(request);
-    if (!auth.ok) {
-      if (auth.reason === 'suspended') {
-        return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
+    const salesAuth = await getAuthenticatedSalesAgent(request);
+    let requesterKey: number | null = null;
+    let buyerFilter: { buyerId: string } | { buyerId: { startsWith: string } } | null = null;
+    if (salesAuth.ok) {
+      if (!salesAuth.session.buyerId) {
+        return NextResponse.json(
+          { error: 'Choose a client before continuing', code: 'BUYER_REQUIRED' },
+          { status: 409, headers },
+        );
       }
+      requesterKey = salesAuth.session.loginId;
+      buyerFilter = { buyerId: salesAuth.session.buyerId };
+    } else if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+    } else {
+      const auth = await getAuthenticatedMarketplaceUserId(request);
+      if (!auth.ok) {
+        if (auth.reason === 'suspended') {
+          return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
+        }
+        return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+      }
+      requesterKey = auth.userId;
+      buyerFilter = { buyerId: { startsWith: buildMobileBuyerId(auth.userId) } };
     }
-
-    const marketplaceUserId = auth.userId;
 
     const { id } = await params;
     const sellerUserId = id ? parseInt(id, 10) : NaN;
@@ -43,19 +60,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'Invalid seller id' }, { status: 400, headers });
     }
 
+    if (salesAuth.ok && salesAuth.session.distributorId !== sellerUserId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers });
+    }
+
     // Rate limit to mitigate enumeration
-    const rateLimitResponse = await checkoutSellerBankRateLimiter(request, marketplaceUserId, sellerUserId);
+    const rateLimitResponse = await checkoutSellerBankRateLimiter(request, requesterKey, sellerUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    // Authorization:
-    // Allow only buyers that are linked to this seller via an existing order.
-    // (Sellers themselves are dashboard users; marketplace JWT cannot reliably represent them here.)
-    const baseBuyerId = buildMobileBuyerId(marketplaceUserId);
+    // Buyers and salesmen may see bank details only when they already have an order with this seller.
     const linkedOrder = await prisma.order.findFirst({
       where: {
         userId: sellerUserId,
         isDeleted: false,
-        buyerId: { startsWith: baseBuyerId },
+        ...buyerFilter,
       },
       select: { orderId: true, orderStatus: true, paymentStatus: true },
       orderBy: { createdAt: 'desc' },
@@ -92,7 +110,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     try {
       console.info('[checkout/seller-bank] access_granted', {
         at: new Date().toISOString(),
-        requesterMarketplaceUserId: marketplaceUserId,
+        requesterMarketplaceUserId: requesterKey,
         targetSellerUserId: sellerUserId,
         ip: getClientIp(request),
         rationale: full ? 'buyer_has_linked_order_full_audited' : 'buyer_has_linked_order_masked',

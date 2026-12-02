@@ -25,16 +25,11 @@ export async function POST(request: NextRequest) {
   const headers = getSecurityHeaders();
 
   try {
-    const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
-    const auth = await getAuthenticatedMarketplaceUserId(request);
-    if (!auth.ok) {
-      if (auth.reason === 'suspended') {
-        return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
-      }
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
-    }
+    const { actorRateKey, resolveOrderActor } = await import('@/lib/marketplace/orderActor');
+    const resolved = await resolveOrderActor(request, { requireBuyer: false });
+    if (!resolved.ok) return resolved.response;
 
-    const rateLimitResponse = await imageUploadRateLimiter(request, auth.userId);
+    const rateLimitResponse = await imageUploadRateLimiter(request, actorRateKey(resolved.actor));
     if (rateLimitResponse) return rateLimitResponse;
 
     const contentType = request.headers.get('content-type') ?? '';

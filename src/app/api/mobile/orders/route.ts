@@ -12,6 +12,21 @@ export async function GET(request: NextRequest) {
   const headers = getSecurityHeaders();
   
   try {
+    const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
+    const salesAuth = await getAuthenticatedSalesAgent(request);
+    if (salesAuth.ok) {
+      const page = Number(request.nextUrl.searchParams.get('page') || '1');
+      const limit = Number(request.nextUrl.searchParams.get('limit') || '10');
+      if (page < 1 || limit < 1 || limit > 100) {
+        return NextResponse.json({ error: 'Invalid pagination parameters' }, { status: 400, headers });
+      }
+      const { listSalesAgentOrders } = await import('@/lib/sales/placeMarketplaceOrder');
+      return listSalesAgentOrders(salesAuth.session, page, limit);
+    }
+    if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+    }
+
     const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
     const auth = await getAuthenticatedMarketplaceUserId(request);
     if (!auth.ok) {
@@ -39,6 +54,24 @@ export async function POST(request: NextRequest) {
   const headers = getSecurityHeaders();
   
   try {
+    const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
+    const salesAuth = await getAuthenticatedSalesAgent(request);
+    if (salesAuth.ok) {
+      const { createSalesAgentOrder } = await import('@/lib/sales/placeMarketplaceOrder');
+      const response = await createSalesAgentOrder(request, salesAuth.session);
+      auditOrder(request, {
+        action: 'create',
+        actorId: salesAuth.session.loginId,
+        actorType: 'sales',
+        success: response.ok,
+        metadata: { salesAgentId: salesAuth.session.salesAgentId, buyerId: salesAuth.session.buyerId },
+      });
+      return response;
+    }
+    if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+    }
+
     const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
     const auth = await getAuthenticatedMarketplaceUserId(request);
     if (!auth.ok) {
@@ -85,6 +118,41 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const headers = getSecurityHeaders();
   try {
+    const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
+    const salesAuth = await getAuthenticatedSalesAgent(request);
+    if (salesAuth.ok) {
+      if (!salesAuth.session.buyerId) {
+        return NextResponse.json(
+          { error: 'Choose a client before editing an order', code: 'BUYER_REQUIRED' },
+          { status: 409, headers },
+        );
+      }
+      const response = await updatePendingOrderDetails(request, {
+        actor: 'sales',
+        buyerId: salesAuth.session.buyerId,
+        distributorId: salesAuth.session.distributorId,
+      });
+      let updatedOrderId: string | undefined;
+      try {
+        const data = await response.clone().json();
+        updatedOrderId = data?.order?.orderId ?? data?.orderId;
+      } catch {
+        // ignore parse errors; still record the action
+      }
+      auditOrder(request, {
+        action: 'update',
+        resourceId: updatedOrderId,
+        actorId: salesAuth.session.loginId,
+        actorType: 'sales',
+        success: response.ok,
+        metadata: { salesAgentId: salesAuth.session.salesAgentId, buyerId: salesAuth.session.buyerId },
+      });
+      return response;
+    }
+    if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+    }
+
     const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
     const auth = await getAuthenticatedMarketplaceUserId(request);
     if (!auth.ok) {
@@ -93,7 +161,10 @@ export async function PATCH(request: NextRequest) {
       }
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
     }
-    const response = await updatePendingOrderDetails(request, auth.userId);
+    const response = await updatePendingOrderDetails(request, {
+      actor: 'marketplace',
+      userId: auth.userId,
+    });
     let updatedOrderId: string | undefined;
     try {
       const data = await response.clone().json();

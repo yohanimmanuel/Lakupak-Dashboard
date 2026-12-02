@@ -2,8 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@/lib/prisma-generated';
 import { prisma } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
-import { parseMarketplaceUserIdFromBuyerId } from '@/utils/buyerSync';
 import { broadcastOrderUpdate, broadcastNotification } from '@/utils/websocketBroadcast';
+import {
+  actorAudit,
+  actorMarketplaceUserId,
+  actorOwnsOrder,
+  actorRateKey,
+  resolveOrderActor,
+} from '@/lib/marketplace/orderActor';
 import { sendExpoPushToMarketplaceUser } from '@/utils/expoPush';
 import { translateMarketplaceBuyerOrderStatus } from '@/utils/marketplacePushTranslations';
 import { NotificationService } from '@/app/api/graphql/modules/notifications';
@@ -37,27 +43,17 @@ export async function PUT(
   const headers = getSecurityHeaders();
 
   try {
-    const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
-    const auth = await getAuthenticatedMarketplaceUserId(request);
-    if (!auth.ok) {
-      if (auth.reason === 'suspended') {
-        return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
-      }
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
-    }
-    const marketplaceUserId = auth.userId;
+    const resolved = await resolveOrderActor(request);
+    if (!resolved.ok) return resolved.response;
+    const actor = resolved.actor;
+    const marketplaceUserId = actorMarketplaceUserId(actor);
 
-    const rateLimitResponse = await marketplaceMutationRateLimiter(request, marketplaceUserId, 'order-mark-received');
+    const rateLimitResponse = await marketplaceMutationRateLimiter(request, actorRateKey(actor), 'order-mark-received');
     if (rateLimitResponse) return rateLimitResponse;
 
     const { id } = await params;
-    const orderIdNum = parseInt(id, 10);
-    if (isNaN(orderIdNum) || orderIdNum < 1) {
-      return NextResponse.json(
-        { error: 'Invalid order id' },
-        { status: 400, headers }
-      );
-    }
+    const rawId = String(id ?? '').trim();
+    const numericId = /^\d+$/.test(rawId) ? Number(rawId) : NaN;
 
     const body = await request.json().catch(() => ({}));
     const status = body.status;
@@ -68,9 +64,12 @@ export async function PUT(
       );
     }
 
-    const order = await prisma.order.findUnique({
-      where: { id: orderIdNum },
-    });
+    // Order details send the numeric id. The purchases list sends the business order id.
+    const order = Number.isFinite(numericId) && numericId >= 1
+      ? await prisma.order.findUnique({ where: { id: numericId } })
+      : rawId
+        ? await prisma.order.findUnique({ where: { orderId: rawId } })
+        : null;
 
     if (!order) {
       return NextResponse.json(
@@ -79,8 +78,7 @@ export async function PUT(
       );
     }
 
-    const orderBuyerMarketplaceId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
-    if (orderBuyerMarketplaceId === null || orderBuyerMarketplaceId !== marketplaceUserId) {
+    if (!actorOwnsOrder(actor, order)) {
       return NextResponse.json(
         { error: 'You can only update your own orders' },
         { status: 403, headers }
@@ -97,7 +95,7 @@ export async function PUT(
     try {
       await prisma.order.update({
         where: {
-          id: orderIdNum,
+          id: order.id,
           orderStatus: 'Delivered',
         },
         data: {
@@ -140,36 +138,39 @@ export async function PUT(
 
     // Notify marketplace buyer with "Order Received" only (Expo first; WebSocket fallback when no Expo tokens).
     // Do not use generic "order update" for Received — use only this dedicated notification.
-    try {
-      const receivedTranslations = translateMarketplaceBuyerOrderStatus({
-        orderId: order.orderId,
-        status: 'Received',
-      });
-      const payload = { orderId: order.orderId, orderStatus: 'Received', type: 'order' };
-      const { tokenCount } = await sendExpoPushToMarketplaceUser(
-        marketplaceUserId,
-        receivedTranslations,
-        payload,
-      );
-      if (tokenCount === 0) {
-        await broadcastNotification(
-          'order',
-          receivedTranslations.en.title,
-          receivedTranslations.en.body,
-          payload,
+    if (marketplaceUserId != null) {
+      try {
+        const receivedTranslations = translateMarketplaceBuyerOrderStatus({
+          orderId: order.orderId,
+          status: 'Received',
+        });
+        const payload = { orderId: order.orderId, orderStatus: 'Received', type: 'order' };
+        const { tokenCount } = await sendExpoPushToMarketplaceUser(
           marketplaceUserId,
-          'marketplace',
+          receivedTranslations,
+          payload,
         );
+        if (tokenCount === 0) {
+          await broadcastNotification(
+            'order',
+            receivedTranslations.en.title,
+            receivedTranslations.en.body,
+            payload,
+            marketplaceUserId,
+            'marketplace',
+          );
+        }
+      } catch {
+        // Don't fail the status update if notification fails
       }
-    } catch {
-      // Don't fail the status update if notification fails
     }
 
+    const auditActor = actorAudit(actor);
     auditOrder(request, {
       action: 'status_change',
       resourceId: order.orderId,
-      actorId: marketplaceUserId,
-      actorType: 'marketplace',
+      actorId: auditActor.actorId,
+      actorType: auditActor.actorType,
       metadata: { fromStatus: order.orderStatus, toStatus: 'Received' },
     });
 

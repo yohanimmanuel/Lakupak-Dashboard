@@ -144,6 +144,7 @@ function extractAuthenticatedUserId(request: NextRequest): number | null {
 
     const token = authHeader.replace('Bearer ', '');
     const payload = verifyAccessToken(token);
+    if (payload.type === 'sales' || payload.type === 'driver') return null;
     
     // Validate that sub is a positive integer
     if (typeof payload.sub === 'number' && payload.sub > 0 && Number.isInteger(payload.sub)) {

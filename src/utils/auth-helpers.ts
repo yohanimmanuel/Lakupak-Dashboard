@@ -25,7 +25,7 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
   if (authHeader?.startsWith('Bearer ')) {
     try {
       const payload = verifyAccessToken(authHeader.replace('Bearer ', ''));
-      if (payload.type === 'marketplace' || payload.type === 'driver') {
+      if (payload.type === 'marketplace' || payload.type === 'driver' || payload.type === 'sales') {
         return null;
       }
       return await resolveDashboardUserId(payload.sub);
@@ -74,7 +74,7 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
   let claimedDistributorId: number | undefined;
   try {
     const payload = verifyAccessToken(authHeader.replace('Bearer ', ''));
-    if (payload.type === 'dashboard' || payload.type === 'driver') {
+    if (payload.type === 'dashboard' || payload.type === 'driver' || payload.type === 'sales') {
       return { ok: false, reason: 'invalid_token' };
     }
     userId = payload.sub;

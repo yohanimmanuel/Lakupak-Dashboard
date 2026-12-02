@@ -129,6 +129,7 @@ const activityRows = buyerByMarket.size === 0 ? [] : await prisma.userActivity.f
   select: { userId: true, productId: true, activityType: true, metadata: true, createdAt: true },
 });
 const marketplace = activityRows.flatMap((row) => {
+  if (row.userId == null) return [];
   const buyerId = buyerByMarket.get(row.userId);
   if (!buyerId) return [];
   if (!['viewed', 'favorite', 'cart', 'cart_added', 'cart_abandoned'].includes(row.activityType)) return [];

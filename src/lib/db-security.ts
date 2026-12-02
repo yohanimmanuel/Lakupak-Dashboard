@@ -610,6 +610,7 @@ export type AuditActorType =
   | 'dashboard'
   | 'marketplace'
   | 'driver'
+  | 'sales'
   | 'platform-admin'
   | 'system';
 

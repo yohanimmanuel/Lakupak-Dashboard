@@ -748,6 +748,7 @@ async function loadMarketplaceActivities(
   });
   const activities: EngineMarketplaceActivity[] = [];
   for (const row of rows) {
+    if (row.userId == null) continue;
     const buyerId = buyerByMarketplaceUser.get(row.userId);
     if (!buyerId) continue;
     if (

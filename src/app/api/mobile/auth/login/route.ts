@@ -152,6 +152,7 @@ export async function POST(req: NextRequest) {
     
     return NextResponse.json({
       token,
+      actor: 'retailer',
       membershipAccess: membership.access,
       user: {
         id: user.id,

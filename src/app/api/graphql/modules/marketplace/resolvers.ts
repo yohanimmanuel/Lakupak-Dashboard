@@ -18,11 +18,20 @@ import {
 import { GraphQLError } from 'graphql';
 import { prisma } from '../common/prisma';
 import { isMarketplaceMember } from '@/lib/marketplace/access';
+import { salesSegmentBusinessType } from '@/lib/sales/marketplaceSession';
 import {
   getContextUser,
+  requireMarketplaceActor,
   requireMarketplaceUser,
   withMarketplaceAuth,
 } from '../common/auth';
+
+function activityOwner(ctx: unknown, userId: number) {
+  const actor = requireMarketplaceActor(ctx, userId);
+  return actor.kind === 'sales'
+    ? { salesLoginId: actor.loginId, userId: null as number | null }
+    : { userId: actor.userId, salesLoginId: null as number | null };
+}
 
 export const marketplaceResolvers = {
   Query: {
@@ -44,9 +53,30 @@ export const marketplaceResolvers = {
     ) => {
       // Closed storefront: the referral code used at sign-in selects this session's distributor.
       const user = getContextUser(ctx);
-      if (!user || user.type !== 'marketplace') {
+      if (!user || (user.type !== 'marketplace' && user.type !== 'sales')) {
         throw new GraphQLError('Sign in with your distributor referral code to view products', {
           extensions: { code: 'UNAUTHENTICATED' },
+        });
+      }
+      if (user.type === 'sales') {
+        if (!user.salesAgentId || !user.distributorId) {
+          throw new GraphQLError('Sign in with your distributor referral code to view products', {
+            extensions: { code: 'UNAUTHENTICATED' },
+          });
+        }
+        const segmentBusinessType = await salesSegmentBusinessType({
+          loginId: user.id,
+          salesAgentId: user.salesAgentId,
+          name: '',
+          email: '',
+          distributorId: user.distributorId,
+          buyerId: user.buyerId ?? null,
+          buyer: null,
+        });
+        return fetchMarketplaceProducts({
+          ...args,
+          distributorIds: [user.distributorId],
+          segmentBusinessType,
         });
       }
       return fetchMarketplaceProducts({
@@ -59,7 +89,11 @@ export const marketplaceResolvers = {
       requireMarketplaceUser(ctx, args.userId);
       return fetchMobileCart(args.userId, getContextUser(ctx)?.distributorId ?? null);
     },
-    mobileUserActivity: withMarketplaceAuth(fetchMobileUserActivity),
+    mobileUserActivity: async (
+      _: unknown,
+      args: { userId: number; type: string },
+      ctx: unknown,
+    ) => fetchMobileUserActivity({ ...activityOwner(ctx, args.userId), type: args.type }),
     mobileOrders: async (_: unknown, args: { userId: number; page?: number; limit?: number }, ctx: unknown) => {
       requireMarketplaceUser(ctx, args.userId);
       return fetchMobileOrders({
@@ -67,7 +101,11 @@ export const marketplaceResolvers = {
         distributorId: getContextUser(ctx)?.distributorId ?? null,
       });
     },
-    mobileSearchHistory: withMarketplaceAuth(fetchMobileSearchHistory),
+    mobileSearchHistory: async (
+      _: unknown,
+      args: { userId: number; limit?: number },
+      ctx: unknown,
+    ) => fetchMobileSearchHistory({ ...activityOwner(ctx, args.userId), limit: args.limit }),
   },
   Mutation: {
     updateMarketplaceUser: withMarketplaceAuth(updateMarketplaceUser),
@@ -172,12 +210,25 @@ export const marketplaceResolvers = {
       });
     },
     addUserActivity: async (_: unknown, args: { input: Parameters<typeof addUserActivity>[0] }, ctx: unknown) => {
-      const authedUserId = requireMarketplaceUser(ctx, args.input.userId);
-      return addUserActivity({ ...args.input, userId: authedUserId });
+      const owner = activityOwner(ctx, args.input.userId ?? 0);
+      return addUserActivity({ ...args.input, ...owner });
     },
-    deleteUserActivity: withMarketplaceAuth(deleteUserActivity),
-    addSearchHistory: withMarketplaceAuth(addSearchHistory),
-    removeSearchHistory: withMarketplaceAuth(removeSearchHistory),
-    clearSearchHistory: withMarketplaceAuth(clearSearchHistory),
+    deleteUserActivity: async (
+      _: unknown,
+      args: { userId: number; productId: string; type: string },
+      ctx: unknown,
+    ) => deleteUserActivity({ ...activityOwner(ctx, args.userId), productId: args.productId, type: args.type }),
+    addSearchHistory: async (
+      _: unknown,
+      args: { userId: number; query: string },
+      ctx: unknown,
+    ) => addSearchHistory({ ...activityOwner(ctx, args.userId), query: args.query }),
+    removeSearchHistory: async (
+      _: unknown,
+      args: { userId: number; query: string },
+      ctx: unknown,
+    ) => removeSearchHistory({ ...activityOwner(ctx, args.userId), query: args.query }),
+    clearSearchHistory: async (_: unknown, args: { userId: number }, ctx: unknown) =>
+      clearSearchHistory(activityOwner(ctx, args.userId)),
   },
 };

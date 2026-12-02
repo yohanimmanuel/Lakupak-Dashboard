@@ -59,7 +59,7 @@ function decimalToNumber(value: unknown): number {
   return Number(value) || 0;
 }
 
-function buildOrderItemCreateData(params: {
+export function buildOrderItemCreateData(params: {
   orderId: string;
   item: OrderItemInput;
   product: { productId: string; images?: unknown; userId?: number | null };
@@ -171,7 +171,7 @@ function buildOrderItemCreateData(params: {
   return baseData;
 }
 
-function resolveLinePricing(params: {
+export function resolveLinePricing(params: {
   offerValidation: OfferValidationResult;
   baseUnitPrice: number;
 }): { unitPrice: number; pricingSource: 'offer' | 'base' | 'pending' } {
@@ -211,7 +211,7 @@ function addCalendarDays(baseDate: Date, days: number): Date {
   return result;
 }
 
-async function resolveEstimatedDeliveryForDistributor(
+export async function resolveEstimatedDeliveryForDistributor(
   distributorUserId: number,
   orderDate: Date,
   clientMinDays: number | null,
@@ -517,14 +517,23 @@ async function lockPendingUnpaidOrder(tx: Prisma.TransactionClient, orderPk: num
   };
 }
 
-async function appendItemsToPendingOrder(params: {
-  tokenUserId: number;
+type AppendOrderOwner =
+  | { actor: 'marketplace'; userId: number }
+  | { actor: 'sales'; buyerId: string };
+
+function appendOfferUserId(owner: AppendOrderOwner): number | null {
+  return owner.actor === 'marketplace' ? owner.userId : null;
+}
+
+export async function appendItemsToPendingOrder(params: {
   appendToOrderId: string;
   orderItems: OrderItemInput[];
   storefrontId: number;
+  owner: AppendOrderOwner;
 }): Promise<NextResponse> {
   const headers = getSecurityHeaders();
-  const { tokenUserId, appendToOrderId, orderItems, storefrontId } = params;
+  const { appendToOrderId, orderItems, storefrontId, owner } = params;
+  const offerUserId = appendOfferUserId(owner);
 
   if (orderItems.length === 0) {
     return NextResponse.json({ error: 'Choose a product to add to this order' }, { status: 400, headers });
@@ -537,8 +546,11 @@ async function appendItemsToPendingOrder(params: {
     return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
   }
 
-  const ownerId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
-  if (ownerId !== tokenUserId) {
+  const ownsOrder =
+    owner.actor === 'marketplace'
+      ? parseMarketplaceUserIdFromBuyerId(order.buyerId) === owner.userId
+      : order.buyerId === owner.buyerId;
+  if (!ownsOrder) {
     return NextResponse.json({ error: 'You can only add products to your own order' }, { status: 403, headers });
   }
 
@@ -661,7 +673,7 @@ async function appendItemsToPendingOrder(params: {
         };
         const offerValidation = await validateOfferForProduct(
           product.productId,
-          tokenUserId,
+          offerUserId,
           decimalToNumber(order.totalAmount),
           totalQuantity,
           tx,
@@ -689,14 +701,14 @@ async function appendItemsToPendingOrder(params: {
             await trackOfferUsageForAllTypes(
               offerValidation.offerId,
               offerValidation.applicableDiscountTypes,
-              tokenUserId,
+              offerUserId,
               tx,
             );
           } else if (offerValidation.discountTypeId) {
             await trackOfferUsageUtil(
               offerValidation.offerId,
               offerValidation.discountTypeId,
-              tokenUserId,
+              offerUserId,
               offerValidation.discountAmount || 0,
               tx,
             );
@@ -826,9 +838,13 @@ function trimmedText(value: unknown, max: number): string {
   return value.trim().slice(0, max);
 }
 
+export type PendingOrderActor =
+  | { actor: 'marketplace'; userId: number }
+  | { actor: 'sales'; buyerId: string; distributorId: number };
+
 export async function updatePendingOrderDetails(
   request: NextRequest,
-  tokenUserId: number,
+  editor: PendingOrderActor,
 ): Promise<NextResponse> {
   const headers = getSecurityHeaders();
   let bodyUnknown: unknown;
@@ -843,10 +859,10 @@ export async function updatePendingOrderDetails(
   const body = bodyUnknown as Record<string, unknown>;
   const orderId = trimmedText(body.orderId, 80);
   const userIdNum = Number(body.userId);
-  if (!orderId || !Number.isFinite(userIdNum)) {
+  if (!orderId || (editor.actor === 'marketplace' && !Number.isFinite(userIdNum))) {
     return NextResponse.json({ error: 'Order ID and User ID are required' }, { status: 400, headers });
   }
-  if (tokenUserId !== userIdNum) {
+  if (editor.actor === 'marketplace' && editor.userId !== userIdNum) {
     return NextResponse.json({ error: 'Unauthorized access to user data' }, { status: 403, headers });
   }
 
@@ -866,7 +882,11 @@ export async function updatePendingOrderDetails(
   if (!order) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
   }
-  if (parseMarketplaceUserIdFromBuyerId(order.buyerId) !== tokenUserId) {
+  const ownsOrder =
+    editor.actor === 'marketplace'
+      ? parseMarketplaceUserIdFromBuyerId(order.buyerId) === editor.userId
+      : order.buyerId === editor.buyerId && order.userId === editor.distributorId;
+  if (!ownsOrder) {
     return NextResponse.json({ error: 'You can only edit your own order' }, { status: 403, headers });
   }
   const status = String(order.orderStatus || '').toLowerCase();
@@ -1012,10 +1032,10 @@ export async function createMobileMarketplaceOrders(
     typeof appendToOrderIdRaw === 'string' ? appendToOrderIdRaw.trim() : '';
   if (appendToOrderId) {
     return appendItemsToPendingOrder({
-      tokenUserId: userIdNum,
       appendToOrderId,
       orderItems: Array.isArray(orderItems) ? (orderItems as OrderItemInput[]) : [],
       storefrontId,
+      owner: { actor: 'marketplace', userId: userIdNum },
     });
   }
 

@@ -405,9 +405,28 @@ export async function updateOrderHandler(request: NextRequest) {
     const { getAuthenticatedUserId, getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
     const authenticatedUserId = await getAuthenticatedUserId(request);
     let marketplaceUserId: number | null = null;
+    let salesBuyerId: string | null = null;
+    let salesDistributorId: number | null = null;
+    let salesLoginId: number | null = null;
     if (body.cancel === true) {
-      const marketplaceAuth = await getAuthenticatedMarketplaceUserId(request);
-      if (marketplaceAuth.ok) marketplaceUserId = marketplaceAuth.userId;
+      const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
+      const salesAuth = await getAuthenticatedSalesAgent(request);
+      if (salesAuth.ok) {
+        if (!salesAuth.session.buyerId) {
+          return NextResponse.json(
+            { error: 'Choose a client before continuing', code: 'BUYER_REQUIRED' },
+            { status: 409, headers },
+          );
+        }
+        salesBuyerId = salesAuth.session.buyerId;
+        salesDistributorId = salesAuth.session.distributorId;
+        salesLoginId = salesAuth.session.loginId;
+      } else if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
+        return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+      } else {
+        const marketplaceAuth = await getAuthenticatedMarketplaceUserId(request);
+        if (marketplaceAuth.ok) marketplaceUserId = marketplaceAuth.userId;
+      }
     }
     let isPlatformAdmin = false;
     try {
@@ -425,7 +444,7 @@ export async function updateOrderHandler(request: NextRequest) {
       return rateLimitResponse;
     }
 
-    if (!authenticatedUserId && !isPlatformAdmin && !(body.cancel === true && marketplaceUserId)) {
+    if (!authenticatedUserId && !isPlatformAdmin && !(body.cancel === true && (marketplaceUserId || salesBuyerId))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
     }
 
@@ -877,10 +896,14 @@ export async function updateOrderHandler(request: NextRequest) {
           orderBuyerMarketplaceId === marketplaceUserId;
         const authorizedAsOwner =
           ownerScopeUserId != null && existingOrder.userId === ownerScopeUserId;
+        const authorizedAsSales =
+          salesBuyerId != null &&
+          existingOrder.buyerId === salesBuyerId &&
+          existingOrder.userId === salesDistributorId;
 
         // Marketplace JWT and dashboard session can coexist (Bearer buyer + NextAuth owner).
-        // Allow cancel when either identity is authorized for this order.
-        if (!authorizedAsBuyer && !authorizedAsOwner) {
+        // A salesman may cancel the selected client's order.
+        if (!authorizedAsBuyer && !authorizedAsOwner && !authorizedAsSales) {
           return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers });
         }
       }
@@ -991,10 +1014,11 @@ export async function updateOrderHandler(request: NextRequest) {
           action: 'cancel',
           resourceId: updatedOrder.orderId,
           actorId:
+            salesLoginId ??
             marketplaceUserId ??
             ownerScopeUserId ??
             (body.userId && !isNaN(Number(body.userId)) ? Number(body.userId) : null),
-          actorType: marketplaceUserId != null ? 'marketplace' : 'dashboard',
+          actorType: salesLoginId != null ? 'sales' : marketplaceUserId != null ? 'marketplace' : 'dashboard',
           metadata: { reasonCode, cancelledBy: updateData.cancelledBy },
         });
 

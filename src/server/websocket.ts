@@ -30,7 +30,7 @@ import {
  * marketplace buyers, and drivers each have independent id sequences, so the same
  * numeric id can exist in every namespace — targeting must compare this too.
  */
-export type WsPrincipalType = 'dashboard' | 'marketplace' | 'driver' | 'platform-admin' | 'unknown';
+export type WsPrincipalType = 'dashboard' | 'marketplace' | 'driver' | 'sales' | 'platform-admin' | 'unknown';
 
 interface ClientConnection {
   ws: WebSocket;
@@ -292,11 +292,12 @@ class MarketplaceWebSocketServer {
             throw err;
           }
           const payload = verifyAccessToken(cleanToken);
-          userId = payload.sub;
           distributorId = payload.distributorId ?? null;
           // Legacy tokens omit `type`; such clients simply won't receive
           // namespace-targeted notifications until they re-authenticate.
           principalType = payload.type ?? 'unknown';
+          // Sales loginId is not a marketplace or dashboard user id.
+          userId = payload.type === 'sales' ? null : payload.sub;
         }
       } catch (error) {
         ws.close(1008, 'Invalid token');

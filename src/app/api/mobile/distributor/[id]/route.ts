@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requireDistributorMember } from '@/lib/marketplace/routeGuard';
+import { getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
 
 /**
  * GET /api/mobile/distributor/[id]
- * Distributor/seller profile (Distributor Operations data for display), for retailers
- * who joined this distributor's storefront with its referral code.
+ * Distributor/seller profile (Distributor Operations data for display).
+ * Open to a retailer who joined this storefront, and to a salesman of this distributor.
  * Returns company info: name, logo, banner, businessRegistrationNumber, etc.
  */
 export async function GET(
@@ -22,8 +23,21 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid distributor id' }, { status: 400, headers });
     }
 
-    const guard = await requireDistributorMember(request, distributorId, headers);
-    if (!guard.ok) return guard.response;
+    // Buyers must belong to this storefront. A salesman may open their own distributor.
+    const salesAuth = await getAuthenticatedSalesAgent(request);
+    if (salesAuth.ok) {
+      if (salesAuth.session.distributorId !== distributorId) {
+        return NextResponse.json(
+          { error: 'This storefront is only open to approved retailers', code: 'NOT_A_MEMBER' },
+          { status: 403, headers },
+        );
+      }
+    } else if (salesAuth.reason === 'inactive') {
+      return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
+    } else {
+      const guard = await requireDistributorMember(request, distributorId, headers);
+      if (!guard.ok) return guard.response;
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: distributorId },

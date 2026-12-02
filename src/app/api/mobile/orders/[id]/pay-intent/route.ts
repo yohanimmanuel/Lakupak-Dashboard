@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
-import { parseMarketplaceUserIdFromBuyerId } from '@/utils/buyerSync';
 import { broadcastDashboardNotification, broadcastNotification, broadcastOrderUpdate } from '@/utils/websocketBroadcast';
+import {
+  actorAudit,
+  actorMarketplaceUserId,
+  actorOwnsOrder,
+  actorRateKey,
+  resolveOrderActor,
+} from '@/lib/marketplace/orderActor';
 import { sendExpoPushToMarketplaceUser } from '@/utils/expoPush';
 import { translateMarketplacePaymentIntentSubmitted } from '@/utils/marketplacePushTranslations';
 import { marketplacePayIntentRateLimiter } from '@/utils/rateLimiter';
@@ -23,18 +29,13 @@ export async function POST(
   const headers = getSecurityHeaders();
 
   try {
-    const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
-    const auth = await getAuthenticatedMarketplaceUserId(request);
-    if (!auth.ok) {
-      if (auth.reason === 'suspended') {
-        return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
-      }
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
-    }
-    const marketplaceUserId = auth.userId;
+    const resolved = await resolveOrderActor(request);
+    if (!resolved.ok) return resolved.response;
+    const actor = resolved.actor;
+    const marketplaceUserId = actorMarketplaceUserId(actor);
 
     // Rate limiting: pay intent triggers fanout (DB notification, WS, push)
-    const rateLimitResponse = await marketplacePayIntentRateLimiter(request, marketplaceUserId);
+    const rateLimitResponse = await marketplacePayIntentRateLimiter(request, actorRateKey(actor));
     if (rateLimitResponse) return rateLimitResponse;
 
     const { id } = await params;
@@ -69,8 +70,7 @@ export async function POST(
       return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
     }
 
-    const orderBuyerMarketplaceId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
-    if (orderBuyerMarketplaceId === null || orderBuyerMarketplaceId !== marketplaceUserId) {
+    if (!actorOwnsOrder(actor, order)) {
       return NextResponse.json({ error: 'You can only pay your own orders' }, { status: 403, headers });
     }
 
@@ -186,7 +186,7 @@ export async function POST(
       }
     }
 
-    if (!isUpdate) {
+    if (!isUpdate && marketplaceUserId != null) {
       try {
         const payIntentTranslations = translateMarketplacePaymentIntentSubmitted({ orderId: order.orderId });
         const payload = { orderId: order.orderId, type: 'payment' };
@@ -217,11 +217,12 @@ export async function POST(
       // ignore
     }
 
+    const auditActor = actorAudit(actor);
     auditOrder(request, {
       action: isUpdate ? 'pay_intent_update' : 'pay_intent',
       resourceId: order.orderId,
-      actorId: marketplaceUserId,
-      actorType: 'marketplace',
+      actorId: auditActor.actorId,
+      actorType: auditActor.actorType,
       metadata: { proofCount: proofUrls.length, bankTransfer: isBankTransfer },
     });
 

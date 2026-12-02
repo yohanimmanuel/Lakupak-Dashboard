@@ -240,6 +240,10 @@ export const fetchMarketplaceProducts = async (args: {
    * cache and Meilisearch (the index cannot filter by distributor yet).
    */
   distributorIds?: number[];
+  /** Salesman catalog: productId -> all variants, or the assigned variant option ids. */
+  variantAllowlist?: Map<string, 'all' | number[]>;
+  /** When set, segment prices use this buyer's business type instead of a marketplace membership. */
+  segmentBusinessType?: string | null;
 }) => {
   const { page = 1, limit = 20, category, search, productId } = args;
   const scopedDistributorIds = args.distributorIds;
@@ -766,14 +770,26 @@ export const fetchMarketplaceProducts = async (args: {
 
   // Transform products for marketplace format
   const marketplaceProducts = await Promise.all(resolvedProducts.map(async (product) => {
-    const variantOptions = product.variantOptions || [];
+    if (args.variantAllowlist && !args.variantAllowlist.has(product.productId)) {
+      return null;
+    }
+    const variantAllow = args.variantAllowlist?.get(product.productId);
+    let variantOptions = product.variantOptions || [];
+    if (Array.isArray(variantAllow)) {
+      const allowedIds = new Set(variantAllow);
+      variantOptions = variantOptions.filter((option) => allowedIds.has(option.id));
+    }
     
     if (variantOptions.length === 0) {
       return null;
     }
     
     const buyerBusinessType =
-      product.userId != null ? businessTypeByDistributor.get(product.userId) ?? null : null;
+      args.segmentBusinessType !== undefined
+        ? args.segmentBusinessType
+        : product.userId != null
+          ? businessTypeByDistributor.get(product.userId) ?? null
+          : null;
 
     const resolvedUnitPrice = (vo: (typeof variantOptions)[number]) =>
       resolveMarketplaceSellingPrice(

@@ -1,22 +1,27 @@
 import { prisma } from '../../common/prisma';
 
-export const fetchMobileSearchHistory = async (args: {
-  userId: number;
-  limit?: number;
-}) => {
-  const { userId, limit = 10 } = args;
+type SearchOwner = { userId: number | null; salesLoginId: number | null };
+
+function searchWhere(owner: SearchOwner) {
+  return owner.salesLoginId != null
+    ? { salesLoginId: owner.salesLoginId, userId: null }
+    : { userId: owner.userId ?? undefined, salesLoginId: null };
+}
+
+export const fetchMobileSearchHistory = async (args: SearchOwner & { limit?: number }) => {
+  const { limit = 10 } = args;
 
   const searches = await prisma.searchHistory.findMany({
-    where: { userId },
+    where: searchWhere(args),
     orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
     take: limit,
   });
 
   return {
     success: true,
-    searches: searches.map((search: { id: number; userId: number; query: string; createdAt: Date; updatedAt: Date }) => ({
+    searches: searches.map((search) => ({
       id: search.id,
-      userId: search.userId,
+      userId: search.userId ?? search.salesLoginId ?? 0,
       query: search.query,
       createdAt: search.createdAt.toISOString(),
       updatedAt: search.updatedAt.toISOString(),
@@ -33,11 +38,8 @@ function isRetryableTransactionError(e: unknown): boolean {
   );
 }
 
-export const addSearchHistory = async (args: {
-  userId: number;
-  query: string;
-}) => {
-  const { userId, query } = args;
+export const addSearchHistory = async (args: SearchOwner & { query: string }) => {
+  const { query } = args;
 
   if (!query.trim()) {
     throw new Error('Search query cannot be empty');
@@ -51,17 +53,22 @@ export const addSearchHistory = async (args: {
     prisma.$transaction(async (tx) => {
       // Use the DB unique constraint (userId, query) to make this concurrency-safe.
       // Instead of delete+create (which can race), upsert and "touch" updatedAt.
-      const saved = await tx.searchHistory.upsert({
-        where: { userId_query: { userId, query: normalizedQuery } },
-        create: { userId, query: normalizedQuery },
-        // Ensure re-searching bumps recency for ordering + cleanup.
-        update: { updatedAt: new Date() },
-      });
+      const saved = args.salesLoginId != null
+        ? await tx.searchHistory.upsert({
+            where: { salesLoginId_query: { salesLoginId: args.salesLoginId, query: normalizedQuery } },
+            create: { salesLoginId: args.salesLoginId, userId: null, query: normalizedQuery },
+            update: { updatedAt: new Date() },
+          })
+        : await tx.searchHistory.upsert({
+            where: { userId_query: { userId: args.userId ?? 0, query: normalizedQuery } },
+            create: { userId: args.userId ?? 0, query: normalizedQuery },
+            update: { updatedAt: new Date() },
+          });
 
       // Enforce "max 10" per user. We keep the 10 most-recently updated rows.
       // (Updated rows float to the top when a query is re-used.)
       const overflow = await tx.searchHistory.findMany({
-        where: { userId },
+        where: searchWhere(args),
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
         skip: 10,
         select: { id: true },
@@ -84,7 +91,7 @@ export const addSearchHistory = async (args: {
         message: 'Search history added',
         search: {
           id: result.id,
-          userId: result.userId,
+          userId: result.userId ?? result.salesLoginId ?? 0,
           query: result.query,
           createdAt: result.createdAt.toISOString(),
           updatedAt: result.updatedAt.toISOString(),
@@ -102,16 +109,13 @@ export const addSearchHistory = async (args: {
   throw lastError; // only if loop exits without return/throw
 };
 
-export const removeSearchHistory = async (args: {
-  userId: number;
-  query: string;
-}) => {
-  const { userId, query } = args;
+export const removeSearchHistory = async (args: SearchOwner & { query: string }) => {
+  const { query } = args;
   const normalizedQuery = query.trim().toLowerCase();
 
   if (normalizedQuery) {
     const deleted = await prisma.searchHistory.deleteMany({
-      where: { userId, query: normalizedQuery },
+      where: { ...searchWhere(args), query: normalizedQuery },
     });
     return {
       success: true,
@@ -127,13 +131,9 @@ export const removeSearchHistory = async (args: {
   };
 };
 
-export const clearSearchHistory = async (args: {
-  userId: number;
-}) => {
-  const { userId } = args;
-
+export const clearSearchHistory = async (args: SearchOwner) => {
   await prisma.searchHistory.deleteMany({
-    where: { userId }
+    where: searchWhere(args)
   });
 
   return {

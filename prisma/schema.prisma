@@ -730,11 +730,11 @@ model OrderFailedReason {
   @@index([driverId, createdAt])
 }
 
-/// Return/refund request from marketplace buyer (order must be Delivered or Received).
+/// Return/refund request. Buyers set marketplaceUserId; a salesman return leaves it empty.
 model OrderReturnRequest {
   id                Int             @id @default(autoincrement())
   orderId           String
-  marketplaceUserId Int             // Buyer (MarketplaceUser id from JWT)
+  marketplaceUserId Int?
   reason            String          // e.g. wrong_item, defective, not_as_described, changed_mind, late_delivery, other
   reasonDetail      String?         // Optional text when reason is "other" or extra details
   imageUrls         String[]        @default([]) // Cloudinary evidence URLs, recommended max 5
@@ -744,7 +744,7 @@ model OrderReturnRequest {
   createdAt         DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
   order             Order           @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
-  marketplaceUser   MarketplaceUser @relation(fields: [marketplaceUserId], references: [id], onDelete: Cascade)
+  marketplaceUser   MarketplaceUser? @relation(fields: [marketplaceUserId], references: [id], onDelete: Cascade)
   items             OrderReturnRequestItem[]
 
   @@index([orderId])
@@ -952,35 +952,40 @@ model OtpCode {
   @@index([phone, createdAt])
 }
 
-/// Generic user activity tracking for marketplace users
+/// Product activity. Buyers set userId. A salesman sets salesLoginId and leaves userId empty.
 model UserActivity {
-  id           Int             @id @default(autoincrement())
-  userId       Int
+  id           Int              @id @default(autoincrement())
+  userId       Int?
+  salesLoginId Int?
   productId    String // Reference to marketplace product ID
   productData  Json // Store complete product data as JSON
   activityType String // 'cart', 'favorite', 'viewed', 'purchased'
   metadata     Json? // Additional data (quantity, variant, etc.)
-  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
-  user         MarketplaceUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+  user         MarketplaceUser? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, activityType])
+  @@index([salesLoginId, activityType])
   @@index([productId])
   @@index([activityType])
 }
 
-/// Search history for marketplace users (synced across devices)
+/// Search history. Buyers set userId. A salesman sets salesLoginId and leaves userId empty.
 model SearchHistory {
-  id        Int             @id @default(autoincrement())
-  userId    Int
-  query     String
-  createdAt DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime        @updatedAt @db.Timestamptz(3)
-  user      MarketplaceUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           Int              @id @default(autoincrement())
+  userId       Int?
+  salesLoginId Int?
+  query        String
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+  user         MarketplaceUser? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, createdAt])
-  @@unique([userId, query]) // Prevent duplicate queries per user
+  @@index([salesLoginId, updatedAt])
+  @@unique([userId, query])
+  @@unique([salesLoginId, query])
 }
 
 /// Raw marketplace search telemetry (used to find common typos and zero-result queries).
@@ -1107,6 +1112,8 @@ model SalesAgent {
   username      String?         @unique
   /// bcrypt hash; never returned to the client (same pattern as Driver.passwordHash).
   passwordHash  String?
+  /// Numeric subject for marketplace JWTs. SalesAgent.id stays a UUID.
+  loginId       Int             @unique @default(autoincrement())
   teamId       String?
   userId       Int?
   createdAt     DateTime        @default(now()) @db.Timestamptz(3)
