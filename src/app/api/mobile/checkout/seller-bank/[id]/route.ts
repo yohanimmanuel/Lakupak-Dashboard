@@ -30,16 +30,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const salesAuth = await getAuthenticatedSalesAgent(request);
     let requesterKey: number | null = null;
-    let buyerFilter: { buyerId: string } | { buyerId: { startsWith: string } } | null = null;
+    let buyerFilter: { buyerId: string | { in: string[] } | { startsWith: string } } | null = null;
     if (salesAuth.ok) {
-      if (!salesAuth.session.buyerId) {
-        return NextResponse.json(
-          { error: 'Choose a client before continuing', code: 'BUYER_REQUIRED' },
-          { status: 409, headers },
-        );
-      }
       requesterKey = salesAuth.session.loginId;
-      buyerFilter = { buyerId: salesAuth.session.buyerId };
+      const { listAssignedBuyers } = await import('@/lib/sales/marketplaceSession');
+      const assigned = await listAssignedBuyers(salesAuth.session.salesAgentId, salesAuth.session.distributorId);
+      const buyerIds = assigned.map((buyer) => buyer.buyerId);
+      buyerFilter = buyerIds.length > 0 ? { buyerId: { in: buyerIds } } : { buyerId: '__none__' };
     } else if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
     } else {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
+import { getAssignedBuyer, getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { parseMarketplaceUserIdFromBuyerId } from '@/utils/buyerSync';
@@ -21,25 +21,15 @@ export type OrderActorResult =
 
 /**
  * Buyer and salesman share the marketplace order actions.
- * A salesman may act only for the client selected in their session.
+ * A salesman may act on any order whose buyer is assigned to them.
  */
 export async function resolveOrderActor(
   request: NextRequest,
-  options?: { requireBuyer?: boolean },
+  _options?: { requireBuyer?: boolean },
 ): Promise<OrderActorResult> {
   const headers = getSecurityHeaders();
-  const requireBuyer = options?.requireBuyer !== false;
   const salesAuth = await getAuthenticatedSalesAgent(request);
   if (salesAuth.ok) {
-    if (requireBuyer && !salesAuth.session.buyerId) {
-      return {
-        ok: false,
-        response: NextResponse.json(
-          { error: 'Choose a client before continuing', code: 'BUYER_REQUIRED' },
-          { status: 409, headers },
-        ),
-      };
-    }
     return {
       ok: true,
       actor: {
@@ -74,19 +64,17 @@ export async function resolveOrderActor(
   return { ok: true, actor: { kind: 'marketplace', userId: auth.userId } };
 }
 
-export function actorOwnsOrder(
+export async function actorOwnsOrder(
   actor: OrderActor,
   order: { buyerId: string | null; userId: number | null },
-): boolean {
+): Promise<boolean> {
   if (actor.kind === 'marketplace') {
     const ownerId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
     return ownerId != null && ownerId === actor.userId;
   }
-  return (
-    actor.buyerId != null &&
-    order.buyerId === actor.buyerId &&
-    order.userId === actor.distributorId
-  );
+  if (!order.buyerId || order.userId !== actor.distributorId) return false;
+  const assigned = await getAssignedBuyer(actor.salesAgentId, actor.distributorId, order.buyerId);
+  return Boolean(assigned);
 }
 
 export function actorRateKey(actor: OrderActor): number {

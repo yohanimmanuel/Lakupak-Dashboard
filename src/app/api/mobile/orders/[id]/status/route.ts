@@ -78,7 +78,7 @@ export async function PUT(
       );
     }
 
-    if (!actorOwnsOrder(actor, order)) {
+    if (!(await actorOwnsOrder(actor, order))) {
       return NextResponse.json(
         { error: 'You can only update your own orders' },
         { status: 403, headers }

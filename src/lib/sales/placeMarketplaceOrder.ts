@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db';
 import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import { enqueueSideEffect } from '@/lib/sideEffectQueue';
 import { getOfferForClientAndProduct } from '@/lib/offers/getOfferForClientAndProduct';
-import { type SalesAgentSession } from '@/lib/sales/marketplaceSession';
+import { getAssignedBuyer, type SalesAgentSession } from '@/lib/sales/marketplaceSession';
 import {
   appendItemsToPendingOrder,
   buildOrderItemCreateData,
@@ -56,12 +56,6 @@ export async function createSalesAgentOrder(
   session: SalesAgentSession,
 ): Promise<NextResponse> {
   const headers = getSecurityHeaders();
-  if (!session.buyer || !session.buyerId) {
-    return NextResponse.json(
-      { error: 'Choose a client before placing an order', code: 'BUYER_REQUIRED' },
-      { status: 409, headers },
-    );
-  }
 
   let body: Record<string, unknown>;
   try {
@@ -74,6 +68,27 @@ export async function createSalesAgentOrder(
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400, headers });
   }
 
+  const appendToOrderIdEarly = typeof body.appendToOrderId === 'string' ? body.appendToOrderId.trim() : '';
+  let requestedBuyerId = typeof body.buyerId === 'string' ? body.buyerId.trim() : session.buyerId || '';
+  if (!requestedBuyerId && appendToOrderIdEarly) {
+    const existing = await prisma.order.findUnique({
+      where: { orderId: appendToOrderIdEarly },
+      select: { buyerId: true, userId: true },
+    });
+    if (existing?.buyerId && existing.userId === session.distributorId) {
+      requestedBuyerId = existing.buyerId;
+    }
+  }
+  const assignedBuyer = requestedBuyerId
+    ? await getAssignedBuyer(session.salesAgentId, session.distributorId, requestedBuyerId)
+    : null;
+  if (!assignedBuyer) {
+    return NextResponse.json(
+      { error: 'Choose a client before placing an order', code: 'BUYER_REQUIRED' },
+      { status: 409, headers },
+    );
+  }
+
   const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
   const orderItems = readItems(body.orderItems);
   const appendToOrderId = typeof body.appendToOrderId === 'string' ? body.appendToOrderId.trim() : '';
@@ -82,14 +97,14 @@ export async function createSalesAgentOrder(
       appendToOrderId,
       orderItems,
       storefrontId: session.distributorId,
-      owner: { actor: 'sales', buyerId: session.buyerId },
+      owner: { actor: 'sales', buyerId: assignedBuyer.buyerId },
     });
   }
   if (!orderId || orderItems.length === 0) {
     return NextResponse.json({ error: 'Order ID and items are required' }, { status: 400, headers });
   }
 
-  const buyer = session.buyer;
+  const buyer = assignedBuyer;
   const distributorId = session.distributorId;
 
   const productIds = orderItems.map((item) => String(item.productId));
@@ -354,14 +369,26 @@ export async function createSalesAgentOrder(
 
 export async function listSalesAgentOrders(session: SalesAgentSession, page: number, limit: number) {
   const headers = getSecurityHeaders();
-  if (!session.buyerId) {
+  const links = await prisma.salesAgentClient.findMany({
+    where: { salesAgentId: session.salesAgentId, buyer: { userId: session.distributorId } },
+    select: { buyer: { select: { buyerId: true, storeName: true, owner: true, status: true } } },
+  });
+  const buyers = links
+    .map((link) => link.buyer)
+    .filter((buyer) => !['inactive', 'blocked', 'suspended'].includes(String(buyer.status || '').trim().toLowerCase()));
+  const buyerById = new Map(buyers.map((buyer) => [buyer.buyerId, buyer]));
+  if (buyerById.size === 0) {
     return NextResponse.json(
       { orders: [], pagination: { page, limit, total: 0, pages: 0 } },
       { headers },
     );
   }
 
-  const where = { buyerId: session.buyerId, userId: session.distributorId, isDeleted: false };
+  const where = {
+    buyerId: { in: [...buyerById.keys()] },
+    userId: session.distributorId,
+    isDeleted: false,
+  };
   const [orders, total] = await Promise.all([
     prisma.order.findMany({
       where,
@@ -382,8 +409,11 @@ export async function listSalesAgentOrders(session: SalesAgentSession, page: num
 
   const serialized = orders.map((order) => {
     const { orderItemsRel, returnRequests, ...rest } = order;
+    const buyerProfile = order.buyerId ? buyerById.get(order.buyerId) : undefined;
     return {
       ...rest,
+      buyerStoreName: buyerProfile?.storeName || order.storeName || '',
+      buyerOwner: buyerProfile?.owner || order.contactPerson || '',
       subtotal: decimalToNumber(order.subtotal),
       discounts: decimalToNumber(order.discounts),
       shippingFee: decimalToNumber(order.shippingFee),

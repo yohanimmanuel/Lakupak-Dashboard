@@ -17,6 +17,32 @@ function cartActorId(row: { userId: number | null; salesLoginId?: number | null 
   return row.userId ?? row.salesLoginId ?? 0;
 }
 
+export type SalesCartBuyer = {
+  buyerId: string;
+  storeName: string;
+  owner: string;
+  address: string;
+  phone: string;
+  businessType: string;
+};
+
+function readMetaBuyerId(metadata: unknown): string {
+  if (!metadata || typeof metadata !== 'object') return '';
+  const buyerId = (metadata as { buyerId?: unknown }).buyerId;
+  return typeof buyerId === 'string' ? buyerId.trim() : '';
+}
+
+function salesBuyerMetadata(buyer: SalesCartBuyer | null | undefined): Record<string, string> {
+  if (!buyer) return {};
+  return {
+    buyerId: buyer.buyerId,
+    buyerStoreName: buyer.storeName,
+    buyerOwner: buyer.owner,
+    buyerAddress: buyer.address,
+    buyerPhone: buyer.phone,
+  };
+}
+
 export const fetchMobileCart = async (
   owner: CartOwner,
   distributorId: number | null,
@@ -55,6 +81,20 @@ export const fetchMobileCart = async (
   // Unpublished products stay in DB but are hidden from cart
   const visibleCartItems = cartItems.filter(item => publishedProductIds.has(item.productId));
 
+  const segmentByBuyer = new Map<string, string | null>();
+  if (owner.salesLoginId && distributorId) {
+    const buyerIds = [...new Set(visibleCartItems.map((item) => readMetaBuyerId(item.metadata)).filter(Boolean))];
+    if (buyerIds.length > 0) {
+      const buyers = await prisma.buyer.findMany({
+        where: { buyerId: { in: buyerIds }, userId: distributorId },
+        select: { buyerId: true, businessType: true },
+      });
+      for (const buyer of buyers) {
+        segmentByBuyer.set(buyer.buyerId, buyer.businessType || null);
+      }
+    }
+  }
+
   const items = await Promise.all(
     visibleCartItems.map(async (item) => {
       let productData = item.productData as Record<string, unknown>;
@@ -65,7 +105,9 @@ export const fetchMobileCart = async (
           owner.userId ?? 0,
           distributorId,
           prisma,
-          owner.salesLoginId ? segmentBusinessType ?? null : undefined,
+          owner.salesLoginId
+            ? segmentByBuyer.get(readMetaBuyerId(item.metadata)) ?? segmentBusinessType ?? null
+            : undefined,
         );
         productData = refreshed;
         if (JSON.stringify(refreshed) !== JSON.stringify(item.productData)) {
@@ -105,8 +147,11 @@ export const addToCart = async (args: {
   variant?: string;
   packageType?: string;
   piecesPerPackage?: number;
+  buyerId?: string | null;
+  buyer?: SalesCartBuyer | null;
 }) => {
   const { productId, quantity = 1, variant = 'Default', packageType = 'Pieces', piecesPerPackage = 1 } = args;
+  const buyerId = args.buyer?.buyerId?.trim() || '';
   const owner: CartOwner = args.salesLoginId
     ? { userId: null, salesLoginId: args.salesLoginId }
     : { userId: args.userId, salesLoginId: null };
@@ -118,7 +163,7 @@ export const addToCart = async (args: {
       owner.userId ?? 0,
       args.distributorId,
       prisma,
-      owner.salesLoginId ? args.segmentBusinessType ?? null : undefined,
+      owner.salesLoginId ? args.buyer?.businessType ?? args.segmentBusinessType ?? null : undefined,
     );
   }
 
@@ -134,6 +179,7 @@ export const addToCart = async (args: {
           { metadata: { path: ['variant'], equals: variant } },
           { metadata: { path: ['packageType'], equals: packageType } },
           { metadata: { path: ['piecesPerPackage'], equals: piecesPerPackage } },
+          ...(owner.salesLoginId ? [{ metadata: { path: ['buyerId'], equals: buyerId } }] : []),
         ],
       },
     });
@@ -152,8 +198,12 @@ export const addToCart = async (args: {
           packageType?: string;
           piecesPerPackage?: number;
         } | null;
+        const savedBuyerId = typeof saved === 'object' && saved && 'buyerId' in saved
+          ? String((saved as { buyerId?: string }).buyerId || '')
+          : '';
         return (saved?.packageType ?? 'Pieces') === 'Pieces' &&
-          (saved?.piecesPerPackage ?? 1) === 1;
+          (saved?.piecesPerPackage ?? 1) === 1 &&
+          (!owner.salesLoginId || savedBuyerId === buyerId);
       }) ?? null;
     }
 
@@ -175,6 +225,7 @@ export const addToCart = async (args: {
             packageType,
             piecesPerPackage,
             selected: true,
+            ...salesBuyerMetadata(args.buyer),
           },
           updatedAt: new Date(),
         },
@@ -194,6 +245,7 @@ export const addToCart = async (args: {
             packageType,
             piecesPerPackage,
             selected: true,
+            ...salesBuyerMetadata(args.buyer),
           } as Prisma.InputJsonValue,
         },
       });

@@ -86,22 +86,58 @@ async function distributorIsOpen(distributorId: number): Promise<boolean> {
 }
 
 export async function listAssignedBuyers(salesAgentId: string, distributorId: number): Promise<SalesBuyerProfile[]> {
-  const rows = await prisma.buyer.findMany({
-    where: { salesAgentId, userId: distributorId },
+  const rows = await prisma.salesAgentClient.findMany({
+    where: { salesAgentId, buyer: { userId: distributorId } },
     select: {
-      buyerId: true,
-      storeName: true,
-      owner: true,
-      phone: true,
-      email: true,
-      address: true,
-      businessType: true,
-      region: true,
-      status: true,
+      buyer: {
+        select: {
+          buyerId: true,
+          storeName: true,
+          owner: true,
+          phone: true,
+          email: true,
+          address: true,
+          businessType: true,
+          region: true,
+          status: true,
+        },
+      },
     },
-    orderBy: { storeName: 'asc' },
+    orderBy: { buyer: { storeName: 'asc' } },
   });
-  return rows.filter((row) => !isRevokedStatus(row.status)).map(toBuyerProfile);
+  return rows
+    .map((row) => row.buyer)
+    .filter((row) => !isRevokedStatus(row.status))
+    .map(toBuyerProfile);
+}
+
+export async function getAssignedBuyer(
+  salesAgentId: string,
+  distributorId: number,
+  buyerId: string,
+): Promise<SalesBuyerProfile | null> {
+  const id = buyerId.trim();
+  if (!id) return null;
+  const link = await prisma.salesAgentClient.findFirst({
+    where: { salesAgentId, buyerId: id, buyer: { userId: distributorId } },
+    select: {
+      buyer: {
+        select: {
+          buyerId: true,
+          storeName: true,
+          owner: true,
+          phone: true,
+          email: true,
+          address: true,
+          businessType: true,
+          region: true,
+          status: true,
+        },
+      },
+    },
+  });
+  if (!link || isRevokedStatus(link.buyer.status)) return null;
+  return toBuyerProfile(link.buyer);
 }
 
 export function signSalesAccessToken(agent: { loginId: number; userId: number }, buyerId?: string | null): string {
@@ -248,25 +284,29 @@ export async function resolveSalesSession(
 
   let buyer: SalesBuyerProfile | null = null;
   if (claimedBuyerId) {
-    const row = await prisma.buyer.findFirst({
+    const link = await prisma.salesAgentClient.findFirst({
       where: {
-        buyerId: claimedBuyerId,
         salesAgentId: agent.id,
-        userId: distributorId,
+        buyerId: claimedBuyerId,
+        buyer: { userId: distributorId },
       },
       select: {
-        buyerId: true,
-        storeName: true,
-        owner: true,
-        phone: true,
-        email: true,
-        address: true,
-        businessType: true,
-        region: true,
-        status: true,
+        buyer: {
+          select: {
+            buyerId: true,
+            storeName: true,
+            owner: true,
+            phone: true,
+            email: true,
+            address: true,
+            businessType: true,
+            region: true,
+            status: true,
+          },
+        },
       },
     });
-    if (row && !isRevokedStatus(row.status)) buyer = toBuyerProfile(row);
+    if (link && !isRevokedStatus(link.buyer.status)) buyer = toBuyerProfile(link.buyer);
   }
 
   return {
@@ -286,14 +326,14 @@ export async function resolveSalesSession(
 /** Segment prices follow the selected client. The catalog itself is the distributor's full published list. */
 export async function salesSegmentBusinessType(session: SalesAgentSession): Promise<string | null> {
   if (!session.buyerId) return null;
-  const buyer = await prisma.buyer.findFirst({
+  const link = await prisma.salesAgentClient.findFirst({
     where: {
-      buyerId: session.buyerId,
       salesAgentId: session.salesAgentId,
-      userId: session.distributorId,
+      buyerId: session.buyerId,
+      buyer: { userId: session.distributorId },
     },
-    select: { businessType: true, status: true },
+    select: { buyer: { select: { businessType: true, status: true } } },
   });
-  if (!buyer || isRevokedStatus(buyer.status)) return null;
-  return buyer.businessType || null;
+  if (!link || isRevokedStatus(link.buyer.status)) return null;
+  return link.buyer.businessType || null;
 }

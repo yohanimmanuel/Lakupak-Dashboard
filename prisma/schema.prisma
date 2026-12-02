@@ -238,16 +238,14 @@ model Buyer {
   orders       Order[]
   offers       Offer[]
   salesJobs    SalesJob[]
-  /// Sales agent responsible for this buyer. One buyer belongs to one agent.
-  salesAgentId String?
-  salesAgent   SalesAgent? @relation(fields: [salesAgentId], references: [id], onDelete: SetNull)
+  /// Sales agents who may sell to this buyer. The same buyer can be on more than one agent.
+  salesAgentLinks SalesAgentClient[]
   matchCandidates ClientMatchCandidate[] @relation("MatchExistingClient")
   assortmentOpportunities AssortmentOpportunity[]
   buyerRecords BuyerRecord[]
   buyerReturnRecords BuyerReturnRecord[]
 
   @@unique([userId, customerNumber])
-  @@index([salesAgentId])
 }
 
 /// Distributor-owned market segment structure. Keeps VariantSegmentPrice rows
@@ -1124,13 +1122,30 @@ model SalesAgent {
   fieldReports  FieldReport[]
   salesTargets  SalesTarget[]
   favoriteProducts FavoriteProduct[]
-  assignedClients Buyer[]
+  clientAssignments SalesAgentClient[]
   salesJobs        SalesJob[]
 
   @@index([teamId])
   @@index([userId])
   @@index([status])
   @@index([role])
+}
+
+/// One assignment of a buyer to a sales agent. A buyer may appear on several agents.
+model SalesAgentClient {
+  id           String   @id @default(uuid())
+  salesAgentId String
+  /// Buyer.buyerId, the distributor-facing client id.
+  buyerId      String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  salesAgent SalesAgent @relation(fields: [salesAgentId], references: [id], onDelete: Cascade)
+  buyer      Buyer      @relation(fields: [buyerId], references: [buyerId], onDelete: Cascade)
+
+  @@unique([salesAgentId, buyerId])
+  @@index([salesAgentId])
+  @@index([buyerId])
 }
 
 model SalesTeam {

@@ -261,6 +261,7 @@ export const marketplaceTypeDefs = /* GraphQL */ `
     variant: String
     packageType: String
     piecesPerPackage: Int
+    buyerId: String
   }
 
   input UpdateCartItemInput {
@@ -289,6 +290,7 @@ export const marketplaceTypeDefs = /* GraphQL */ `
       search: String
       productId: String
       marketplaceUserId: Int
+      buyerId: String
     ): MobileMarketplaceProductConnection!
     
     mobileCart(userId: Int!): CartConnection!

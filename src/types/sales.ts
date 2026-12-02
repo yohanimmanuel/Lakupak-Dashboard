@@ -40,7 +40,7 @@ export interface SalesAgent {
   name: string;
   email: string;
   phone: string;
-  role: 'Sales Manager' | 'Sales Rep' | 'Sales Support' | 'Lead Gen' | 'Account Manager';
+  role: string;
   status: 'active' | 'inactive';
   avatar?: string;
   territory?: string;
@@ -50,6 +50,7 @@ export interface SalesAgent {
   teamName?: string;
   userId?: number;
   favoriteProducts?: FavoriteProduct[];
+  assignedClientCount?: number;
   fieldReports?: FieldReport[];
   salesTargets?: SalesTarget[];
   createdAt: string;

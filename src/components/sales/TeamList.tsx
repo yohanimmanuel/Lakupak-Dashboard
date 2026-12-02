@@ -73,7 +73,7 @@ export interface SalesAgent {
   name: string;
   email?: string | null;
   phone?: string | null;
-  role?: 'Sales Manager' | 'Sales Rep' | 'Sales Support' | 'Lead Gen' | 'Account Manager' | null;
+  role?: string | null;
   status?: 'active' | 'inactive' | null;
   username?: string | null;
   /** Client-only: plaintext password while creating/editing. Never returned from API. */
@@ -91,6 +91,7 @@ export interface SalesAgent {
   /** Offer-style product + variant SKU assignments. */
   productAssignments?: SalesAgentProductAssignment[];
   assignedClients?: SalesAgentAssignedClient[];
+  assignedClientCount?: number;
   assignedBuyerIds?: string[];
   fieldReports?: FieldReport[];
   salesTargets?: SalesTarget[];
@@ -733,6 +734,7 @@ export default function TeamList({
                     <th className="py-3 px-4 font-medium uppercase">{tTeamList('columns.phone')}</th>
                     <th className="py-3 px-4 font-medium uppercase">{tTeamList('columns.email')}</th>
                     <th className="py-3 px-4 font-medium uppercase">{tTeamList('columns.role')}</th>
+                    <th className="py-3 px-4 font-medium uppercase">{tTeamList('columns.totalBuyers')}</th>
                     <th className="py-3 px-4 font-medium uppercase">{tTeamList('columns.status')}</th>
                     <th className="py-3 px-4 font-medium uppercase text-center">{tTeamList('columns.actions')}</th>
                   </tr>
@@ -740,7 +742,7 @@ export default function TeamList({
                 <tbody className="bg-white">
                   {filteredAgents.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-500">
+                      <td colSpan={8} className="py-12 text-center text-gray-500">
                         <div className="flex flex-col items-center gap-2">
                           <User className="w-12 h-12 text-gray-400" />
                           <p className="text-sm">{tTeamList('noAgentsFound')}</p>
@@ -795,6 +797,7 @@ export default function TeamList({
                       <td className="py-3 px-4 text-xs text-black">{agent.phone}</td>
                       <td className="py-3 px-4 text-xs text-black">{agent.email}</td>
                       <td className="py-3 px-4 text-xs text-black">{translateAgentRole(agent.role || '')}</td>
+                      <td className="py-3 px-4 text-xs text-black">{agent.assignedClientCount ?? agent.assignedClients?.length ?? 0}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-block px-2 py-1 rounded-full text-xs font-bold ${statusBadge(agent.status)}`}>
                           {translateAgentStatus(agent.status || 'active')}

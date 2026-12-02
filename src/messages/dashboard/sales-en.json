@@ -172,6 +172,7 @@
       "phone": "PHONE",
       "email": "EMAIL",
       "role": "ROLE",
+      "totalBuyers": "TOTAL BUYERS",
       "status": "STATUS",
       "actions": "ACTIONS"
     },
@@ -241,6 +242,7 @@
     "phone": "Phone",
     "phonePlaceholder": "+62 21 1234 5678",
     "role": "Role",
+    "rolePlaceholder": "e.g. Sales Manager",
     "selectRole": "Select role",
     "status": "Status",
     "selectStatus": "Select status",
@@ -336,7 +338,7 @@
   },
   "assignedClients": {
     "title": "Assigned Clients",
-    "subtitle": "Choose which buyers this agent is responsible for. Assignments are optional.",
+    "subtitle": "Choose which buyers this agent can sell to. The same buyer can stay assigned to more than one agent.",
     "search": "Search by store name, owner, or client ID...",
     "noClients": "No clients match your search.",
     "store": "Store",

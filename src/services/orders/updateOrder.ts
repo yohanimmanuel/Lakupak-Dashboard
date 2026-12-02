@@ -405,22 +405,16 @@ export async function updateOrderHandler(request: NextRequest) {
     const { getAuthenticatedUserId, getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
     const authenticatedUserId = await getAuthenticatedUserId(request);
     let marketplaceUserId: number | null = null;
-    let salesBuyerId: string | null = null;
     let salesDistributorId: number | null = null;
     let salesLoginId: number | null = null;
+    let salesAgentId: string | null = null;
     if (body.cancel === true) {
       const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
       const salesAuth = await getAuthenticatedSalesAgent(request);
       if (salesAuth.ok) {
-        if (!salesAuth.session.buyerId) {
-          return NextResponse.json(
-            { error: 'Choose a client before continuing', code: 'BUYER_REQUIRED' },
-            { status: 409, headers },
-          );
-        }
-        salesBuyerId = salesAuth.session.buyerId;
         salesDistributorId = salesAuth.session.distributorId;
         salesLoginId = salesAuth.session.loginId;
+        salesAgentId = salesAuth.session.salesAgentId;
       } else if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
         return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
       } else {
@@ -444,7 +438,7 @@ export async function updateOrderHandler(request: NextRequest) {
       return rateLimitResponse;
     }
 
-    if (!authenticatedUserId && !isPlatformAdmin && !(body.cancel === true && (marketplaceUserId || salesBuyerId))) {
+    if (!authenticatedUserId && !isPlatformAdmin && !(body.cancel === true && (marketplaceUserId || salesLoginId))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
     }
 
@@ -896,10 +890,13 @@ export async function updateOrderHandler(request: NextRequest) {
           orderBuyerMarketplaceId === marketplaceUserId;
         const authorizedAsOwner =
           ownerScopeUserId != null && existingOrder.userId === ownerScopeUserId;
-        const authorizedAsSales =
-          salesBuyerId != null &&
-          existingOrder.buyerId === salesBuyerId &&
-          existingOrder.userId === salesDistributorId;
+        let authorizedAsSales = false;
+        if (salesAgentId && salesDistributorId != null && existingOrder.buyerId && existingOrder.userId === salesDistributorId) {
+          const { getAssignedBuyer } = await import('@/lib/sales/marketplaceSession');
+          authorizedAsSales = Boolean(
+            await getAssignedBuyer(salesAgentId, salesDistributorId, existingOrder.buyerId),
+          );
+        }
 
         // Marketplace JWT and dashboard session can coexist (Bearer buyer + NextAuth owner).
         // A salesman may cancel the selected client's order.

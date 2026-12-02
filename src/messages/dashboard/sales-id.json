@@ -172,6 +172,7 @@
       "phone": "TELEPON",
       "email": "EMAIL",
       "role": "PERAN",
+      "totalBuyers": "TOTAL KLIEN",
       "status": "STATUS",
       "actions": "AKSI"
     },
@@ -241,6 +242,7 @@
     "phone": "Telepon",
     "phonePlaceholder": "+62 21 1234 5678",
     "role": "Peran",
+    "rolePlaceholder": "contoh: Manajer Penjualan",
     "selectRole": "Pilih peran",
     "status": "Status",
     "selectStatus": "Pilih status",
@@ -336,7 +338,7 @@
   },
   "assignedClients": {
     "title": "Klien Ditugaskan",
-    "subtitle": "Pilih pembeli yang menjadi tanggung jawab agen ini. Penugasan bersifat opsional.",
+    "subtitle": "Pilih pembeli yang bisa dijual agen ini. Pembeli yang sama boleh tetap ditugaskan ke lebih dari satu agen.",
     "search": "Cari berdasarkan nama toko, pemilik, atau ID klien...",
     "noClients": "Tidak ada klien yang sesuai dengan pencarian.",
     "store": "Toko",

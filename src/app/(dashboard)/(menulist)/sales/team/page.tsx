@@ -32,6 +32,7 @@ const SALES_AGENTS_QUERY = `
         email
         phone
         role
+        assignedClientCount
         status
         avatar
         territory

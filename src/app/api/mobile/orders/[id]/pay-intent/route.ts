@@ -70,7 +70,7 @@ export async function POST(
       return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
     }
 
-    if (!actorOwnsOrder(actor, order)) {
+    if (!(await actorOwnsOrder(actor, order))) {
       return NextResponse.json({ error: 'You can only pay your own orders' }, { status: 403, headers });
     }
 

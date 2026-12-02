@@ -14,14 +14,6 @@ interface BasicProfileInfoProps {
   mode: 'create' | 'edit';
 }
 
-const roleOptions: NonNullable<SalesAgent['role']>[] = [
-  'Sales Manager',
-  'Sales Rep',
-  'Sales Support',
-  'Lead Gen',
-  'Account Manager',
-];
-
 const statusOptions: NonNullable<SalesAgent['status']>[] = ['active', 'inactive'];
 
 const GENDER_OPTIONS = [
@@ -48,10 +40,9 @@ export default function BasicProfileInfo({
   onTabCompletion,
   mode,
 }: BasicProfileInfoProps) {
-  const { tBasicProfile, translateAgentRole, translateAgentStatus } = useSalesTranslations();
+  const { tBasicProfile, translateAgentStatus } = useSalesTranslations();
   const [avatarPreview, setAvatarPreview] = useState<string | null>(formData.avatar || null);
   const [isUploading, setIsUploading] = useState(false);
-  const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showSexDropdown, setShowSexDropdown] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -59,7 +50,6 @@ export default function BasicProfileInfo({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
-  const roleDropdownRef = useRef<HTMLDivElement>(null);
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   const sexDropdownRef = useRef<HTMLDivElement>(null);
   const prevIsCompleteRef = useRef<boolean | undefined>(undefined);
@@ -101,9 +91,6 @@ export default function BasicProfileInfo({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (roleDropdownRef.current && !roleDropdownRef.current.contains(event.target as Node)) {
-        setShowRoleDropdown(false);
-      }
       if (statusDropdownRef.current && !statusDropdownRef.current.contains(event.target as Node)) {
         setShowStatusDropdown(false);
       }
@@ -257,50 +244,13 @@ export default function BasicProfileInfo({
           <label className="block text-xs font-medium text-gray-700 mb-2">
             {tBasicProfile('role')}
           </label>
-          <div className="relative" ref={roleDropdownRef}>
-            <button
-              type="button"
-              onClick={() => {
-                setShowRoleDropdown(!showRoleDropdown);
-                setShowStatusDropdown(false);
-              }}
-              className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent text-black text-left flex items-center justify-between"
-            >
-              <span className={formData.role ? 'text-black' : 'text-gray-500'}>
-                {formData.role ? translateAgentRole(formData.role) : tBasicProfile('selectRole')}
-              </span>
-              <ChevronDown className="w-4 h-4 text-gray-400" />
-            </button>
-            {showRoleDropdown && (
-              <div className="absolute z-50 w-full mt-1 bg-white border border-[#e6e6e6] rounded-lg shadow-lg max-h-40 overflow-y-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onFormChange({ role: null });
-                    setShowRoleDropdown(false);
-                  }}
-                  className="w-full px-3 py-2 text-xs text-left hover:bg-gray-100 text-gray-500"
-                >
-                  {tBasicProfile('selectRole')}
-                </button>
-                {roleOptions.map((role) => (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => {
-                      onFormChange({ role });
-                      setShowRoleDropdown(false);
-                    }}
-                    className={`w-full px-3 py-2 text-xs text-left hover:bg-gray-100 ${
-                      formData.role === role ? 'text-[#0a61d7] font-semibold bg-gray-50' : 'text-gray-700'
-                    }`}
-                  >
-                    {translateAgentRole(role)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <input
+            type="text"
+            value={formData.role || ''}
+            onChange={(e) => onFormChange({ role: e.target.value || null })}
+            placeholder={tBasicProfile('rolePlaceholder')}
+            className="w-full px-3 py-2 text-black text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent"
+          />
         </div>
 
         <div>
@@ -312,7 +262,6 @@ export default function BasicProfileInfo({
               type="button"
               onClick={() => {
                 setShowStatusDropdown(!showStatusDropdown);
-                setShowRoleDropdown(false);
               }}
               className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent text-black text-left flex items-center justify-between"
             >
@@ -368,7 +317,6 @@ export default function BasicProfileInfo({
               type="button"
               onClick={() => {
                 setShowSexDropdown(!showSexDropdown);
-                setShowRoleDropdown(false);
                 setShowStatusDropdown(false);
               }}
               className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent text-black text-left flex items-center justify-between"

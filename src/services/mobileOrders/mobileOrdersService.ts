@@ -22,6 +22,7 @@ import { computeTotalQtyNeededWithBuyXGetY, selectVariantOption } from '@/domain
 import { enqueueSideEffect } from '@/lib/sideEffectQueue';
 import { applyBuyerPriceVisibility } from '@/services/mobileOrders/maskBuyerFacingPrices';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
+import { getAssignedBuyer } from '@/lib/sales/marketplaceSession';
 import {
   loadBuyerBusinessTypeByBuyerId,
   orderFlowVariantOptionsInclude,
@@ -840,7 +841,7 @@ function trimmedText(value: unknown, max: number): string {
 
 export type PendingOrderActor =
   | { actor: 'marketplace'; userId: number }
-  | { actor: 'sales'; buyerId: string; distributorId: number };
+  | { actor: 'sales'; salesAgentId: string; distributorId: number };
 
 export async function updatePendingOrderDetails(
   request: NextRequest,
@@ -885,7 +886,9 @@ export async function updatePendingOrderDetails(
   const ownsOrder =
     editor.actor === 'marketplace'
       ? parseMarketplaceUserIdFromBuyerId(order.buyerId) === editor.userId
-      : order.buyerId === editor.buyerId && order.userId === editor.distributorId;
+      : order.userId === editor.distributorId &&
+        Boolean(order.buyerId) &&
+        Boolean(await getAssignedBuyer(editor.salesAgentId, editor.distributorId, order.buyerId as string));
   if (!ownsOrder) {
     return NextResponse.json({ error: 'You can only edit your own order' }, { status: 403, headers });
   }

@@ -121,15 +121,9 @@ export async function PATCH(request: NextRequest) {
     const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
     const salesAuth = await getAuthenticatedSalesAgent(request);
     if (salesAuth.ok) {
-      if (!salesAuth.session.buyerId) {
-        return NextResponse.json(
-          { error: 'Choose a client before editing an order', code: 'BUYER_REQUIRED' },
-          { status: 409, headers },
-        );
-      }
       const response = await updatePendingOrderDetails(request, {
         actor: 'sales',
-        buyerId: salesAuth.session.buyerId,
+        salesAgentId: salesAuth.session.salesAgentId,
         distributorId: salesAuth.session.distributorId,
       });
       let updatedOrderId: string | undefined;

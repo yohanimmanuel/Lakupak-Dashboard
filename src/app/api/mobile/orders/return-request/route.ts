@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
     }
 
-    if (!actorOwnsOrder(actor, order)) {
+    if (!(await actorOwnsOrder(actor, order))) {
       return NextResponse.json(
         { error: 'You can only request a return for your own orders' },
         { status: 403, headers },

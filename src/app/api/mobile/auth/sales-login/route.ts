@@ -73,7 +73,8 @@ export async function POST(req: NextRequest) {
         headers: { ...headers, 'Cache-Control': 'no-store, no-cache, must-revalidate, private' },
       },
     );
-  } catch {
+  } catch (error) {
+    console.error('[sales-login]', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' },
       { status: 500, headers },

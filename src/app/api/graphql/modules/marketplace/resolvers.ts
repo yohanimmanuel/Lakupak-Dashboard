@@ -18,7 +18,7 @@ import {
 import { GraphQLError } from 'graphql';
 import { prisma } from '../common/prisma';
 import { isMarketplaceMember } from '@/lib/marketplace/access';
-import { salesSegmentBusinessType } from '@/lib/sales/marketplaceSession';
+import { getAssignedBuyer, salesSegmentBusinessType } from '@/lib/sales/marketplaceSession';
 import {
   getContextUser,
   requireMarketplaceActor,
@@ -71,7 +71,7 @@ export const marketplaceResolvers = {
     },
     mobileMarketplaceProducts: async (
       _: unknown,
-      args: Parameters<typeof fetchMarketplaceProducts>[0],
+      args: Parameters<typeof fetchMarketplaceProducts>[0] & { buyerId?: string | null },
       ctx: unknown,
     ) => {
       // Closed storefront: the referral code used at sign-in selects this session's distributor.
@@ -87,17 +87,20 @@ export const marketplaceResolvers = {
             extensions: { code: 'UNAUTHENTICATED' },
           });
         }
-        const segmentBusinessType = await salesSegmentBusinessType({
-          loginId: user.id,
-          salesAgentId: user.salesAgentId,
-          name: '',
-          email: '',
-          distributorId: user.distributorId,
-          buyerId: user.buyerId ?? null,
-          buyer: null,
-        });
+        const requestedBuyerId = typeof args.buyerId === 'string' ? args.buyerId.trim() : '';
+        let segmentBusinessType: string | null = null;
+        if (requestedBuyerId) {
+          const assigned = await getAssignedBuyer(user.salesAgentId, user.distributorId, requestedBuyerId);
+          if (!assigned) {
+            throw new GraphQLError('That client is not assigned to you.', {
+              extensions: { code: 'FORBIDDEN' },
+            });
+          }
+          segmentBusinessType = assigned.businessType || null;
+        }
+        const { buyerId: _ignoredBuyerId, ...catalogArgs } = args;
         return fetchMarketplaceProducts({
-          ...args,
+          ...catalogArgs,
           distributorIds: [user.distributorId],
           segmentBusinessType,
         });
@@ -165,15 +168,21 @@ export const marketplaceResolvers = {
       if (!user) {
         return { success: false, cartItem: null, message: 'Sign in before adding to the PO.' };
       }
+      let salesBuyer: Awaited<ReturnType<typeof getAssignedBuyer>> = null;
       if (user.type === 'sales') {
         if (args.input.userId !== user.id) {
           return { success: false, cartItem: null, message: 'This session does not match the salesman account. Sign in again.' };
         }
-        if (!user.buyerId) {
+        if (!user.salesAgentId || !user.distributorId) {
+          return { success: false, cartItem: null, message: 'Sign in with your distributor referral code before adding to the PO.' };
+        }
+        const buyerId = typeof args.input.buyerId === 'string' ? args.input.buyerId.trim() : '';
+        if (!buyerId) {
           return { success: false, cartItem: null, message: 'Select a client before adding to the PO.' };
         }
-        if (!user.distributorId) {
-          return { success: false, cartItem: null, message: 'Sign in with your distributor referral code before adding to the PO.' };
+        salesBuyer = await getAssignedBuyer(user.salesAgentId, user.distributorId, buyerId);
+        if (!salesBuyer) {
+          return { success: false, cartItem: null, message: 'That client is not assigned to you.' };
         }
       } else if (user.type !== 'marketplace') {
         return { success: false, cartItem: null, message: 'Sign in as a buyer or salesman before adding to the PO.' };
@@ -203,7 +212,8 @@ export const marketplaceResolvers = {
         userId: owner.userId ?? args.input.userId,
         salesLoginId: owner.salesLoginId,
         distributorId: user?.distributorId ?? null,
-        segmentBusinessType: owner.salesLoginId ? await salesCartSegment(ctx) : undefined,
+        buyer: salesBuyer,
+        segmentBusinessType: salesBuyer?.businessType ?? null,
       });
     },
     updateCartItem: async (_: unknown, args: { input: Parameters<typeof updateCartItem>[0] }, ctx: unknown) => {

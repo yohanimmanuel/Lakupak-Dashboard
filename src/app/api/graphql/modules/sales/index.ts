@@ -74,39 +74,59 @@ const getFavoriteProductModel = (tx?: unknown) => {
   };
 };
 
-/** Point the distributor's buyers at this agent. A buyer belongs to one agent. */
+/** Replace this agent's buyer links. Other agents keep their own links to the same buyers. */
 async function assignBuyersToAgent(
   tx: unknown,
   userId: number,
   salesAgentId: string,
   buyerIds: string[],
 ) {
-  const buyer = (tx as { buyer?: {
-    findMany: (args: unknown) => Promise<Array<{ buyerId: string }>>;
-    updateMany: (args: unknown) => Promise<{ count: number }>;
-  } }).buyer;
-  if (!buyer) {
-    throw new Error('Buyer model not available in transaction.');
+  const client = tx as {
+    buyer?: {
+      findMany: (args: unknown) => Promise<Array<{ buyerId: string }>>;
+    };
+    salesAgentClient?: {
+      deleteMany: (args: unknown) => Promise<{ count: number }>;
+      findMany: (args: unknown) => Promise<Array<{ buyerId: string }>>;
+      createMany: (args: unknown) => Promise<{ count: number }>;
+    };
+  };
+  if (!client.buyer || !client.salesAgentClient) {
+    throw new Error('Sales agent client assignment is not available. Please run: npx prisma generate and restart the server.');
   }
 
-  await buyer.updateMany({
-    where: { userId, salesAgentId },
-    data: { salesAgentId: null },
+  const uniqueIds = [...new Set(buyerIds.map((id) => id.trim()).filter(Boolean))];
+
+  if (uniqueIds.length > 0) {
+    const found = await client.buyer.findMany({
+      where: { userId, buyerId: { in: uniqueIds } },
+      select: { buyerId: true },
+    });
+    if (found.length !== uniqueIds.length) {
+      throw new Error('One or more clients are invalid or do not belong to you');
+    }
+  }
+
+  await client.salesAgentClient.deleteMany({
+    where: {
+      salesAgentId,
+      ...(uniqueIds.length > 0 ? { buyerId: { notIn: uniqueIds } } : {}),
+    },
   });
 
-  if (buyerIds.length === 0) return;
+  if (uniqueIds.length === 0) return;
 
-  const found = await buyer.findMany({
-    where: { userId, buyerId: { in: buyerIds } },
+  const existing = await client.salesAgentClient.findMany({
+    where: { salesAgentId, buyerId: { in: uniqueIds } },
     select: { buyerId: true },
   });
-  if (found.length !== buyerIds.length) {
-    throw new Error('One or more clients are invalid or do not belong to you');
-  }
+  const alreadyLinked = new Set(existing.map((row) => row.buyerId));
+  const toCreate = uniqueIds.filter((buyerId) => !alreadyLinked.has(buyerId));
+  if (toCreate.length === 0) return;
 
-  await buyer.updateMany({
-    where: { userId, buyerId: { in: buyerIds } },
-    data: { salesAgentId },
+  await client.salesAgentClient.createMany({
+    data: toCreate.map((buyerId) => ({ salesAgentId, buyerId })),
+    skipDuplicates: true,
   });
 }
 
@@ -143,7 +163,19 @@ const salesAgentRelationInclude = {
   team: true,
   fieldReports: true,
   salesTargets: true,
-  assignedClients: true,
+  clientAssignments: {
+    include: {
+      buyer: {
+        select: {
+          buyerId: true,
+          storeName: true,
+          owner: true,
+          address: true,
+          avatar: true,
+        },
+      },
+    },
+  },
   favoriteProducts: {
     include: {
       product: {
@@ -172,7 +204,7 @@ export const salesTypeDefs = /* GraphQL */ `
     variantOptionIds: [Int!]!
   }
 
-  """Buyer assigned to a sales agent. Stored on Buyer.salesAgentId."""
+  """Buyer assigned to a sales agent. The same buyer can be assigned to several agents."""
   type SalesAgentClient {
     buyerId: String!
     storeName: String!
@@ -260,6 +292,7 @@ export const salesTypeDefs = /* GraphQL */ `
     userId: Int
     favoriteProducts: [FavoriteProduct!]!
     assignedClients: [SalesAgentClient!]!
+    assignedClientCount: Int!
     fieldReports: [FieldReport!]!
     salesTargets: [SalesTarget!]!
     createdAt: String!
@@ -459,12 +492,14 @@ type SalesAgentModel = {
     id: string;
     name: string;
   } | null;
-  assignedClients?: Array<{
-    buyerId: string;
-    storeName: string;
-    owner: string;
-    address: string;
-    avatar: string | null;
+  clientAssignments?: Array<{
+    buyer: {
+      buyerId: string;
+      storeName: string;
+      owner: string;
+      address: string;
+      avatar: string | null;
+    };
   }>;
   fieldReports: Array<{
     id: string;
@@ -532,13 +567,14 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
     teamId: agent.teamId,
     teamName: agent.team?.name || undefined,
     userId: agent.userId,
-    assignedClients: (agent.assignedClients || []).map((buyer) => ({
-      buyerId: buyer.buyerId,
-      storeName: buyer.storeName ?? '',
-      owner: buyer.owner ?? '',
-      address: buyer.address ?? '',
-      avatar: buyer.avatar ?? null,
+    assignedClients: (agent.clientAssignments || []).map((link) => ({
+      buyerId: link.buyer.buyerId,
+      storeName: link.buyer.storeName ?? '',
+      owner: link.buyer.owner ?? '',
+      address: link.buyer.address ?? '',
+      avatar: link.buyer.avatar ?? null,
     })),
+    assignedClientCount: (agent.clientAssignments || []).length,
     favoriteProducts: (agent.favoriteProducts || []).map((fp) => ({
       productId: fp.product.productId,
       productDbId: (fp as { productId: number }).productId, // Database ID from FavoriteProduct relation (foreign key)
@@ -1098,7 +1134,7 @@ const fetchSalesAgentOrders = async (args: {
   const salesAgent = getSalesAgentModel();
   const agent = await salesAgent.findFirst({
     where: { id: agentId, userId },
-    include: { assignedClients: { select: { buyerId: true } } },
+    include: { clientAssignments: { select: { buyerId: true } } },
   });
 
   if (!agent) {
@@ -1106,8 +1142,8 @@ const fetchSalesAgentOrders = async (args: {
   }
 
   const buyerIds = (
-    (agent as { assignedClients?: Array<{ buyerId: string }> }).assignedClients || []
-  ).map((buyer) => buyer.buyerId);
+    (agent as { clientAssignments?: Array<{ buyerId: string }> }).clientAssignments || []
+  ).map((link) => link.buyerId);
 
   if (buyerIds.length === 0) {
     return {
