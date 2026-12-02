@@ -1511,6 +1511,8 @@ model MarketplaceHomeOffer {
   publishedAt     DateTime? @db.Timestamptz(3)
   /// Lower numbers sort first when multiple rows are published
   sortOrder       Int       @default(0)
+  /// Buyer.buyerId values that may see this banner. Empty means every client of this store.
+  buyerIds        String[]  @default([])
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
