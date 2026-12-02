@@ -1181,6 +1181,11 @@ function MarketplaceAppPhoneRow({ alt }: { alt: string }) {
   );
 }
 
+function marketplaceShopHref(): string {
+  if (process.env.NODE_ENV === 'development') return 'http://localhost:3002';
+  return (process.env.NEXT_PUBLIC_MARKETPLACE_URL || 'https://shop.lakupak.com').replace(/\/$/, '');
+}
+
 function MarketplaceStorefrontSection() {
   const t = useTranslations('landing');
   const [active, setActive] = useState<MarketplaceStorefrontTab>('web');
@@ -1197,6 +1202,12 @@ function MarketplaceStorefrontSection() {
           <p className="mt-3 text-base sm:text-lg text-gray-600 leading-relaxed">
             {t('marketplaceStorefront.subtitle')}
           </p>
+          <a
+            href={marketplaceShopHref()}
+            className="mt-6 inline-flex bg-[#0a61d7] text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
+          >
+            {t('marketplaceStorefront.cta')}
+          </a>
         </Reveal>
 
         <Reveal>

@@ -592,6 +592,7 @@
     "marketplaceStorefront": {
       "title": "Etalase B2B privat untuk retailer yang diotorisasi",
       "subtitle": "Berikan retailer marketplace yang dikendalikan distributor di web dan mobile—jelajahi katalog Anda, lihat tarif mereka, dan pesan tanpa hanya mengandalkan chat dan kunjungan.",
+      "cta": "Kunjungi toko",
       "web": {
         "label": "Marketplace web",
         "desc": "Etalase browser lengkap tempat retailer yang diotorisasi menemukan produk, penawaran, dan mengirim pesanan grosir."

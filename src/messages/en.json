@@ -592,6 +592,7 @@
     "marketplaceStorefront": {
       "title": "Private B2B storefront for authorised retailers",
       "subtitle": "Give retailers a distributor-controlled marketplace on web and mobile—browse your catalog, see their rates, and place orders without relying only on chats and visits.",
+      "cta": "Visit the shop",
       "web": {
         "label": "Web marketplace",
         "desc": "A full browser storefront where authorised retailers discover products, offers, and place wholesale orders."
