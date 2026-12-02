@@ -450,7 +450,9 @@ export default function SalesDetails({ agent, onEdit, onBack }: SalesDetailsProp
               <h3 className="text-lg font-semibold text-gray-900">{tSalesDetails('salesTarget')}</h3>
             </div>
             
-            {(() => {
+            {salesTargets.length === 0 ? (
+              <p className="py-4 text-center text-sm text-gray-500">{tSalesDetails('noTargetSet')}</p>
+            ) : (() => {
               const totalTargetPages = Math.ceil(salesTargets.length / targetsPerPage);
               const fromTarget = (targetPage - 1) * targetsPerPage + 1;
               const toTarget = Math.min(targetPage * targetsPerPage, salesTargets.length);
