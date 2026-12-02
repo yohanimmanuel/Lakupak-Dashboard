@@ -2,14 +2,33 @@ import type { Prisma } from '@/lib/db';
 import { prisma } from '../../common/prisma';
 import { applySegmentPricesToMarketplaceProductSnapshot } from '@/utils/marketplaceSegmentPrice';
 
-export const fetchMobileCart = async (userId: number, distributorId: number | null) => {
+export type CartOwner = {
+  userId: number | null;
+  salesLoginId: number | null;
+};
+
+function cartOwnerWhere(owner: CartOwner) {
+  return owner.salesLoginId
+    ? { salesLoginId: owner.salesLoginId, userId: null }
+    : { userId: owner.userId, salesLoginId: null };
+}
+
+function cartActorId(row: { userId: number | null; salesLoginId?: number | null }): number {
+  return row.userId ?? row.salesLoginId ?? 0;
+}
+
+export const fetchMobileCart = async (
+  owner: CartOwner,
+  distributorId: number | null,
+  segmentBusinessType?: string | null,
+) => {
   // Fetch all cart items from database (keeping unpublished products in DB for history)
   const cartItems = await prisma.userActivity.findMany({
-    where: { 
-      userId,
-      activityType: 'cart'
+    where: {
+      ...cartOwnerWhere(owner),
+      activityType: 'cart',
     },
-    orderBy: { createdAt: 'desc' }
+    orderBy: { createdAt: 'desc' },
   });
 
   // Get productIds from cart items
@@ -28,7 +47,7 @@ export const fetchMobileCart = async (userId: number, distributorId: number | nu
           productId: true
         }
       })
-    : [];
+      : [];
 
   const publishedProductIds = new Set(publishedProducts.map(p => p.productId));
 
@@ -43,8 +62,10 @@ export const fetchMobileCart = async (userId: number, distributorId: number | nu
         const refreshed = await applySegmentPricesToMarketplaceProductSnapshot(
           productData,
           item.productId,
-          userId,
+          owner.userId ?? 0,
           distributorId,
+          prisma,
+          owner.salesLoginId ? segmentBusinessType ?? null : undefined,
         );
         productData = refreshed;
         if (JSON.stringify(refreshed) !== JSON.stringify(item.productData)) {
@@ -56,7 +77,7 @@ export const fetchMobileCart = async (userId: number, distributorId: number | nu
       }
       return {
         id: item.id,
-        userId: item.userId,
+        userId: cartActorId(item),
         productId: item.productId,
         productData: productData as Prisma.InputJsonValue,
         activityType: item.activityType,
@@ -75,7 +96,9 @@ export const fetchMobileCart = async (userId: number, distributorId: number | nu
 
 export const addToCart = async (args: {
   userId: number;
+  salesLoginId?: number | null;
   distributorId?: number | null;
+  segmentBusinessType?: string | null;
   productId: string;
   productData: Record<string, unknown>;
   quantity?: number;
@@ -83,14 +106,19 @@ export const addToCart = async (args: {
   packageType?: string;
   piecesPerPackage?: number;
 }) => {
-  const { userId, productId, quantity = 1, variant = 'Default', packageType = 'Pieces', piecesPerPackage = 1 } = args;
+  const { productId, quantity = 1, variant = 'Default', packageType = 'Pieces', piecesPerPackage = 1 } = args;
+  const owner: CartOwner = args.salesLoginId
+    ? { userId: null, salesLoginId: args.salesLoginId }
+    : { userId: args.userId, salesLoginId: null };
   let productData = args.productData;
   if (args.distributorId) {
     productData = await applySegmentPricesToMarketplaceProductSnapshot(
       productData,
       productId,
-      userId,
+      owner.userId ?? 0,
       args.distributorId,
+      prisma,
+      owner.salesLoginId ? args.segmentBusinessType ?? null : undefined,
     );
   }
 
@@ -99,7 +127,7 @@ export const addToCart = async (args: {
     // records predate packageType/piecesPerPackage and represent Pieces / 1.
     let existingItem = await tx.userActivity.findFirst({
       where: {
-        userId,
+        ...cartOwnerWhere(owner),
         productId,
         activityType: 'cart',
         AND: [
@@ -113,7 +141,7 @@ export const addToCart = async (args: {
     if (!existingItem && packageType === 'Pieces' && piecesPerPackage === 1) {
       const candidates = await tx.userActivity.findMany({
         where: {
-          userId,
+          ...cartOwnerWhere(owner),
           productId,
           activityType: 'cart',
           metadata: { path: ['variant'], equals: variant },
@@ -155,7 +183,8 @@ export const addToCart = async (args: {
     } else {
       item = await tx.userActivity.create({
         data: {
-          userId,
+          userId: owner.userId,
+          salesLoginId: owner.salesLoginId,
           productId,
           productData: productData as Prisma.InputJsonValue,
           activityType: 'cart',
@@ -173,7 +202,8 @@ export const addToCart = async (args: {
     // Record a permanent "add to cart" event for analytics (never deleted on remove)
     await tx.userActivity.create({
       data: {
-        userId,
+        userId: owner.userId,
+        salesLoginId: owner.salesLoginId,
         productId,
         productData: productData as Prisma.InputJsonValue,
         activityType: 'cart_added',
@@ -185,7 +215,7 @@ export const addToCart = async (args: {
       success: true,
       cartItem: {
         id: item.id,
-        userId: item.userId,
+        userId: cartActorId(owner),
         productId: item.productId,
         productData: item.productData as Prisma.InputJsonValue,
         activityType: item.activityType,
@@ -204,8 +234,6 @@ export const updateCartItem = async (args: {
   selected?: boolean;
 }) => {
   const { cartItemId, quantity, selected } = args;
-
-
 
   const existingItem = await prisma.userActivity.findUnique({
     where: { id: cartItemId }
@@ -232,7 +260,7 @@ export const updateCartItem = async (args: {
     success: true,
     cartItem: {
       id: updatedItem.id,
-      userId: updatedItem.userId,
+      userId: cartActorId(updatedItem),
       productId: updatedItem.productId,
       productData: updatedItem.productData as Record<string, unknown>,
       activityType: updatedItem.activityType,
@@ -262,6 +290,7 @@ export const removeCartItem = async (cartItemId: number) => {
     await prisma.userActivity.create({
       data: {
         userId: item.userId,
+        salesLoginId: item.salesLoginId,
         productId: item.productId,
         productData: item.productData as Prisma.InputJsonValue,
         activityType: 'cart_abandoned',
@@ -282,24 +311,25 @@ export const removeCartItem = async (cartItemId: number) => {
 };
 
 export const clearCart = async (
-  userId: number,
+  owner: CartOwner,
   options?: { trackAbandonment?: boolean }
 ) => {
   const trackAbandonment = options?.trackAbandonment !== false;
 
   const cartItems = await prisma.userActivity.findMany({
     where: {
-      userId,
+      ...cartOwnerWhere(owner),
       activityType: 'cart'
     }
   });
 
-  // Record abandonment only when the buyer clears cart manually — not after checkout
+  // Record abandonment only when the cart is cleared manually — not after checkout
   if (trackAbandonment) {
     for (const item of cartItems) {
       await prisma.userActivity.create({
         data: {
           userId: item.userId,
+          salesLoginId: item.salesLoginId,
           productId: item.productId,
           productData: item.productData as Prisma.InputJsonValue,
           activityType: 'cart_abandoned',
@@ -311,7 +341,7 @@ export const clearCart = async (
 
   await prisma.userActivity.deleteMany({
     where: {
-      userId,
+      ...cartOwnerWhere(owner),
       activityType: 'cart'
     }
   });
@@ -322,4 +352,3 @@ export const clearCart = async (
     message: 'Cart cleared'
   };
 };
-

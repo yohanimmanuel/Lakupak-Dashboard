@@ -105,6 +105,8 @@ export async function applySegmentPricesToMarketplaceProductSnapshot(
   marketplaceUserId: number,
   distributorUserId: number,
   db: typeof prisma = prisma,
+  /** When set, skip the retailer lookup and price for this channel. Null uses the default selling price. */
+  segmentBusinessType?: string | null,
 ): Promise<ProductSnapshot> {
   const product = await db.product.findFirst({
     where: {
@@ -121,8 +123,10 @@ export async function applySegmentPricesToMarketplaceProductSnapshot(
     return productData;
   }
 
-  const businessTypeMap = await loadDistributorBusinessTypesMap(marketplaceUserId, [distributorUserId], db);
-  const businessType = businessTypeMap.get(distributorUserId) ?? null;
+  const businessType =
+    segmentBusinessType !== undefined
+      ? segmentBusinessType
+      : (await loadDistributorBusinessTypesMap(marketplaceUserId, [distributorUserId], db)).get(distributorUserId) ?? null;
 
   const priceByVariantId = new Map<number, number>();
   for (const vo of product.variantOptions) {

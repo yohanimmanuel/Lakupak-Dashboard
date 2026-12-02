@@ -58,7 +58,7 @@ Saat membuat atau mengedit, **Customer Information** menyertakan pencarian klien
 
 Ubah **order status:** Pending, Confirmed, Packed, Shipped, Delivered, Failed, Cancelled, Returned.
 
-**Payment status:** Unpaid atau Paid.
+**Payment status:** Unpaid atau Paid. Pemenuhan dan pembayaran berjalan terpisah. Jalur dari pemesanan sampai tiap status ada di **Alur pemesanan, status, dan pembayaran** di bawah.
 
 ### Harga di pesanan pembelian
 
@@ -93,6 +93,117 @@ Modal **Edit Order:** alamat, kontak, **Delivery Method**, nomor resi, POD untuk
 ### Tautan pembeli
 
 Nama pembeli menuju profil **Clients → Buyers**, atau halaman pembeli terhapus jika sudah dihapus.
+
+## Alur pemesanan, status, dan pembayaran
+
+Pembeli dan salesman membuat jenis pesanan yang sama. Pesanan masuk ke daftar ini, ke profil pembeli, dan, jika salesman yang membuatnya, ke pesanan agen itu. Anda memenuhinya di sini. Marketplace hanya menampilkan tahap yang sedang dijalani pembeli.
+
+Stok dicek saat pesanan dibuat, termasuk pieces gratis dari tarif Buy X Get Y, jadi pesanan tidak bisa meminta lebih banyak pieces daripada yang tersedia. Stok baru dicadangkan saat pesanan meninggalkan **Pending**.
+
+### Siapa yang membuat pesanan
+
+**Pembeli, di Marketplace**
+
+1. Pembeli membuka katalog yang Anda terbitkan. Kartu memakai harga segmen saluran utama mereka, atau harga jual bawaan varian jika saluran itu tidak punya harga segmen.
+2. Mereka checkout dengan alamat, ketentuan bayar (**Bank Transfer** atau **Cash on Delivery**), dan metode kirim: **Self Pickup**, **Seller/Distributor Delivery**, atau **Buyer-arranged Courier**. Ongkos kirim disepakati dengan Anda. Checkout tidak menagihnya.
+3. **Place Order** membuat pesanan **Pending** dan **Unpaid**. Setiap baris menyimpan harga saat itu. Tarif klien pribadi tetap tersembunyi sampai Anda **Send pricing to buyer**, kecuali **Show discounted price when buyers submit a PO** aktif.
+4. Selama pesanan masih **Pending** dan **Unpaid**, pembeli bisa menambahkan produk Anda ke pesanan yang sama.
+5. Pembeli bisa membatalkan selama status **Pending** atau **Confirmed**.
+
+**Salesman, di Marketplace, untuk satu klien**
+
+1. Salesman masuk dan memilih pembeli yang ditugaskan. Pesanan tidak bisa dibuat sebelum klien dipilih.
+2. Pesanan dicatat atas nama pembeli itu. Nama toko, pemilik, telepon, dan alamat diambil dari data pembeli. Harga dihitung untuk pembeli itu: harga segmen atau bawaan, lalu tarif pribadi jika ada.
+3. Pesanan dibuat **Pending** dan **Unpaid**. Ketentuan bayar memakai **Cash on Delivery** kecuali ketentuan lain dipilih.
+4. Salesman hanya bisa menambah produk selama pesanan **Pending** dan **Unpaid**, dan hanya dari katalog Anda.
+5. Salesman bisa membatalkan selama **Pending** atau **Confirmed**, dan hanya untuk klien yang sedang dipilih di sesinya.
+
+**Anda, dari layar ini**
+
+Pesanan manual memakai status yang sama. Jika Anda menyimpannya sudah **Confirmed** atau lebih lanjut, stok dicadangkan saat pesanan dibuat.
+
+### Status, berurutan
+
+| Status | Yang terjadi |
+|--------|----------------|
+| **Pending** | Pesanan masuk dan menunggu Anda. Stok belum dicadangkan. Pembeli masih bisa menambah produk selama pembayaran juga **Unpaid**, dan bisa membatalkan. |
+| **Confirmed** | Anda menerima pesanan. Waktu terima disimpan. Stok dicadangkan, termasuk pieces gratis. Pembeli dan salesman masih bisa membatalkan. Pembatalan mengembalikan pieces yang dicadangkan. |
+| **Packed** | Barang disiapkan. Stok tetap tercadangkan. Driver bisa memulai pengiriman dari sini, atau melaporkan gagal. |
+| **Shipped** | Pesanan dalam perjalanan. Anda atau driver mengisi ini dari **Packed**. Stok tetap tercadangkan. Pembeli baru bisa menandai diterima setelah **Delivered**, jadi **Order Received** belum bisa dipakai di sini. |
+| **Delivered** | Barang sampai. Waktu terkirim disimpan. Driver menyelesaikan ini dengan bukti pengiriman. Stok tetap tercadangkan. Pembeli sekarang bisa mengonfirmasi terima, menilai pesanan, atau mengajukan retur. |
+| **Received** | Pembeli, atau salesman untuk klien itu, mengonfirmasi barang sudah di tangan. Ini hanya boleh dari **Delivered**, dan waktu terima disimpan. Anda diberi tahu. Stok tetap tercadangkan. Anda juga bisa mengisi status ini sendiri. |
+| **Failed** | Pengiriman tidak selesai. Driver bisa mengisi ini dari **Packed** atau **Shipped** dan mencatat alasan. Stok yang dicadangkan dikembalikan. |
+| **Cancelled** | Pesanan berhenti. Pembeli, salesman untuk klien itu, dan Anda hanya bisa membatalkan dari **Pending** atau **Confirmed**. Alasannya disimpan. **Pending** tidak pernah mencadangkan stok. **Confirmed** melepas cadangan. |
+| **Returned** | Retur diterima, atau Anda mengisi status ini. Menerima permintaan retur pembeli tidak mengembalikan pieces dengan sendirinya. Di riwayat retur pembeli Anda memilih apakah pieces itu kembali ke stok jual. Mengisi **Returned** langsung pada pesanan melepas cadangan. Jika ada driver, Anda mengonfirmasi barang sudah kembali setelah driver mengambilnya. |
+
+Marketplace mengelompokkan pesanan yang sama untuk pembeli:
+
+| Daftar pembeli | Pesanan di daftar itu |
+|----------------|------------------------|
+| **To Pay** | **Pending** |
+| **To Ship** | **Confirmed**, **Packed** |
+| **To Receive** | **Shipped** |
+| **Completed** | **Delivered**, **Received** |
+| **Return/Refund** | **Returned** |
+| **Cancelled** | **Cancelled** |
+
+**Failed** tetap di daftar Orders Anda. Itu hasil pengiriman, bukan tab pembelian pembeli.
+
+### Pembayaran
+
+Pembayaran **Unpaid** atau **Paid**. Status ini tidak berubah saat pesanan dikemas, dikirim, atau sampai. **Revenue Collected** adalah pendapatan pesanan lunas. **Pending Revenue** adalah total pesanan yang belum lunas.
+
+| Langkah | Yang terjadi |
+|---------|----------------|
+| Checkout | Pembeli memilih **Bank Transfer** atau **Cash on Delivery**. Pesanan tetap **Unpaid**. Pesanan salesman memakai **Cash on Delivery** kecuali ketentuan lain dipilih. |
+| Transfer bank | Pembeli, atau salesman untuk klien itu, mengirim bukti bayar (foto atau PDF). Anda diberi tahu. Pesanan tetap **Unpaid** sampai Anda menandai **Paid**. Otomasi bisa menandai lunas dari bukti itu. |
+| Bayar di tempat | Penagihan terjadi bersama pembeli. Tandai **Paid** setelah uang diterima. Pengiriman sendiri tidak melakukan ini. |
+| Tandai **Paid** | Jumlah terbayar menjadi total pesanan, dan waktu lunas disimpan. Jumlah sebagian membuat pesanan tetap **Unpaid** sampai menutupi total. |
+| Tandai **Unpaid** | Jumlah terbayar dan waktu lunas dikosongkan. |
+| Profil pembeli | Tunggakan di pembeli mengikuti jumlah terbayar terhadap total pesanan. |
+
+Pesanan yang dibatalkan tidak bisa menerima bukti bayar. Pesanan yang sudah **Paid** tidak bisa dibayar lagi.
+
+### Retur
+
+Retur mengembalikan barang dan mencatat kredit. Ini terpisah dari pembatalan. Batal hanya boleh saat pesanan **Pending** atau **Confirmed**. Retur dimulai setelah pembeli menerima barang.
+
+**Siapa yang bisa mengajukan.** Pembeli, atau salesman untuk klien yang sedang dipilih, memakai **Return/Refund** setelah pesanan **Received**. Pada pesanan **Delivered** tombolnya terlihat dan belum bisa dipakai sampai penerimaan dikonfirmasi. Pesanan harus **Delivered**, **Received**, atau sudah **Returned**.
+
+**Yang mereka kirim.**
+
+1. Mereka memilih baris yang dikembalikan. Jumlah memakai tipe stok yang dijual produk itu, misalnya Pieces, Box, atau Carton, dan tidak boleh lebih banyak pieces daripada yang dipesan pada baris itu.
+2. Mereka memilih alasan: barang salah, rusak, tidak sesuai deskripsi, berubah pikiran, pengiriman terlambat, atau lainnya. Catatan bersifat opsional.
+3. Minimal satu foto bukti wajib, paling banyak lima.
+4. Permintaan tersimpan sebagai **Pending**. Status pesanan belum berubah. Anda dan pembeli diberi tahu.
+
+**Kredit.** Setiap unit yang dikembalikan dihitung dari harga per piece pada baris itu, dikali pieces pada tipe stok yang dipilih. Permintaan menyimpan total kredit. Saat Anda menerima, kredit itu ditulis pada pesanan. **Return information** dan ringkasan pesanan menampilkan **Return credit** dan jumlah bersih setelah kredit. Total pesanan semula dan status **Unpaid** / **Paid** tetap seperti semula. Kredit ini adalah catatan uang yang dikembalikan.
+
+**Keputusan Anda.** Pada pesanan, di **Return information**:
+
+| Keputusan | Yang terjadi |
+|-----------|----------------|
+| **Accept return** | Permintaan menjadi **Accepted**. Pesanan menjadi **Returned**, dengan waktu dan alasan retur. Setiap baris ditulis ke riwayat retur pembeli: produk, jumlah, tipe stok, kredit, dan alasan. Stok belum dikembalikan pada langkah ini. |
+| **Reject return** | Permintaan menjadi **Rejected**. Status pesanan tetap. Pembeli diberi tahu. |
+
+Satu pesanan bisa menyimpan lebih dari satu permintaan. Anda memutuskan masing-masing sendiri. Menerima permintaan itulah yang memindahkan pesanan ke **Returned**. Mengisi **Returned** sendiri, tanpa permintaan yang diterima, langsung melepas stok yang dicadangkan. Permintaan yang diterima tidak melakukan itu.
+
+**Barang kembali.** Mengonfirmasi barang secara fisik sudah kembali tidak mengubah stok produk.
+
+- Jika ada driver, driver mengambil retur dari pembeli lebih dulu dan bisa melampirkan foto bukti. Anda diberi tahu. Setelah itu Anda mengonfirmasi **Yes, return items received**.
+- Jika tidak ada driver, Anda mengonfirmasi penerimaan begitu barang sudah kembali kepada Anda.
+
+**Stok.** Pada pembeli, di **Return History**, setiap baris yang diterima punya **Update Stock**. Centang lalu simpan untuk menambahkan pieces itu kembali ke stok jual. Biarkan tidak dicentang agar pieces tetap di luar stok jual. Menghapus centang pada baris yang sudah dikembalikan ke stok akan mengeluarkan pieces itu lagi. Ini sama dengan **Update Stock** pada penerimaan supplier: riwayat tetap, stok bergerak hanya saat Anda memintanya.
+
+### Ujung ke ujung
+
+1. Terbitkan produk, isi harga saluran utama, dan tambahkan tarif klien jika retailer itu memilikinya.
+2. Pembeli atau salesman membuat pesanan. Pesanan masuk ke sini sebagai **Pending** dan **Unpaid**. Kirim harga saat pembeli harus melihat tarif pribadi dan kuantitas gratis.
+3. Konfirmasi pesanan. Stok dicadangkan.
+4. Kemas, kirim, dan antar. Driver memindahkan **Packed** ke **Shipped**, lalu **Shipped** ke **Delivered** dengan bukti pengiriman, atau ke **Failed** jika pengantaran tidak selesai.
+5. Pembeli mengonfirmasi **Received**.
+6. Tandai **Paid** setelah transfer diverifikasi atau uang tunai diterima. Tunggakan di profil pembeli mengikuti jumlah itu.
+7. Setelah pembeli mengonfirmasi **Received**, mereka bisa mengajukan retur. Menerimanya mengisi **Returned** dan mencatat kredit. Pengembalian ke stok jual adalah pilihan terpisah di riwayat retur pembeli. Langkahnya ada di **Retur** di atas.
 
 ## Arsip dan ekspor
 

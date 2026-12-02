@@ -5,6 +5,8 @@ import { addUserActivity, fetchMobileUserActivity } from '@/app/api/graphql/modu
 import { resetDb } from './helpers';
 import { createPublishedProductWithColorVariants, createTestDistributor } from './helpers/productFixtures';
 
+const buyerCart = (userId: number) => ({ userId, salesLoginId: null });
+
 describe('marketplace cart CRUD (integration)', () => {
   beforeEach(async () => {
     await resetDb();
@@ -54,7 +56,7 @@ describe('marketplace cart CRUD (integration)', () => {
     expect(updated.success).toBe(true);
     expect((updated.cartItem.metadata as { quantity?: number }).quantity).toBe(4);
 
-    const cart = await fetchMobileCart(buyer.id, distributor.id);
+    const cart = await fetchMobileCart(buyerCart(buyer.id), distributor.id);
     expect(cart.items).toHaveLength(1);
     expect(cart.items[0].productId).toBe(productId);
     expect((cart.items[0].metadata as { variant?: string }).variant).toBe('Color: Black | Size: M');
@@ -83,7 +85,7 @@ describe('marketplace cart CRUD (integration)', () => {
       data: { marketplaceStatus: 'Unpublished', status: 'Draft' },
     });
 
-    const cart = await fetchMobileCart(buyer.id, distributor.id);
+    const cart = await fetchMobileCart(buyerCart(buyer.id), distributor.id);
     expect(cart.items).toHaveLength(0);
 
     const stillInDb = await prisma.userActivity.count({
@@ -136,9 +138,9 @@ describe('marketplace cart CRUD (integration)', () => {
       variant: 'Color: Black | Size: M',
     });
 
-    await clearCart(buyer.id, { trackAbandonment: false });
+    await clearCart(buyerCart(buyer.id), { trackAbandonment: false });
 
-    const cart = await fetchMobileCart(buyer.id, distributor.id);
+    const cart = await fetchMobileCart(buyerCart(buyer.id), distributor.id);
     expect(cart.items).toHaveLength(0);
 
     const abandonedCount = await prisma.userActivity.count({

@@ -6,7 +6,7 @@ import {
   deleteMarketplaceAddress,
 } from './handlers/addresses';
 import { fetchMarketplaceProducts } from '@/app/api/graphql/modules/marketplace/handlers/products';
-import { fetchMobileCart, addToCart, updateCartItem, removeCartItem, clearCart } from './handlers/cart';
+import { fetchMobileCart, addToCart, updateCartItem, removeCartItem, clearCart, type CartOwner } from './handlers/cart';
 import { fetchMobileUserActivity, addUserActivity, deleteUserActivity } from './handlers/activity';
 import { fetchMobileOrders } from './handlers/orders';
 import {
@@ -31,6 +31,29 @@ function activityOwner(ctx: unknown, userId: number) {
   return actor.kind === 'sales'
     ? { salesLoginId: actor.loginId, userId: null as number | null }
     : { userId: actor.userId, salesLoginId: null as number | null };
+}
+
+function cartOwner(ctx: unknown, userId: number): CartOwner {
+  const actor = requireMarketplaceActor(ctx, userId);
+  return actor.kind === 'sales'
+    ? { userId: null, salesLoginId: actor.loginId }
+    : { userId: actor.userId, salesLoginId: null };
+}
+
+async function salesCartSegment(ctx: unknown): Promise<string | null> {
+  const user = getContextUser(ctx);
+  if (!user || user.type !== 'sales' || !user.salesAgentId || !user.distributorId || !user.buyerId) {
+    return null;
+  }
+  return salesSegmentBusinessType({
+    loginId: user.id,
+    salesAgentId: user.salesAgentId,
+    name: '',
+    email: '',
+    distributorId: user.distributorId,
+    buyerId: user.buyerId,
+    buyer: null,
+  });
 }
 
 export const marketplaceResolvers = {
@@ -86,8 +109,12 @@ export const marketplaceResolvers = {
       });
     },
     mobileCart: async (_: unknown, args: { userId: number }, ctx: unknown) => {
-      requireMarketplaceUser(ctx, args.userId);
-      return fetchMobileCart(args.userId, getContextUser(ctx)?.distributorId ?? null);
+      const owner = cartOwner(ctx, args.userId);
+      return fetchMobileCart(
+        owner,
+        getContextUser(ctx)?.distributorId ?? null,
+        owner.salesLoginId ? await salesCartSegment(ctx) : undefined,
+      );
     },
     mobileUserActivity: async (
       _: unknown,
@@ -134,67 +161,95 @@ export const marketplaceResolvers = {
       };
     },
     addToCart: async (_: unknown, args: { input: Parameters<typeof addToCart>[0] }, ctx: unknown) => {
-      const authedUserId = requireMarketplaceUser(ctx, args.input.userId);
+      const user = getContextUser(ctx);
+      if (!user) {
+        return { success: false, cartItem: null, message: 'Sign in before adding to the PO.' };
+      }
+      if (user.type === 'sales') {
+        if (args.input.userId !== user.id) {
+          return { success: false, cartItem: null, message: 'This session does not match the salesman account. Sign in again.' };
+        }
+        if (!user.buyerId) {
+          return { success: false, cartItem: null, message: 'Select a client before adding to the PO.' };
+        }
+        if (!user.distributorId) {
+          return { success: false, cartItem: null, message: 'Sign in with your distributor referral code before adding to the PO.' };
+        }
+      } else if (user.type !== 'marketplace') {
+        return { success: false, cartItem: null, message: 'Sign in as a buyer or salesman before adding to the PO.' };
+      } else if (args.input.userId !== user.id) {
+        return { success: false, cartItem: null, message: 'This session does not match the buyer account. Sign in again.' };
+      }
+      const owner: CartOwner = user.type === 'sales'
+        ? { userId: null, salesLoginId: user.id }
+        : { userId: user.id, salesLoginId: null };
       const product = await prisma.product.findUnique({
         where: { productId: args.input.productId },
         select: { userId: true, status: true, marketplaceStatus: true },
       });
-      if (
-        !product ||
-        product.status !== 'Published' ||
-        product.marketplaceStatus !== 'Published' ||
-        product.userId == null ||
-        product.userId !== getContextUser(ctx)?.distributorId ||
-        !(await isMarketplaceMember(authedUserId, product.userId))
-      ) {
+      const published =
+        product?.status === 'Published' &&
+        product.marketplaceStatus === 'Published' &&
+        product.userId != null &&
+        product.userId === user?.distributorId;
+      const allowed = owner.salesLoginId
+        ? published
+        : published && (await isMarketplaceMember(owner.userId ?? 0, product?.userId ?? 0));
+      if (!allowed || product?.userId == null) {
         return { success: false, cartItem: null, message: 'This product is not in your distributor storefront' };
       }
       return addToCart({
         ...args.input,
-        userId: authedUserId,
-        distributorId: getContextUser(ctx)?.distributorId ?? null,
+        userId: owner.userId ?? args.input.userId,
+        salesLoginId: owner.salesLoginId,
+        distributorId: user?.distributorId ?? null,
+        segmentBusinessType: owner.salesLoginId ? await salesCartSegment(ctx) : undefined,
       });
     },
     updateCartItem: async (_: unknown, args: { input: Parameters<typeof updateCartItem>[0] }, ctx: unknown) => {
       const user = getContextUser(ctx);
-      if (!user || user.type !== 'marketplace') {
+      if (!user || (user.type !== 'marketplace' && user.type !== 'sales')) {
         return { success: false, cartItem: null, message: 'Unauthorized' };
       }
-      const authedUserId = user.id;
 
       const existingItem = await prisma.userActivity.findUnique({
         where: { id: args.input.cartItemId },
-        select: { userId: true },
+        select: { userId: true, salesLoginId: true, activityType: true },
       });
 
-      if (!existingItem) {
+      if (!existingItem || existingItem.activityType !== 'cart') {
         return { success: false, cartItem: null, message: 'Cart item not found' };
       }
 
-      if (existingItem.userId !== authedUserId) {
-        return { success: false, cartItem: null, message: 'Forbidden' };
+      const ownsItem = user.type === 'sales'
+        ? existingItem.salesLoginId === user.id && existingItem.userId == null
+        : existingItem.userId === user.id && existingItem.salesLoginId == null;
+      if (!ownsItem) {
+        return { success: false, cartItem: null, message: 'You can only change products in your own PO.' };
       }
 
       return updateCartItem(args.input);
     },
     removeCartItem: async (_: unknown, args: { cartItemId: number }, ctx: unknown) => {
       const user = getContextUser(ctx);
-      if (!user || user.type !== 'marketplace') {
+      if (!user || (user.type !== 'marketplace' && user.type !== 'sales')) {
         return { success: false, cartItem: null, message: 'Unauthorized' };
       }
-      const authedUserId = user.id;
 
       const existingItem = await prisma.userActivity.findUnique({
         where: { id: args.cartItemId },
-        select: { userId: true },
+        select: { userId: true, salesLoginId: true, activityType: true },
       });
 
-      if (!existingItem) {
+      if (!existingItem || existingItem.activityType !== 'cart') {
         return { success: false, cartItem: null, message: 'Cart item not found' };
       }
 
-      if (existingItem.userId !== authedUserId) {
-        return { success: false, cartItem: null, message: 'Forbidden' };
+      const ownsItem = user.type === 'sales'
+        ? existingItem.salesLoginId === user.id && existingItem.userId == null
+        : existingItem.userId === user.id && existingItem.salesLoginId == null;
+      if (!ownsItem) {
+        return { success: false, cartItem: null, message: 'You can only change products in your own PO.' };
       }
 
       return removeCartItem(args.cartItemId);
@@ -204,8 +259,8 @@ export const marketplaceResolvers = {
       args: { userId: number; trackAbandonment?: boolean | null },
       ctx: unknown,
     ) => {
-      const authedUserId = requireMarketplaceUser(ctx, args.userId);
-      return clearCart(authedUserId, {
+      const owner = cartOwner(ctx, args.userId);
+      return clearCart(owner, {
         trackAbandonment: args.trackAbandonment !== false,
       });
     },
