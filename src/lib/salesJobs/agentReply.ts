@@ -136,7 +136,7 @@ function paymentSignal(text: string): boolean | null {
 }
 
 function labeledQty(text: string): number | null {
-  const labeled = text.match(/(\d{1,3})\s*(pcs|pc|dus|pack|unit|qty|buah|sample|sampel)\b/i);
+  const labeled = text.match(/(\d{1,3})\s*(pcs|pc|pieces|dus|pack|unit|qty|sample|sampel)\b/i);
   if (!labeled) return null;
   const n = Number(labeled[1]);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -387,7 +387,7 @@ function isQuantityOnly(text: string): boolean {
     .toLowerCase()
     .replace(/\b\d{1,6}\b/g, ' ')
     .replace(
-      /\b(?:pack|packs|pcs|pc|dus|unit|qty|buah|sample|sampel|box|kotak|produk(?:nya)?|product|products|kasih(?:nya)?|dikasih|beri|diberi|memberikan|diberikan|saya|aku|untuk|yang|aja|saja|udah|sudah|juga|ada|sebanyak|setiap|tiap|masing|semua(?:nya)?|each|every|all|per)\b/gi,
+      /\b(?:pack|packs|pcs|pc|pieces|dus|unit|qty|sample|sampel|box|kotak|produk(?:nya)?|product|products|kasih(?:nya)?|dikasih|beri|diberi|memberikan|diberikan|saya|aku|untuk|yang|aja|saja|udah|sudah|juga|ada|sebanyak|setiap|tiap|masing|semua(?:nya)?|each|every|all|per)\b/gi,
       ' ',
     )
     .replace(/[^a-z0-9]+/g, ' ')

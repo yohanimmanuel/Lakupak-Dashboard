@@ -64,6 +64,8 @@ export type SalesAgentAssignedClient = {
   buyerId: string;
   storeName: string;
   owner: string;
+  address?: string;
+  avatar?: string | null;
 };
 
 export interface SalesAgent {

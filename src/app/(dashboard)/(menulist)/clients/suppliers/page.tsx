@@ -40,7 +40,11 @@ function profileToTableRow(supplier: Supplier): SupplierTableRow {
   })() : [];
   const totals = supplierReceiptTotals(supplies);
   totalPurchases = totals.totalPurchases;
-  totalSupplied = totals.totalSupplies;
+  totalSupplied = supplies.filter((row) => {
+    if (row.archivedAt) return false;
+    const no = String(row.suppliesno || '').toUpperCase();
+    return !no.startsWith('AUTO-') && row.recordType !== 'summary';
+  }).length;
 
   return {
     id: supplier.id || 0,

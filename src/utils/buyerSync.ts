@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { calculatePromotionGift, PromotionDetails } from './promotionUtils';
+import { calculateOrderItemPromotion } from './promotionUtils';
 import { parseMoney } from '@/app/api/graphql/modules/common/utils';
 
 export {
@@ -321,6 +321,7 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
       // Preserve the package type attached to each order item. A single order may
       // contain products using different stock units, so keep a combined breakdown.
       const totalsByUnit = new Map<string, number>();
+      let freeItems = 0;
       for (const item of order.orderItemsRel as Array<{
         packageQuantity: number | null;
         packageType?: string | null;
@@ -330,21 +331,17 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
       }>) {
         const paidPackages = item.packageQuantity ?? 1;
         const piecesPerPackage = item.piecesPerPackage ?? 1;
-        const paidPieces = paidPackages * piecesPerPackage;
-        let freePieces = 0;
         if (item.promotionDetailsSnapshot) {
-          try {
-            const promotionDetails: PromotionDetails = JSON.parse(item.promotionDetailsSnapshot);
-            const moq = item.moqSnapshot ?? null;
-            const promotionGift = calculatePromotionGift(promotionDetails, paidPieces, moq);
-            freePieces = promotionGift?.freeQty || 0;
-          } catch {
-            // Invalid JSON, skip free items.
-          }
+          const promotionGift = calculateOrderItemPromotion(
+            item.promotionDetailsSnapshot,
+            paidPackages,
+            piecesPerPackage,
+            item.moqSnapshot ?? null,
+          );
+          freeItems += promotionGift?.freeQty || 0;
         }
-        const freePackages = piecesPerPackage > 0 ? freePieces / piecesPerPackage : 0;
         const unit = String(item.packageType || 'Pieces').trim() || 'Pieces';
-        totalsByUnit.set(unit, (totalsByUnit.get(unit) || 0) + paidPackages + freePackages);
+        totalsByUnit.set(unit, (totalsByUnit.get(unit) || 0) + paidPackages);
       }
       const totalOrders = Array.from(totalsByUnit.entries())
         .map(([unit, quantity]) => String(Number(quantity.toFixed(2))) + ' ' + unit)
@@ -381,6 +378,7 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
         sku: skuSnapshots.length ? skuSnapshots.join(', ') : undefined,
         variantName: variantSnapshots.length ? variantSnapshots.join(', ') : undefined,
         totalOrders,
+        freeItems: freeItems > 0 ? freeItems : undefined,
         totalSpend: orderTotal.toString(), // Prefer priced order total after send-pricing
         shippingFee: shippingFee.toString(),
         lastOrderDate: order.createdAt.toISOString().split('T')[0],

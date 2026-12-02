@@ -25,7 +25,7 @@ import MapComponent from '@/components/ordershipment/MapComponent';
 import { formatCurrency, getDefaultCurrency, getCurrencySymbol } from '@/utils/currencyUtils';
 import { uploadToCloudinaryDirect } from '@/utils/cloudinaryDirect';
 import { fetchGraphQL } from '@/lib/graphqlClient';
-import { calculatePromotionGift } from '@/utils/promotionUtils';
+import { calculateOrderItemPromotion } from '@/utils/promotionUtils';
 import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 import { geocodeAddress, type MapCoordinates } from '@/utils/mapboxUtils';
 import type { StockLevel } from '@/types/product';
@@ -33,6 +33,12 @@ import { formatBuyerOrderTotal, normalizeBuyerOrderTotal, parseBuyerOrderTotal }
 import { getVisiblePageNumbers } from '@/utils/tablePagination';
 
 const JAKARTA: MapCoordinates = { longitude: 106.8456, latitude: -6.2088 };
+
+function FreePiecesMark({ count, text }: { count?: number | null; text: string }) {
+  const free = Number(count);
+  if (!Number.isFinite(free) || free <= 0) return null;
+  return <span className="font-bold text-purple-600"> {text}</span>;
+}
 
 const statusOptions = ["Active", "Prospect", "Inactive", "Blocked"];
 
@@ -547,17 +553,15 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
         const packageQuantity = Math.max(0, Number(line.packageQuantity) || 0);
         const piecesPerPackage = Math.max(1, Number(line.piecesPerPackage) || 1);
         const stockType = String(line.packageType || 'Pieces');
-        let freePieces = 0;
-        if (line.promotionDetailsSnapshot) {
-          try {
-            const promotionDetails = JSON.parse(line.promotionDetailsSnapshot) as import('@/utils/promotionUtils').PromotionDetails;
-            const gift = calculatePromotionGift(promotionDetails, packageQuantity * piecesPerPackage, line.moqSnapshot ?? null);
-            freePieces = Math.max(0, Number(gift?.freeQty) || 0);
-          } catch {
-            // Retain paid quantity when a historical promotion snapshot is malformed.
-          }
-        }
-        const displayQuantity = packageQuantity + freePieces / piecesPerPackage;
+        const freePieces = Math.max(
+          0,
+          calculateOrderItemPromotion(
+            line.promotionDetailsSnapshot,
+            packageQuantity,
+            piecesPerPackage,
+            line.moqSnapshot ?? null,
+          )?.freeQty || 0,
+        );
         return {
           orderNo,
           product: String(line.productName || representative.product || ''),
@@ -570,7 +574,8 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
           pricePerPackage: line.pricePerPackage == null ? '' : String(line.pricePerPackage),
           stockType,
           piecesPerPackage,
-          totalOrders: formatBuyerOrderTotal(String(displayQuantity), stockType),
+          totalOrders: formatBuyerOrderTotal(String(packageQuantity), stockType),
+          freeItems: freePieces > 0 ? freePieces : undefined,
           totalSpend: formatBuyerAmount(overallSpend * share),
           shippingFee: formatBuyerAmount(overallShipping * share),
           lastOrderDate: representative.lastOrderDate || order.orderDate || '',
@@ -1953,6 +1958,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                           return parsedTotal.isMixed ? (
                             <div className="min-w-[150px] rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
                               {row.totalOrders}
+                              <FreePiecesMark count={row.freeItems} text={tBuyersModal('freePieces', { count: String(row.freeItems || 0) })} />
                             </div>
                           ) : (
                             <div className="flex min-w-[370px] items-center gap-2">
@@ -1973,6 +1979,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                                 onChange={(unit: string) => handleOrderUnitChange(idx, unit)}
                                 searchPlaceholder="Search stock type..."
                               />
+                              <FreePiecesMark count={row.freeItems} text={tBuyersModal('freePieces', { count: String(row.freeItems || 0) })} />
                             </div>
                           );
                         })()}

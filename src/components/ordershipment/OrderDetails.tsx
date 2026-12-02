@@ -194,7 +194,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
     hasAcceptedReturnRequest &&
     !returnItemsReceivedAt &&
     (!orderWithReturnFlow.fleetId || Boolean(orderWithReturnFlow.returnCollectedAt));
-
+  
   // Use buyerId snapshot when buyer is deleted (FK set null)
   const buyerIdDisplay = order.buyerId || order.buyerIdSnapshot || '';
   const buyerHref = order.buyerId
@@ -227,7 +227,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
 
     geocodeDeliveryAddress();
   }, [deliveryAddressDisplay]);
-
+   
   // Extract unique offer badges from order items
   const getOrderOfferBadges = () => {
     const badges: Array<{ type: string; details?: Record<string, unknown> }> = [];
@@ -478,10 +478,10 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
               );
             })}
             <span className={`flex w-full items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold @4xl/main:w-auto ${getStatusColor(orderStatus)}`}>
-              {translateOrderStatus(orderStatus)}
+                {translateOrderStatus(orderStatus)}
             </span>
             <span className={`flex w-full items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold @4xl/main:w-auto ${getPaymentStatusColor(paymentStatus)}`}>
-              {translatePaymentStatus(paymentStatus)}
+                {translatePaymentStatus(paymentStatus)}
             </span>
             <Link
               href={`/orders/edit/${order.orderId}`}
@@ -948,18 +948,18 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                       {item.offerApplied && item.promotionDetailsSnapshot && (() => {
                         try {
                           const promoDetails = JSON.parse(item.promotionDetailsSnapshot);
-                          const moq = promoDetails.moq || item.moqSnapshot || null;
-                          const promotionGift = calculateOrderItemPromotion(
-                            promoDetails,
-                            item.packageQuantity || 1,
-                            item.piecesPerPackage || 1,
-                            moq
-                          );
+                            const moq = promoDetails.moq || item.moqSnapshot || null;
+                            const promotionGift = calculateOrderItemPromotion(
+                              promoDetails,
+                              item.packageQuantity || 1,
+                              item.piecesPerPackage || 1,
+                              moq
+                            );
                           return promotionGift?.freeQty ? (
-                            <span className="font-bold text-purple-600"> {tDetails('orderItems.freePieces', { count: promotionGift.freeQty })}</span>
-                          ) : '';
+                              <span className="font-bold text-purple-600"> {tDetails('orderItems.freePieces', { count: promotionGift.freeQty })}</span>
+                            ) : '';
                         } catch {
-                          return '';
+                        return '';
                         }
                       })()}
                     </p>
@@ -993,7 +993,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                   </div>
                 </div>
               ))}
-
+              
               {localItems && localItems.length > 4 && (
                 <div className="pt-2">
                   <button
@@ -1029,14 +1029,14 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                     if (item.offerApplied && item.promotionDetailsSnapshot) {
                       try {
                         const promoDetails = JSON.parse(item.promotionDetailsSnapshot);
-                        const moq = promoDetails.moq || item.moqSnapshot || null;
-                        const promotionGift = calculateOrderItemPromotion(
-                          promoDetails,
-                          item.packageQuantity || 1,
-                          item.piecesPerPackage || 1,
-                          moq
-                        );
-                        return total + (promotionGift?.freeQty || 0);
+                          const moq = promoDetails.moq || item.moqSnapshot || null;
+                          const promotionGift = calculateOrderItemPromotion(
+                            promoDetails,
+                            item.packageQuantity || 1,
+                            item.piecesPerPackage || 1,
+                            moq
+                          );
+                          return total + (promotionGift?.freeQty || 0);
                       } catch {
                         // Invalid JSON, skip
                       }
@@ -1083,18 +1083,18 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                         {item.offerApplied && item.promotionDetailsSnapshot && (() => {
                           try {
                             const promoDetails = JSON.parse(item.promotionDetailsSnapshot);
-                            const moq = promoDetails.moq || item.moqSnapshot || null;
-                            const promotionGift = calculateOrderItemPromotion(
-                              promoDetails,
-                              item.packageQuantity || 1,
-                              item.piecesPerPackage || 1,
-                              moq
-                            );
+                              const moq = promoDetails.moq || item.moqSnapshot || null;
+                              const promotionGift = calculateOrderItemPromotion(
+                                promoDetails,
+                                item.packageQuantity || 1,
+                                item.piecesPerPackage || 1,
+                                moq
+                              );
                             return promotionGift?.freeQty ? (
-                              <span className="font-bold text-purple-600"> {tDetails('orderItems.freePieces', { count: promotionGift.freeQty })}</span>
-                            ) : '';
+                                <span className="font-bold text-purple-600"> {tDetails('orderItems.freePieces', { count: promotionGift.freeQty })}</span>
+                              ) : '';
                           } catch {
-                            return '';
+                          return '';
                           }
                         })()}
                       </td>
@@ -1558,23 +1558,23 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                       {/* Quantity with promotion details under SKU */}
                       <p className="text-sm text-gray-600">
                         {tDetails('orderItems.qty', {
-                          qty: item.packageQuantity || 1,
-                        })}
+                        qty: item.packageQuantity || 1,
+                      })}
                         {item.offerApplied && item.promotionDetailsSnapshot && (() => {
                           try {
                             const promoDetails = JSON.parse(item.promotionDetailsSnapshot);
-                            const moq = promoDetails.moq || item.moqSnapshot || null;
-                            const promotionGift = calculateOrderItemPromotion(
-                              promoDetails,
-                              item.packageQuantity || 1,
-                              item.piecesPerPackage || 1,
-                              moq
-                            );
+                              const moq = promoDetails.moq || item.moqSnapshot || null;
+                              const promotionGift = calculateOrderItemPromotion(
+                                promoDetails,
+                                item.packageQuantity || 1,
+                                item.piecesPerPackage || 1,
+                                moq
+                              );
                             return promotionGift?.freeQty
                               ? tDetails('orderItems.freePieces', { count: promotionGift.freeQty })
                               : '';
                           } catch {
-                            return '';
+                          return '';
                           }
                         })()}
                       </p>
@@ -1616,13 +1616,13 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                       <p className="text-lg font-semibold text-[#0a61d7]">
                         {formatMoney(item.subtotal)}
                       </p>
+                </div>
+                </div>
+                      ))}
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+                </div>
+                </div>
+                </div>
       )}
 
       {/* Payment proof modal */}

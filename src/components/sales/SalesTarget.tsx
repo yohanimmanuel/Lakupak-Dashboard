@@ -355,7 +355,7 @@ export default function SalesTarget({
                   <td className="py-3 px-4">
                     <input
                       type="text"
-                      value={String(row.unitsSold || 0)}
+                      value={String(totalsForPeriod(row.period, orderStats).unitsSold)}
                       readOnly
                       disabled
                       aria-label={tSalesTarget('unitsSold')}
@@ -410,7 +410,8 @@ export default function SalesTarget({
             <div>
               <p className="text-xs text-gray-500 mb-1">{tSalesTarget('totalUnitsSold')}</p>
               <p className="text-sm font-semibold text-gray-900">
-                {targetRows.reduce((sum, r) => sum + (r.unitsSold || 0), 0)} {tSalesTarget('units')}
+                {targetRows.reduce((sum, row) => sum + totalsForPeriod(row.period, orderStats).unitsSold, 0)}{' '}
+                {tSalesTarget('units')}
               </p>
             </div>
           </div>

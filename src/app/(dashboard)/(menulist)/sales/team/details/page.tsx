@@ -48,6 +48,13 @@ const GET_SALES_AGENT_QUERY = `
         achieved
         unitsSold
       }
+      assignedClients {
+        buyerId
+        storeName
+        owner
+        address
+        avatar
+      }
       createdAt
       updatedAt
     }

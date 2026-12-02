@@ -1,6 +1,7 @@
 'use client';
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { Phone, MapPin, Tag, Truck, Info, Calendar, BarChart2, ArrowLeft, Edit, Copy, Mail, ChevronLeft, ChevronRight, User, Plus, X, Package, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from 'recharts';
@@ -28,6 +29,7 @@ import {
   normalizeBuyerOrderTotal,
   parseBuyerOrderTotal,
 } from '@/utils/buyerOrderQuantity';
+import { calculateOrderItemPromotion } from '@/utils/promotionUtils';
 import { isMarketplaceAccessRequestBuyer } from '@/utils/marketplaceBuyerId';
 
 type ProfileFieldKey =
@@ -184,7 +186,47 @@ type BuyerOrderLine = {
   variantOptionId?: number | null;
   variantId?: number | null;
   productSkuSnapshot?: string | null;
+  promotionDetailsSnapshot?: string | null;
+  moqSnapshot?: number | null;
+  freePieces?: number | null;
 };
+
+function lineFreePieces(item: BuyerOrderLine): number {
+  if (item.freePieces != null) return Math.max(0, Number(item.freePieces) || 0);
+  return Math.max(
+    0,
+    calculateOrderItemPromotion(
+      item.promotionDetailsSnapshot,
+      item.packageQuantity,
+      item.piecesPerPackage,
+      item.moqSnapshot,
+    )?.freeQty || 0,
+  );
+}
+
+function orderTotalPieces(items: BuyerOrderLine[]): number {
+  return items.reduce((sum, item) => {
+    const paid = Math.max(0, Number(item.packageQuantity) || 0) * Math.max(1, Number(item.piecesPerPackage) || 1);
+    return sum + paid + lineFreePieces(item);
+  }, 0);
+}
+
+function paidUnitSummary(items: BuyerOrderLine[]): string {
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    const unit = String(item.packageType || 'Pieces').trim() || 'Pieces';
+    totals.set(unit, (totals.get(unit) || 0) + (Number(item.packageQuantity) || 0));
+  }
+  return Array.from(totals.entries())
+    .map(([unit, quantity]) => `${parseFloat(quantity.toFixed(2))} ${unit}`)
+    .join(' + ');
+}
+
+function FreePiecesMark({ count, text }: { count?: number | null; text: string }) {
+  const free = Number(count);
+  if (!Number.isFinite(free) || free <= 0) return null;
+  return <span className="font-bold text-purple-600"> {text}</span>;
+}
 
 type BuyerOrderDetail = {
   orderId: string;
@@ -209,7 +251,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
   const [orderDetailLoading, setOrderDetailLoading] = useState(false);
   const [orderDetailError, setOrderDetailError] = useState('');
   const [hoveredOrderKey, setHoveredOrderKey] = useState<string | null>(null);
-  const [hoveredOrderPosition, setHoveredOrderPosition] = useState<{ top: number; left: number } | null>(null);
+  const [hoveredOrderPosition, setHoveredOrderPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const [hoverOrderDetails, setHoverOrderDetails] = useState<Record<string, BuyerOrderDetail>>({});
   const [hoverOrderLoading, setHoverOrderLoading] = useState<string | null>(null);
   const hoverOrderRequestsRef = useRef<Set<string>>(new Set());
@@ -347,7 +389,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
       setApproveBusy(false);
     }
   };
-
+  
   const handleCopy = () => {
     let text = '';
     text += `ID: ${buyer.id}\n`;
@@ -446,6 +488,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
             orderItems {
               id productId productName images packageQuantity packageType piecesPerPackage
               pricePerPackage subtotal variantNameSnapshot variantOptionId variantId productSkuSnapshot
+              promotionDetailsSnapshot moqSnapshot
             }
           }
         }`,
@@ -557,6 +600,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
           pricePerPackage: null,
           subtotal: parseNumberByCurrency(String(order.totalSpend || '0'), userCurrency),
           variantNameSnapshot: order.variantName || null,
+          freePieces: order.freeItems || 0,
         }] : [],
       });
       setOrderDetailLoading(false);
@@ -592,6 +636,8 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               variantOptionId
               variantId
               productSkuSnapshot
+              promotionDetailsSnapshot
+              moqSnapshot
             }
           }
         }`,
@@ -628,7 +674,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
             {tBuyersProfile('back')}
           </Link>
           <h2 className="min-w-0 truncate text-2xl font-bold text-black">{tBuyersProfile('title')}</h2>
-        </div>
+          </div>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
           <button
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 @4xl/main:w-auto"
@@ -663,12 +709,12 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
             >
               <CheckCircle2 className="h-4 w-4" />
               {approveBusy ? tBuyersProfile('approveAccessBusy') : tBuyersProfile('approveAccess')}
-            </button>
-          </div>
+          </button>
+        </div>
           {approveError ? (
             <p className="mt-2 text-sm text-red-700">{approveError}</p>
           ) : null}
-        </div>
+      </div>
       ) : null}
       
       {/* Data Completion Progress */}
@@ -800,12 +846,12 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
         <div className="flex min-w-0 flex-col gap-4 @3xl/main:flex-row @3xl/main:items-stretch">
           <div className="flex min-w-0 flex-1 gap-3">
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-gray-200 bg-gray-100 flex items-center justify-center">
-              {buyer.avatar ? (
+            {buyer.avatar ? (
                 <img src={buyer.avatar} alt={buyer.owner || buyer.storeName || ''} className="h-full w-full object-cover" />
-              ) : (
+            ) : (
                 <User className="h-7 w-7 text-gray-400" />
-              )}
-            </div>
+            )}
+          </div>
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex min-w-0 flex-col gap-2 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between">
                 <div className="min-w-0 flex-1">
@@ -829,7 +875,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                       <span className="font-medium text-red-600">{tShared('missing.ownerName')}</span>
                     )}
                   </p>
-                </div>
+          </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {buyer.status === 'Active' && (
                     <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-600">
@@ -859,8 +905,8 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                       {tBuyersProfile('matchWithOrder')}
                     </Link>
                   )}
-                </div>
-              </div>
+          </div>
+          </div>
 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                 {buyer.businessType?.trim() ? (
@@ -904,7 +950,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                     </span>
                   </span>
                 ) : null}
-              </div>
+          </div>
 
               <div className="flex min-w-0 items-start gap-1.5 text-xs text-gray-500">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -925,7 +971,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   ) : (
                     <span className="font-medium text-red-600">{tShared('missing.address')}</span>
                   )}
-                </div>
+        </div>
               </div>
 
               <div className="flex min-w-0 items-center gap-1.5 text-xs text-gray-500">
@@ -934,11 +980,11 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   {tBuyersProfile('lastVisit')}{' '}
                   <span className="font-medium text-gray-700">
                     {logisticsLastVisit(buyer) || '—'}
-                  </span>
+                </span>
                 </span>
               </div>
-            </div>
-          </div>
+              </div>
+            </div>  
 
           <div className="flex w-full shrink-0 flex-col justify-center gap-2 border-t border-gray-100 pt-3 @3xl/main:w-52 @3xl/main:border-l @3xl/main:border-t-0 @3xl/main:pl-4 @3xl/main:pt-0">
             <div className="text-xs font-semibold text-black">{tBuyersProfile('logisticsNotes')}</div>
@@ -952,30 +998,30 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   ) : (
                     <span className="font-normal text-gray-400">—</span>
                   )}
-                </div>
-              </div>
+        </div>
+            </div>
             </div>
             <div className="flex items-start gap-1.5 text-xs">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
               <div className="min-w-0">
                 <div className="text-gray-500">{tBuyersProfile('lastOrderDate')}</div>
                 <div className="font-medium text-black">
-                  {(() => {
-                    if (orderDetails && orderDetails.length > 0) {
-                      const validDates = orderDetails
-                        .map((order: OrderDetail) => order.lastOrderDate)
-                        .filter((date: string) => date && String(date).trim())
-                        .map((date: string) => new Date(date))
-                        .filter((date: Date) => !isNaN(date.getTime()));
-                      if (validDates.length > 0) {
-                        const mostRecentDate = new Date(Math.max(...validDates.map((d: Date) => d.getTime())));
+                {(() => {
+                  if (orderDetails && orderDetails.length > 0) {
+                    const validDates = orderDetails
+                      .map((order: OrderDetail) => order.lastOrderDate)
+                      .filter((date: string) => date && String(date).trim())
+                      .map((date: string) => new Date(date))
+                      .filter((date: Date) => !isNaN(date.getTime()));
+                    if (validDates.length > 0) {
+                      const mostRecentDate = new Date(Math.max(...validDates.map((d: Date) => d.getTime())));
                         return mostRecentDate.toISOString().split('T')[0];
-                      }
                     }
+                  }
                     return <span className="font-normal text-gray-400">—</span>;
-                  })()}
-                </div>
-              </div>
+                })()}
+            </div>
+            </div>
             </div>
             <div className="flex items-start gap-1.5 text-xs">
               <BarChart2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
@@ -986,12 +1032,12 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                     logistics.shipmentSuccess
                   ) : (
                     <span className="font-normal text-gray-400">—</span>
-                  )}
-                </div>
-              </div>
+              )}
+            </div>
             </div>
           </div>
         </div>
+      </div>
       </div>
       {/* Business description (from notes) — between profile row and orders */}
       <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
@@ -1019,11 +1065,11 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                       {note}
                     </span>
                   ))}
-              </div>
+          </div>
             ) : null}
           </div>
         )}
-      </div>
+          </div>
       {/* Second Row: Order/Product Details */}
       <div className="min-w-0 max-w-full bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-4">
@@ -1044,7 +1090,6 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                 <th className="py-2 px-4 font-medium uppercase">SKU</th>
                 <th className="py-2 px-4 font-medium uppercase">Variant</th>
                 <th className="py-2 px-4 font-medium uppercase">{tBuyersModal('colTotalOrders')}</th>
-                <th className="py-2 px-4 font-medium uppercase">Price / Pckg</th>
                 <th className="py-2 px-4 font-medium uppercase">{tShared('columns.totalSpend')}</th>
                 <th className="py-2 px-4 font-medium uppercase">{tShared('columns.outstanding')}</th>
                 <th className="py-2 px-4 font-medium uppercase">{tBuyersModal('colLastOrderDate')}</th>
@@ -1053,7 +1098,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
             <tbody>
               {pagedOrderDetails.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 px-4 text-center text-sm text-gray-500">
+                  <td colSpan={8} className="py-10 px-4 text-center text-sm text-gray-500">
                     {tBuyersProfile('noOrders')}
                   </td>
                 </tr>
@@ -1064,8 +1109,11 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   className="border-b last:border-b-0 cursor-pointer transition-colors hover:bg-gray-100 focus-within:bg-gray-100"
                   onMouseEnter={(event) => {
                     const rect = event.currentTarget.getBoundingClientRect();
+                    const margin = 8;
+                    const width = Math.min(256, window.innerWidth - margin * 2);
+                    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
                     setHoveredOrderKey(`${order.orderNo || order.productId || order.product}-${idx + (orderPage - 1) * orderRowsPerPage}`);
-                    setHoveredOrderPosition({ top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - 280) });
+                    setHoveredOrderPosition({ top: rect.bottom + 4, left, width });
                     void loadHoverOrderDetail(order);
                   }}
                   onMouseLeave={() => { setHoveredOrderKey(null); setHoveredOrderPosition(null); }}
@@ -1094,42 +1142,54 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                           Consolidated order · {dedupeProductNames(order.product).split(',').filter((name) => name.trim()).length} products
                         </button>
                       ) : null}
-                      {hoveredOrderKey === `${order.orderNo || order.productId || order.product}-${idx + (orderPage - 1) * orderRowsPerPage}` ? (
-                        <div className="pointer-events-none fixed z-[95] w-64 rounded-lg border border-gray-200 bg-white p-3 text-left shadow-xl" style={hoveredOrderPosition ? { top: hoveredOrderPosition.top, left: hoveredOrderPosition.left } : undefined} role="tooltip">
-                          <div className="mb-2 text-xs font-semibold text-gray-900">Order details</div>
-                          <div className="space-y-1 text-[11px] text-gray-600">
-                            <div>Order: <span className="font-medium text-gray-900">{order.orderNo || '—'}</span></div>
-                            <div>Product: <span className="font-medium text-gray-900">{dedupeProductNames(order.product) || '—'}</span></div>
-                            {isLiveBuyerOrder(order) && order.orderNo && hoverOrderLoading === order.orderNo && !hoverOrderDetails[order.orderNo] ? (
-                              <div className="text-gray-500">Loading ordered items…</div>
-                            ) : isLiveBuyerOrder(order) && hoverOrderDetails[order.orderNo]?.orderItems?.length ? (
-                              <div className="space-y-1">
-                                {hoverOrderDetails[order.orderNo].orderItems.slice(0, 2).map((item) => (
-                                  <div key={item.id} className="rounded-md bg-gray-50 px-2 py-1.5">
-                                    <div className="font-medium text-gray-900">{item.productName}</div>
-                                    <div>Variant: <span className="font-medium text-gray-900">{item.variantNameSnapshot || ((item.variantOptionId ?? item.variantId) != null ? `Variant #${item.variantOptionId ?? item.variantId}` : '—')}</span></div>
-                                    <div>Ordered: <span className="font-medium text-gray-900">{formatBuyerOrderQuantityDisplay(item.packageQuantity)} {item.packageType || 'Pieces'}</span> <span className="text-gray-500">({item.piecesPerPackage || 1} pieces per package)</span></div>
-                                  </div>
-                                ))}
-                                {hoverOrderDetails[order.orderNo].orderItems.length > 2 ? (
-                                  <div className="px-2 pt-1 text-[11px] font-medium text-gray-500">
-                                    + {hoverOrderDetails[order.orderNo].orderItems.length - 2} more...
-                                  </div>
-                                ) : null}
+                      {hoveredOrderKey === `${order.orderNo || order.productId || order.product}-${idx + (orderPage - 1) * orderRowsPerPage}` && hoveredOrderPosition && typeof document !== 'undefined'
+                        ? createPortal(
+                          <div
+                            className="pointer-events-none fixed z-[95] rounded-lg border border-gray-200 bg-white p-3 text-left shadow-xl"
+                            style={{ top: hoveredOrderPosition.top, left: hoveredOrderPosition.left, width: hoveredOrderPosition.width }}
+                            role="tooltip"
+                          >
+                            <div className="mb-2 text-xs font-semibold text-gray-900">Order details</div>
+                            <div className="space-y-1 text-[11px] leading-4 text-gray-600">
+                              <div className="break-words">Order: <span className="font-medium text-gray-900">{order.orderNo || '—'}</span></div>
+                              <div className="flex min-w-0 gap-1">
+                                <span className="shrink-0">Product:</span>
+                                <span className="min-w-0 truncate font-medium text-gray-900" title={dedupeProductNames(order.product) || undefined}>{dedupeProductNames(order.product) || '—'}</span>
                               </div>
-                            ) : (
-                              <div className="rounded-md bg-gray-50 px-2 py-1.5">
-                                <div className="font-medium text-gray-900">{dedupeProductNames(order.product) || '—'}</div>
-                                <div>Variant: <span className="font-medium text-gray-900">{order.variantName || '—'}</span></div>
-                                <div>Ordered: <span className="font-medium text-gray-900">{order.totalOrders ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces') : '—'}</span> <span className="text-gray-500">({Math.max(1, Number(order.piecesPerPackage) || 1)} pieces per package)</span></div>
-                              </div>
-                            )}
-                            <div>Last order: <span className="font-medium text-gray-900">{order.lastOrderDate || '—'}</span></div>
-                            <div>Total spend: <span className="font-semibold text-[#0a61d7]">{formatCurrency(parseNumberByCurrency(String(order.totalSpend || '0'), userCurrency), userCurrency)}</span></div>
-                          </div>
-                          <div className="mt-2 border-t border-gray-100 pt-2 text-[10px] text-gray-400">Click to view the full order breakdown.</div>
-                        </div>
-                      ) : null}
+                              {isLiveBuyerOrder(order) && order.orderNo && hoverOrderLoading === order.orderNo && !hoverOrderDetails[order.orderNo] ? (
+                                <div className="text-gray-500">Loading ordered items…</div>
+                              ) : isLiveBuyerOrder(order) && hoverOrderDetails[order.orderNo]?.orderItems?.length ? (
+                                <div className="space-y-1">
+                                  {hoverOrderDetails[order.orderNo].orderItems.slice(0, 2).map((item) => (
+                                    <div key={item.id} className="rounded-md bg-gray-50 px-2 py-1.5">
+                                      <div className="truncate font-medium text-gray-900" title={item.productName}>{item.productName}</div>
+                                      <div className="break-words">Variant: <span className="font-medium text-gray-900">{item.variantNameSnapshot || ((item.variantOptionId ?? item.variantId) != null ? `Variant #${item.variantOptionId ?? item.variantId}` : '—')}</span></div>
+                                      <div className="break-words">Ordered: <span className="font-medium text-gray-900">{formatBuyerOrderQuantityDisplay(item.packageQuantity)} {item.packageType || 'Pieces'}<FreePiecesMark count={lineFreePieces(item)} text={tBuyersProfile('freePieces', { count: String(lineFreePieces(item)) })} /></span></div>
+                                      <div className="break-words text-gray-500">({item.piecesPerPackage || 1} pieces per package)</div>
+                                    </div>
+                                  ))}
+                                  {hoverOrderDetails[order.orderNo].orderItems.length > 2 ? (
+                                    <div className="px-2 pt-1 text-[11px] font-medium text-gray-500">
+                                      + {hoverOrderDetails[order.orderNo].orderItems.length - 2} more...
+                                    </div>
+                                  ) : null}
+                                </div>
+                              ) : (
+                                <div className="rounded-md bg-gray-50 px-2 py-1.5">
+                                  <div className="truncate font-medium text-gray-900" title={dedupeProductNames(order.product) || undefined}>{dedupeProductNames(order.product) || '—'}</div>
+                                  <div className="break-words">Variant: <span className="font-medium text-gray-900">{order.variantName || '—'}</span></div>
+                                  <div className="break-words">Ordered: <span className="font-medium text-gray-900">{order.totalOrders ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces') : '—'}<FreePiecesMark count={order.freeItems} text={tBuyersProfile('freePieces', { count: String(order.freeItems || 0) })} /></span></div>
+                                  <div className="break-words text-gray-500">({Math.max(1, Number(order.piecesPerPackage) || 1)} pieces per package)</div>
+                                </div>
+                              )}
+                              <div className="break-words">Last order: <span className="font-medium text-gray-900">{order.lastOrderDate || '—'}</span></div>
+                              <div className="break-words">Total spend: <span className="font-semibold text-[#0a61d7]">{formatCurrency(parseNumberByCurrency(String(order.totalSpend || '0'), userCurrency), userCurrency)}</span></div>
+                            </div>
+                            <div className="mt-2 border-t border-gray-100 pt-2 text-[10px] text-gray-400">Click to view the full order breakdown.</div>
+                          </div>,
+                          document.body,
+                        )
+                        : null}
                     </div>
                   </td>
                   <td className="py-4 px-4 text-black">
@@ -1160,20 +1220,25 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                     })()}
                   </td>
                   <td className="py-4 px-4 text-black">
-                    {order.totalOrders
-                      ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces')
-                      : order.totalOrders}
-                  </td>
-                  <td className="py-4 px-4 text-black">
                     {(() => {
                       const liveItems = hoverOrderDetails[order.orderNo]?.orderItems || [];
-                      const derived = liveItems.length === 1 ? liveItems[0].pricePerPackage : null;
-                      const qty = getBuyerOrderQuantity(order.totalOrders);
-                      const historical = order.pricePerPackage != null && String(order.pricePerPackage).trim() !== ''
-                        ? parseNumberByCurrency(String(order.pricePerPackage), userCurrency)
-                        : (qty > 0 ? parseNumberByCurrency(String(order.totalSpend || '0'), userCurrency) / qty : null);
-                      const amount = derived ?? historical;
-                      return amount == null || !Number.isFinite(amount) ? '—' : formatCurrency(amount, userCurrency);
+                      if (liveItems.length) {
+                        const free = liveItems.reduce((sum, item) => sum + lineFreePieces(item), 0);
+                        return (
+                          <>
+                            {paidUnitSummary(liveItems)}
+                            <FreePiecesMark count={free} text={tBuyersProfile('freePieces', { count: String(free) })} />
+                          </>
+                        );
+                      }
+                      return (
+                        <>
+                          {order.totalOrders
+                            ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces')
+                            : order.totalOrders}
+                          <FreePiecesMark count={order.freeItems} text={tBuyersProfile('freePieces', { count: String(order.freeItems || 0) })} />
+                        </>
+                      );
                     })()}
                   </td>
                   <td className="py-4 px-4 text-[#0a61d7] font-semibold">
@@ -1228,7 +1293,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               </button>
             </div>
           </div>
-      </div>
+        </div>
       {/* Return History — accepted + completed returns only */}
       <div className="min-w-0 max-w-full bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-4">
@@ -1677,12 +1742,14 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
               <>
                 <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="rounded-lg bg-gray-50 p-3">
-                    <div className="text-xs text-gray-500">Order total</div>
+                    <div className="text-xs text-gray-500">{tBuyersProfile('orderModalTotalPrice')}</div>
                     <div className="mt-1 font-semibold text-[#0a61d7]">{formatCurrency(orderDetail.totalAmount, userCurrency)}</div>
                   </div>
                   <div className="rounded-lg bg-gray-50 p-3">
-                    <div className="text-xs text-gray-500">Shipping</div>
-                    <div className="mt-1 font-semibold text-black">{formatCurrency(orderDetail.shippingFee, userCurrency)}</div>
+                    <div className="text-xs text-gray-500">{tBuyersProfile('orderModalTotalPieces')}</div>
+                    <div className="mt-1 font-semibold text-black">
+                      {orderTotalPieces(orderDetail.orderItems)} {tBuyersProfile('orderModalPiecesUnit')}
+                    </div>
                   </div>
                 </div>
 
@@ -1730,7 +1797,10 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-3 py-3 text-black">{item.packageType || '—'}</td>
-                            <td className="whitespace-nowrap px-3 py-3 text-black">{item.packageQuantity}</td>
+                            <td className="whitespace-nowrap px-3 py-3 text-black">
+                              {item.packageQuantity}
+                              <FreePiecesMark count={lineFreePieces(item)} text={tBuyersProfile('freePieces', { count: String(lineFreePieces(item)) })} />
+                            </td>
                             <td className="whitespace-nowrap px-3 py-3 text-black">{item.piecesPerPackage}</td>
                             <td className="whitespace-nowrap px-3 py-3 text-black">{item.pricePerPackage != null ? formatCurrency(item.pricePerPackage, userCurrency) : '—'}</td>
                             <td className="whitespace-nowrap px-3 py-3 font-semibold text-[#0a61d7]">{formatCurrency(item.subtotal, userCurrency)}</td>

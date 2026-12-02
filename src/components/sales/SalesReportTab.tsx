@@ -11,14 +11,10 @@ import OfferPickerPagination from '@/components/offersincentivesdisc/OfferPicker
 import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { formatDateLong } from '@/utils/dateUtils';
 import { TABLE_PAGE_SIZE } from '@/utils/tablePagination';
+import type { AgentOrder } from '@/lib/sales/targetProgress';
+import SalesOrderDetailModal from './SalesOrderDetailModal';
 
-type SalesAgentOrderNode = {
-  orderId: string;
-  storeName: string;
-  orderStatus: string;
-  orderDate: string;
-  totalAmount: number;
-};
+type SalesAgentOrderNode = AgentOrder;
 
 interface SalesReportTabProps {
   formData: Partial<SalesAgent>;
@@ -36,6 +32,26 @@ const SALES_AGENT_ORDERS_QUERY = `
         orderStatus
         orderDate
         totalAmount
+        unitsSold
+        itemCount
+        stockLevels {
+          packageType
+          packageQuantity
+          piecesPerPackage
+          pieces
+        }
+        lines {
+          id
+          productName
+          productSku
+          variantName
+          image
+          packageType
+          packageQuantity
+          piecesPerPackage
+          pieces
+          subtotal
+        }
       }
       pagination {
         page
@@ -62,6 +78,7 @@ export default function SalesReportTab({
   const [ordersTotalPages, setOrdersTotalPages] = useState(1);
   const [ordersTotalCount, setOrdersTotalCount] = useState(0);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<AgentOrder | null>(null);
 
   useEffect(() => {
     onTabCompletion('report', true);
@@ -124,7 +141,7 @@ export default function SalesReportTab({
   }, [ordersPage, ordersSafePage]);
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       <SalesTarget
         formData={formData}
         onFormChange={onFormChange}
@@ -138,8 +155,8 @@ export default function SalesReportTab({
           <p className="text-sm text-gray-500">{tSalesReport('ordersSubtitle')}</p>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-[#e6e6e6]">
-          <table className="min-w-full text-xs">
+        <div className="w-full min-w-0 overflow-x-auto rounded-lg border border-[#e6e6e6]">
+          <table className="w-max min-w-full whitespace-nowrap text-xs">
             <thead className="bg-gray-100 text-gray-500 whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4 font-medium uppercase text-left">
@@ -181,8 +198,12 @@ export default function SalesReportTab({
                 </tr>
               ) : (
                 orders.map((order) => (
-                  <tr key={order.orderId} className="border-b border-gray-100">
-                    <td className="py-3 px-4 font-medium text-black">{order.orderId}</td>
+                  <tr
+                    key={order.orderId}
+                    className="cursor-pointer border-b border-gray-100 hover:bg-gray-50"
+                    onClick={() => setSelectedOrder(order)}
+                  >
+                    <td className="py-3 px-4 font-medium text-[#0a61d7]">{order.orderId}</td>
                     <td className="py-3 px-4 text-gray-700">{order.storeName}</td>
                     <td className="py-3 px-4 text-gray-700">{order.orderStatus}</td>
                     <td className="py-3 px-4 text-gray-700">{formatDateLong(order.orderDate)}</td>
@@ -247,6 +268,13 @@ export default function SalesReportTab({
           </div>
         )}
       </div>
+      {selectedOrder ? (
+        <SalesOrderDetailModal
+          order={selectedOrder}
+          currency={userCurrency}
+          onClose={() => setSelectedOrder(null)}
+        />
+      ) : null}
     </div>
   );
 }

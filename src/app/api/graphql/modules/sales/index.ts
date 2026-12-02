@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../common/prisma';
 import { sanitizePagination, buildPaginationInfo, parseMoney } from '../common/utils';
+import { linePieces, stockLevelsFromLines } from '@/lib/sales/orderPieces';
+import { calculateOrderItemPromotion } from '@/utils/promotionUtils';
 
 // Helper to safely access sales models with runtime validation
 const getSalesAgentModel = () => {
@@ -175,6 +177,29 @@ export const salesTypeDefs = /* GraphQL */ `
     buyerId: String!
     storeName: String!
     owner: String!
+    address: String!
+    avatar: String
+  }
+
+  type SalesAgentStockLevel {
+    packageType: String!
+    packageQuantity: Int!
+    piecesPerPackage: Int!
+    pieces: Int!
+  }
+
+  type SalesAgentOrderLine {
+    id: Int!
+    productName: String!
+    productSku: String
+    variantName: String
+    image: String
+    packageType: String!
+    packageQuantity: Int!
+    piecesPerPackage: Int!
+    pieces: Int!
+    freePieces: Int!
+    subtotal: Float!
   }
 
   type SalesAgentOrder {
@@ -185,6 +210,9 @@ export const salesTypeDefs = /* GraphQL */ `
     orderDate: String!
     totalAmount: Float!
     unitsSold: Int!
+    itemCount: Int!
+    stockLevels: [SalesAgentStockLevel!]!
+    lines: [SalesAgentOrderLine!]!
   }
 
   type SalesAgentOrderConnection {
@@ -435,6 +463,8 @@ type SalesAgentModel = {
     buyerId: string;
     storeName: string;
     owner: string;
+    address: string;
+    avatar: string | null;
   }>;
   fieldReports: Array<{
     id: string;
@@ -506,6 +536,8 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
       buyerId: buyer.buyerId,
       storeName: buyer.storeName ?? '',
       owner: buyer.owner ?? '',
+      address: buyer.address ?? '',
+      avatar: buyer.avatar ?? null,
     })),
     favoriteProducts: (agent.favoriteProducts || []).map((fp) => ({
       productId: fp.product.productId,
@@ -1097,25 +1129,72 @@ const fetchSalesAgentOrders = async (args: {
       take: safeLimit,
       orderBy: { orderDate: 'desc' },
       include: {
-        orderItemsRel: { select: { packageQuantity: true } },
+        orderItemsRel: {
+          select: {
+            id: true,
+            packageQuantity: true,
+            packageType: true,
+            piecesPerPackage: true,
+            subtotal: true,
+            productNameSnapshot: true,
+            productSkuSnapshot: true,
+            variantNameSnapshot: true,
+            productImageSnapshot: true,
+            promotionDetailsSnapshot: true,
+            moqSnapshot: true,
+            product: { select: { name: true, images: true } },
+          },
+        },
       },
     }),
     prisma.order.count({ where: whereClause }),
   ]);
 
   return {
-    nodes: orders.map((order) => ({
-      orderId: order.orderId,
-      buyerId: order.buyerId,
-      storeName: order.storeName,
-      orderStatus: order.orderStatus,
-      orderDate: order.orderDate.toISOString(),
-      totalAmount: parseMoney(order.totalAmount),
-      unitsSold: (order.orderItemsRel ?? []).reduce(
-        (sum, item) => sum + (item.packageQuantity ?? 0),
-        0,
-      ),
-    })),
+    nodes: orders.map((order) => {
+      const lines = (order.orderItemsRel ?? []).map((item) => {
+        const piecesPerPackage = item.piecesPerPackage && item.piecesPerPackage > 0 ? item.piecesPerPackage : 1;
+        const packageQuantity = item.packageQuantity ?? 0;
+        const freePieces = Math.max(
+          0,
+          calculateOrderItemPromotion(
+            item.promotionDetailsSnapshot,
+            packageQuantity,
+            piecesPerPackage,
+            item.moqSnapshot,
+          )?.freeQty || 0,
+        );
+        const image =
+          item.productImageSnapshot?.trim() ||
+          item.product?.images?.find((url) => typeof url === 'string' && url.trim()) ||
+          null;
+        return {
+          id: item.id,
+          productName: item.productNameSnapshot?.trim() || item.product?.name?.trim() || 'Product',
+          productSku: item.productSkuSnapshot ?? null,
+          variantName: item.variantNameSnapshot ?? null,
+          image,
+          packageType: item.packageType?.trim() || 'Piece',
+          packageQuantity,
+          piecesPerPackage,
+          pieces: linePieces(packageQuantity, piecesPerPackage),
+          freePieces,
+          subtotal: parseMoney(item.subtotal),
+        };
+      });
+      return {
+        orderId: order.orderId,
+        buyerId: order.buyerId,
+        storeName: order.storeName,
+        orderStatus: order.orderStatus,
+        orderDate: order.orderDate.toISOString(),
+        totalAmount: parseMoney(order.totalAmount),
+        unitsSold: lines.reduce((sum, line) => sum + line.pieces, 0),
+        itemCount: lines.length,
+        stockLevels: stockLevelsFromLines(lines),
+        lines,
+      };
+    }),
     pagination: buildPaginationInfo(safePage, safeLimit, totalCount),
   };
 };

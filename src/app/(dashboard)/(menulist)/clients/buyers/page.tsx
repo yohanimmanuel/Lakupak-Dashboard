@@ -60,7 +60,7 @@ function profileToTableRow(buyer: Buyer): BuyerTableRow {
     businessType: buyer.businessType,
     address: buyer.address,
     status: buyer.status,
-    totalOrders: Array.isArray(orderDetails) ? orderDetails.reduce((sum: number, o: OrderDetail) => sum + getBuyerOrderQuantity(o.totalOrders), 0).toString() : '0',
+    totalOrders: Array.isArray(orderDetails) ? String(orderDetails.length) : '0',
     totalSpend: totalSpend.toString(), // Return raw number as string, let BuyerTable format it
     outstanding: outstanding.toString(), // Return raw number as string, let BuyerTable format it
     lastVisit: logisticsLastVisit(buyer),

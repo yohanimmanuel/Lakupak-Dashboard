@@ -837,20 +837,20 @@ export async function refreshAssortmentOpportunities(distributorId: number) {
   const existingByKey = new Map(existing.map((row) => [`${row.buyerId}:${row.variantOptionId}`, row]));
   const toCreate: Prisma.AssortmentOpportunityCreateManyInput[] = [];
   const toUpdate: Array<{ id: string; data: ReturnType<typeof draftData>; status: string }> = [];
-  for (const draft of drafts) {
-    const key = `${draft.buyerId}:${draft.variantOptionId}`;
-    const current = existingByKey.get(key);
-    const data = draftData(distributorId, draft);
-    if (!current) {
+    for (const draft of drafts) {
+      const key = `${draft.buyerId}:${draft.variantOptionId}`;
+      const current = existingByKey.get(key);
+      const data = draftData(distributorId, draft);
+      if (!current) {
       toCreate.push({ ...data, status: 'open', generatedAt: now });
-    } else {
+      } else {
       toUpdate.push({
         id: current.id,
         data,
-        status: current.status === 'expired' ? 'open' : current.status,
-      });
+            status: current.status === 'expired' ? 'open' : current.status,
+        });
+      }
     }
-  }
 
   for (let index = 0; index < toCreate.length; index += 100) {
     const created = await prisma.assortmentOpportunity.createManyAndReturn({
@@ -874,9 +874,9 @@ export async function refreshAssortmentOpportunities(distributorId: number) {
     );
   }
 
-  const stale = existing.filter(
-    (row) => !keys.has(`${row.buyerId}:${row.variantOptionId}`) && (row.status === 'open' || row.status === 'reviewed'),
-  );
+    const stale = existing.filter(
+      (row) => !keys.has(`${row.buyerId}:${row.variantOptionId}`) && (row.status === 'open' || row.status === 'reviewed'),
+    );
   if (stale.length > 0) {
     await prisma.assortmentOpportunity.updateMany({
       where: { distributorId, id: { in: stale.map((row) => row.id) } },
@@ -888,19 +888,19 @@ export async function refreshAssortmentOpportunities(distributorId: number) {
   }
 
   await prisma.assortmentOpportunitySettings.upsert({
-    where: { distributorId },
-    create: {
-      distributorId,
-      lookbackDays: settings.lookbackDays,
-      defaultReorderDays: settings.defaultReorderDays,
-      minConfidence: settings.minConfidence,
-      minMatchScore: settings.minMatchScore,
-      minEvidenceSignals: settings.minEvidenceSignals,
-      matchWeights: settings.matchWeights,
-      priorityWeights: settings.priorityWeights,
-      lastRefreshedAt: now,
-    },
-    update: { lastRefreshedAt: now },
+      where: { distributorId },
+      create: {
+        distributorId,
+        lookbackDays: settings.lookbackDays,
+        defaultReorderDays: settings.defaultReorderDays,
+        minConfidence: settings.minConfidence,
+        minMatchScore: settings.minMatchScore,
+        minEvidenceSignals: settings.minEvidenceSignals,
+        matchWeights: settings.matchWeights,
+        priorityWeights: settings.priorityWeights,
+        lastRefreshedAt: now,
+      },
+      update: { lastRefreshedAt: now },
   });
 
   return { generated: drafts.length };
@@ -939,22 +939,22 @@ export async function getAssortmentOpportunity(distributorId: number, id: string
   assertOpportunityTenant(row.distributorId, distributorId);
   const [history, rates, buyer] = await Promise.all([
     prisma.orderItem.findMany({
-      where: {
-        OR: [{ variantOptionId: row.variantOptionId }, { productId: row.productId }],
-        order: { userId: distributorId, buyerId: row.buyerId, isDeleted: false },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 12,
-      select: {
-        productNameSnapshot: true,
-        variantNameSnapshot: true,
-        productSkuSnapshot: true,
-        packageQuantity: true,
-        unitPriceSnapshot: true,
-        pricePerPackage: true,
-        variantOptionId: true,
-        order: { select: { orderDate: true, orderStatus: true, orderId: true } },
-      },
+    where: {
+      OR: [{ variantOptionId: row.variantOptionId }, { productId: row.productId }],
+      order: { userId: distributorId, buyerId: row.buyerId, isDeleted: false },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 12,
+    select: {
+      productNameSnapshot: true,
+      variantNameSnapshot: true,
+      productSkuSnapshot: true,
+      packageQuantity: true,
+      unitPriceSnapshot: true,
+      pricePerPackage: true,
+      variantOptionId: true,
+      order: { select: { orderDate: true, orderStatus: true, orderId: true } },
+    },
     }),
     loadPortfolio(distributorId),
     prisma.buyer.findFirst({

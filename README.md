@@ -587,9 +587,9 @@ Do not commit secrets or production credentials.
 
 If the repository's Docker Compose configuration is ready, run:
 
-```bash
-docker compose up --build
-```
+   ```bash
+   docker compose up --build
+   ```
 
 ### 5. Verify Application Startup
 

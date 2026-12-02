@@ -508,7 +508,7 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
   const user = useUserStore(state => state.user);
   const { tSuppliersModal, tSuppliersProfile, tShared, tImport, translateStatus } = useClientsTranslations();
   const isEditMode = mode === 'edit';
-
+  
   // Get currency for display - safe to use on both server and client
   const userCurrency = user?.currency || getDefaultCurrency();
   const currencySymbol = getCurrencySymbol(userCurrency);
@@ -1447,13 +1447,13 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
       <div className="flex w-full min-w-0 flex-col overflow-visible rounded-lg border border-[#e6e6e6] bg-white">
         <div className="flex flex-col gap-3 border-b border-[#e6e6e6] p-4 @5xl/main:flex-row @5xl/main:items-center @5xl/main:justify-between">
           <div className="flex min-w-0 flex-col gap-3 @3xl/main:flex-row @3xl/main:items-center">
-            <Link
-              href={isEditMode && initialData?.supplierId ? `/clients/suppliers/details/${encodeURIComponent(initialData.supplierId)}` : '/clients/suppliers'}
+          <Link
+            href={isEditMode && initialData?.supplierId ? `/clients/suppliers/details/${encodeURIComponent(initialData.supplierId)}` : '/clients/suppliers'}
               className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-800 @3xl/main:w-auto @3xl/main:justify-start"
-            >
-              <ArrowLeft className="h-4 w-4" />
+          >
+            <ArrowLeft className="h-4 w-4" />
               {tSuppliersModal('back')}
-            </Link>
+          </Link>
             <h1 className="truncate text-2xl font-bold text-gray-900">
               {isEditMode ? tSuppliersModal('editTitle') : tSuppliersModal('addTitle')}
             </h1>
@@ -1677,7 +1677,7 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
             )}
             <div className="overflow-x-auto rounded-lg border border-gray-200">
                               <table className="min-w-full bg-white text-left text-xs font-medium">
-                  <thead>
+                <thead>
                     <tr className="whitespace-nowrap bg-gray-100 text-gray-500">
                       <th className="w-12 px-3 py-2">
                         <ImportSelectionCheckbox
@@ -1695,10 +1695,10 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                       <th className="px-3 py-2 font-medium uppercase">{tSuppliersProfile('purchaseValueCol')}</th>
                       <th className="px-3 py-2 font-medium uppercase">{tSuppliersProfile('lastSuppliedDateCol')}</th>
                       <th className="px-3 py-2 text-center font-medium uppercase">{tSuppliersModal('colUpdateStock')}</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
                     {historyRows.slice(historyPageStart, historyPageEnd).map((row, visibleIndex) => {
                       const idx = historyPageStart + visibleIndex;
                       const supplierChanged = isSupplierChangedReceipt(row);
@@ -1713,8 +1713,8 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                             checked={selectedHistoryRows.has(idx)}
                             onToggle={() => toggleHistoryRowSelection(idx)}
                             ariaLabel={tImport('selectRow', { index: idx + 1 })}
-                          />
-                        </td>
+                        />
+                      </td>
                         <td className="px-3 py-2 font-medium text-black">{idx + 1}</td>
                         <td className="px-3 py-2">
                           <SupplyMatchDropdown
@@ -1727,8 +1727,8 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                             searchPlaceholder={tSuppliersModal('searchProduct')}
                             onSelect={(productId) => handleHistoryProductSelect(idx, productId)}
                             disabled={false}
-                          />
-                        </td>
+                        />
+                      </td>
                         <td className="px-3 py-2">
                           <SupplyMatchDropdown
                             value={row.variantOptionId != null ? String(row.variantOptionId) : ''}
@@ -1779,8 +1779,8 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex min-w-[22rem] items-center gap-2">
-                            <ClientInput
-                              type="number"
+                        <ClientInput
+                          type="number"
                               fullWidth={false}
                               compact={false}
                               className="h-9 min-w-0 flex-1"
@@ -1800,29 +1800,29 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                               {Number(row.totalSupplied || 0).toLocaleString('en-US')} Pieces added
                             </span>
                           </div>
-                        </td>
+                      </td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center">
+                        <div className="flex items-center">
                             <span className="mr-2 text-xs font-medium text-gray-500">{currencySymbol}</span>
-                            <ClientInput
-                              fullWidth={false}
+                          <ClientInput
+                            fullWidth={false}
                               compact={false}
                               className="h-9 min-w-0 flex-1"
-                              value={row.totalValue || ''}
+                            value={row.totalValue || ''}
                               onChange={(totalValue) => handleHistoryChange(idx, 'totalValue', totalValue)}
-                              placeholder="0"
-                            />
-                          </div>
-                        </td>
+                            placeholder="0"
+                          />
+                        </div>
+                      </td>
                         <td className="px-3 py-2">
-                          <ClientInput
-                            type="date"
+                        <ClientInput
+                          type="date"
                             compact={false}
                             className="h-9"
                             value={row.lastSuppliedDate || ''}
                             onChange={(lastSuppliedDate) => handleHistoryChange(idx, 'lastSuppliedDate', lastSuppliedDate)}
-                          />
-                        </td>
+                        />
+                      </td>
                         <td className="px-3 py-2 text-center">
                           <button
                             type="button"
@@ -1895,12 +1895,12 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                               <Trash className="h-4 w-4" />
                             </button>
                           </div>
-                        </td>
-                      </tr>
+                      </td>
+                    </tr>
                       );
                     })}
-                  </tbody>
-                </table>
+                </tbody>
+              </table>
 
             </div>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -2066,23 +2066,23 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
         </form>
         <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
           <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-            <button
-              type="button"
+              <button 
+                type="button" 
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#084ba6] disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto"
-              onClick={handleSubmit}
+                onClick={handleSubmit} 
               disabled={saving || isSubmitting || isNavigating}
-            >
-              {saving ? (
-                <>
+              >
+                {saving ? (
+                  <>
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  {tSuppliersModal('saving')}
-                </>
-              ) : (
+                    {tSuppliersModal('saving')}
+                  </>
+                ) : (
                 <>
                   <Save className="h-4 w-4" />
                   {tSuppliersModal('save')}
                 </>
-              )}
+                )}
             </button>
           </div>
         </div>
