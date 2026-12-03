@@ -1,6 +1,6 @@
 ---
 title: Misi dan cerita
-description: Mengapa Lakupak ada: menghubungkan operasional distributor FMCG Indonesia, eksekusi penjualan, dan perdagangan B2B privat.
+description: "Mengapa Lakupak ada: menghubungkan operasional distributor FMCG Indonesia, eksekusi penjualan, dan perdagangan B2B privat."
 section: Tentang Lakupak
 module: about
 order: 1

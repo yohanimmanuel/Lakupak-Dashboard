@@ -1,6 +1,6 @@
 ---
 title: Mission and story
-description: Why Lakupak exists: to connect Indonesian FMCG distributor operations, sales execution, and private B2B commerce.
+description: "Why Lakupak exists: to connect Indonesian FMCG distributor operations, sales execution, and private B2B commerce."
 section: About Lakupak
 module: about
 order: 1
