@@ -652,9 +652,8 @@ export const fetchMarketplaceProducts = async (args: {
     }
   }
 
-  // Facets for "category pills"
-  // - When searching: show ALL categories, rank relevant ones on top (Shopee-style).
-  // - When not searching: keep it lightweight (top categories only).
+  // Facets for category pills. Every published product type is included so the
+  // home directory can hide categories that have nothing in this storefront.
   const facetProductTypes: Array<{ value: string; count: number }> = await (async () => {
     const isSearching = !!(search && search.trim());
 
@@ -665,7 +664,6 @@ export const fetchMarketplaceProducts = async (args: {
           where: whereClause,
           _count: { productType: true },
           orderBy: { _count: { productType: 'desc' } },
-          take: 12,
         })
         .then((rows) =>
           rows
