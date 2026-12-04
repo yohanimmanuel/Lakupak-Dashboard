@@ -1118,6 +1118,7 @@ model SalesAgent {
   updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
   
   team          SalesTeam?      @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamMemberships SalesTeamMember[]
   user          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   fieldReports  FieldReport[]
   salesTargets  SalesTarget[]
@@ -1157,8 +1158,25 @@ model SalesTeam {
   
   user          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   members       SalesAgent[]
+  memberships   SalesTeamMember[]
 
   @@index([userId])
+}
+
+/// A salesman can belong to more than one team. Removing a team only removes that membership.
+model SalesTeamMember {
+  id           String   @id @default(uuid())
+  salesTeamId  String
+  salesAgentId String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  team  SalesTeam  @relation(fields: [salesTeamId], references: [id], onDelete: Cascade)
+  agent SalesAgent @relation(fields: [salesAgentId], references: [id], onDelete: Cascade)
+
+  @@unique([salesTeamId, salesAgentId])
+  @@index([salesTeamId])
+  @@index([salesAgentId])
 }
 
 model FieldReport {

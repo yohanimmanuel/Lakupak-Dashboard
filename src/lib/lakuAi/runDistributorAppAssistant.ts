@@ -56,7 +56,22 @@ import {
 } from '@/lib/lakuAi/createDescribedOffer';
 import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
 import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
+import type { SalesAgentFormFill, SalesTeamFormFill } from '@/lib/lakuAi/salesFormFill';
+import {
+  messageCreatesSalesAgent,
+  messageContinuesSalesAgent,
+  messageCreatesSalesTeam,
+  resolveSalesAgentFillFromConversation,
+  resolveSalesTeamFill,
+  salesAgentFillReply,
+  salesAgentNameReply,
+  salesTeamFillReply,
+  salesTeamNameReply,
+  stripSalesJson,
+} from '@/lib/lakuAi/createDescribedSales';
+import { attachSalesAgentCatalog } from '@/lib/lakuAi/resolveSalesAgentAssignments';
 import { getAvailableCategories } from '@/utils/categoryUtils';
+import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
 export type DistributorAppChatMessage = {
   role: 'user' | 'assistant';
@@ -80,8 +95,65 @@ export type DistributorAppAssistantResult =
       productFills: ProductFormFill[];
       offerFill: OfferFormFill | null;
       offerFills: OfferFormFill[];
+      salesAgentFill: SalesAgentFormFill | null;
+      salesAgentFills: SalesAgentFormFill[];
+      salesTeamFill: SalesTeamFormFill | null;
+      salesTeamFills: SalesTeamFormFill[];
     }
   | { ok: false; error: string; code?: 'unauthorized' | 'not_configured' | 'bad_request' | 'upstream' };
+
+function isTransientDbError(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /connection terminated|ECONNRESET|ECONNREFUSED|Connection ended|server closed the connection|Client has encountered a connection error/i.test(
+    text,
+  );
+}
+
+async function loadAccountContext(
+  userId: number,
+  message: string,
+  history: DistributorAppChatMessage[] | undefined,
+): Promise<string> {
+  const run = () =>
+    buildDistributorAppAssistantContext(userId, {
+      includeAssortment: questionNeedsAssortmentFacts(message, history),
+    });
+  try {
+    return await run();
+  } catch (error) {
+    if (!isTransientDbError(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return await run();
+  }
+}
+
+function formOnlyResult(
+  reply: string,
+  fills?: Partial<Extract<DistributorAppAssistantResult, { ok: true }>>,
+): DistributorAppAssistantResult {
+  return {
+    ok: true,
+    reply,
+    model: 'form',
+    recipeId: null,
+    plan: null,
+    unavailable: false,
+    name: null,
+    description: null,
+    updates: [],
+    prospectFill: null,
+    prospectFills: [],
+    productFill: null,
+    productFills: [],
+    offerFill: null,
+    offerFills: [],
+    salesAgentFill: null,
+    salesAgentFills: [],
+    salesTeamFill: null,
+    salesTeamFills: [],
+    ...fills,
+  };
+}
 
 const AUTOMATION_RECIPES = [
   'low_stock: stock falls under its line, then replenish and notify the dashboard. The user picks the product and quantity on the canvas.',
@@ -186,6 +258,7 @@ export async function runDistributorAppAssistant(input: {
   locale?: string | null;
   onCanvas?: boolean;
   canvas?: WorkflowPlanStep[] | null;
+  onStatus?: (status: AssistantActivity) => void;
 }): Promise<DistributorAppAssistantResult> {
   const message = String(input.message ?? '').trim();
   if (!message) {
@@ -217,11 +290,29 @@ export async function runDistributorAppAssistant(input: {
           'Keep product names and order IDs as-is when useful. Do not include dashboard paths or URLs.',
         ].join(' ');
 
+  const salesHistory = (input.history ?? []).map((row) => ({ role: row.role, content: row.content }));
+  const salesTeamRequest = messageCreatesSalesTeam(message);
+  const salesAgentRequest =
+    !salesTeamRequest &&
+    (messageCreatesSalesAgent(message) || messageContinuesSalesAgent(message, salesHistory));
+  if (salesTeamRequest || salesAgentRequest) {
+    if (salesTeamRequest) {
+      const fill = resolveSalesTeamFill(message, message);
+      if (!fill) return formOnlyResult(salesTeamNameReply(locale));
+      input.onStatus?.('form');
+      return formOnlyResult(salesTeamFillReply(locale, fill), { salesTeamFill: fill, salesTeamFills: [fill] });
+    }
+    const draft = resolveSalesAgentFillFromConversation(message, salesHistory);
+    if (!draft) return formOnlyResult(salesAgentNameReply(locale));
+    input.onStatus?.('form');
+    const fill = await attachSalesAgentCatalog(input.userId, draft);
+    return formOnlyResult(salesAgentFillReply(locale, fill), { salesAgentFill: fill, salesAgentFills: [fill] });
+  }
+
   let accountContext = '';
+  input.onStatus?.('account');
   try {
-    accountContext = await buildDistributorAppAssistantContext(input.userId, {
-      includeAssortment: questionNeedsAssortmentFacts(message, input.history),
-    });
+    accountContext = await loadAccountContext(input.userId, message, input.history);
   } catch (e) {
     return {
       ok: false,
@@ -366,6 +457,17 @@ export async function runDistributorAppAssistant(input: {
     'EDIT AN EXISTING OFFER (fill form only — do not save):',
     'When the user asks to edit a specific offer or client rate, emit createOffer with offerName when they gave one, plus the product, the buyer, and the fields to change.',
     'The server finds that offer and opens it. Do not create a second offer. If several offers could match, ask which product and buyer, and do not emit createOffer.',
+    'CREATE OR UPDATE A SALES AGENT (fill form only — do not save):',
+    'When the user asks to create, add, or update a sales agent and a name is known, end with {"plan":null,"createSalesAgent":{"ready":true,"name":"Andi Pratama","username":"andipratama","email":"","phone":"","role":"Sales Manager","status":"active","territory":"Jakarta","sex":"","bio":""}}.',
+    'Use only details they gave. username may be a short lowercase form of the name when they did not give one. Never invent a password, email, or phone. status is active or inactive. sex is Male, Female, Other, Prefer not to say, or empty.',
+    'If they have not given a name, ask for the name only. Do not emit createSalesAgent.',
+    'Follow-up messages in that same create or update are still a sales-agent fill. Emit createSalesAgent again on that turn, including "yes, fill the form" and any new email, role, territory, username, phone, password, client, product, or target. Do not answer with only a written summary.',
+    'Clients are buyers already on this account. Products are published catalog products. "All products except X" means every published product except the named ones. A target needs a month and an amount they gave. Never invent a client, product, password, email, phone, or target amount.',
+    'After createSalesAgent, the server only prepares Fill form fields. Nothing is saved until they save the agent. Do not say the agent was created.',
+    'CREATE A SALES TEAM (fill form only — do not save):',
+    'When the user asks to create or add a sales team, end with {"plan":null,"createSalesTeam":{"ready":true,"name":"Jakarta","memberNames":["Andi Pratama"]}}.',
+    'name is the team or region name. memberNames are people they named, and only those people. Do not invent members. If the team name is missing, ask for it and do not emit createSalesTeam.',
+    'After createSalesTeam, the server only prepares Fill form fields. Nothing is saved until they save the team. Do not say the team was created.',
     'The JSON is removed before they see the reply. Do not mention it, tool calls, function calls, safety labels, or recipe ids.',
     'Name every step you keep, in order, in the reply: the trigger, then each app, Lakupak AI, action, condition, or end.',
     'When a current canvas is included, return the full plan after the edit. Keep every current step the user did not ask to remove.',
@@ -410,8 +512,9 @@ export async function runDistributorAppAssistant(input: {
   try {
     const recentText = [...history.map((row) => row.content), message].join('\n');
     const lookupProduct =
-      /\b(create|add|new|buat|tambah|bikin)\b/i.test(recentText) &&
+      /\b(create|add|new|buat|tambah(?:kan)?|bikin)\b/i.test(recentText) &&
       /\b(product|produk|variant|varian)\b/i.test(recentText);
+    input.onStatus?.(lookupProduct ? 'product_lookup' : 'model');
     const result = await chatWithOpenRouter({
       model: resolveLakuAgentProviderModel(undefined),
       messages: [
@@ -545,12 +648,14 @@ export async function runDistributorAppAssistant(input: {
     let prospectFills: ProspectFormFill[] = [];
     // Create / Places run in the sticky sidebar (and any non-canvas chat). Skip on the workflow canvas.
     if (createProspectInput && !input.onCanvas) {
+      input.onStatus?.('form');
       const created = await runCreateProspectFromAssistant(input.userId, locale, createProspectInput);
       prospectFill = created.prospectFill;
       prospectFills = created.prospectFills;
       const cleaned = stripCreateProspectJson(stripPlacesSearchJson(reply));
       reply = cleaned ? `${cleaned}\n\n${created.reply}` : created.reply;
     } else if (placesCriteria && !input.onCanvas) {
+      input.onStatus?.('places');
       const placesResult = await runPlacesProspecting(input.userId, {
         ...placesCriteria,
         // Listing/search never auto-saves. User saves from the prospect form.
@@ -563,32 +668,71 @@ export async function runDistributorAppAssistant(input: {
       const cleaned = stripPlacesSearchJson(stripCreateProspectJson(reply));
       reply = cleaned ? `${cleaned}\n\n${placesReply}` : placesReply;
     } else {
-      reply = stripCreateOfferJson(stripCreateProductJson(stripCreateProspectJson(stripPlacesSearchJson(reply))));
+      reply = stripSalesJson(
+        stripCreateOfferJson(stripCreateProductJson(stripCreateProspectJson(stripPlacesSearchJson(reply)))),
+      );
     }
 
     let productFill: ProductFormFill | null = null;
     let productFills: ProductFormFill[] = [];
     let offerFill: OfferFormFill | null = null;
     let offerFills: OfferFormFill[] = [];
+    let salesAgentFill: SalesAgentFormFill | null = null;
+    let salesAgentFills: SalesAgentFormFill[] = [];
+    let salesTeamFill: SalesTeamFormFill | null = null;
+    let salesTeamFills: SalesTeamFormFill[] = [];
     const historyRows = history.map((row) => ({ role: row.role, content: row.content }));
     const parsedProduct = !input.onCanvas ? parseCreateProductFromAssistant(raw) : null;
     const buyerEdit = !input.onCanvas && messageEditsBuyer(message, historyRows);
     const offerEdit = !input.onCanvas && !buyerEdit && messageEditsOffer(message, historyRows);
+    const salesTeamTurn = !input.onCanvas && messageCreatesSalesTeam(message);
+    const salesAgentTurn =
+      !input.onCanvas &&
+      !salesTeamTurn &&
+      (messageCreatesSalesAgent(message) || messageContinuesSalesAgent(message, historyRows));
     const productTurn =
       !input.onCanvas &&
       !buyerEdit &&
       !offerEdit &&
+      !salesTeamTurn &&
+      !salesAgentTurn &&
       (Boolean(parsedProduct) || messageNeedsProductFill(message, historyRows));
-    const describedOffer = !input.onCanvas && !productTurn ? parseCreateOfferFromAssistant(raw) : null;
+    const describedOffer =
+      !input.onCanvas && !productTurn && !salesTeamTurn && !salesAgentTurn
+        ? parseCreateOfferFromAssistant(raw)
+        : null;
     const userText = [...historyRows.filter((row) => row.role === 'user').map((row) => row.content), message].join('\n');
     if (buyerEdit) {
+      input.onStatus?.('form');
       const edited = await runEditBuyerFromAssistant(input.userId, locale, message);
       prospectFill = edited.prospectFill;
       prospectFills = edited.prospectFills;
       reply = edited.reply;
+    } else if (salesTeamTurn) {
+      const fill = resolveSalesTeamFill(raw, message);
+      if (!fill) {
+        reply = salesTeamNameReply(locale);
+      } else {
+        salesTeamFill = fill;
+        salesTeamFills = [fill];
+        reply = salesTeamFillReply(locale, fill);
+      }
+    } else if (salesAgentTurn) {
+      const draft = resolveSalesAgentFillFromConversation(message, historyRows, raw);
+      if (!draft) {
+        reply = salesAgentNameReply(locale);
+      } else {
+        input.onStatus?.('form');
+        const fill = await attachSalesAgentCatalog(input.userId, draft);
+        salesAgentFill = fill;
+        salesAgentFills = [fill];
+        reply = salesAgentFillReply(locale, fill);
+      }
     } else if (productTurn) {
+      input.onStatus?.('product_lookup');
       const resolved = await resolveDescribedProduct(input.userId, locale, historyRows, message, parsedProduct);
       if (resolved?.kind === 'fill') {
+        input.onStatus?.('form');
         const created = runCreateProductFromAssistant(locale, resolved.fill);
         productFill = created.productFill;
         productFills = created.productFills;
@@ -597,6 +741,7 @@ export async function runDistributorAppAssistant(input: {
         reply = editProductMissReply(locale, resolved.reason, resolved.choices);
       }
     } else if (offerEdit) {
+      input.onStatus?.('form');
       const located = await locateCatalogOffer(input.userId, message);
       if (!located.hit) {
         reply = editOfferMissReply(locale, located.choices.length ? 'many' : 'none', located.choices);
@@ -615,6 +760,7 @@ export async function runDistributorAppAssistant(input: {
       if (offerFillNeedsFollowUp(message, historyRows)) {
         reply = offerFollowUpReply(locale);
       } else {
+        input.onStatus?.('form');
         const created = await runCreateOfferFromAssistant(input.userId, locale, describedOffer, userText);
         offerFill = created.offerFill;
         offerFills = created.offerFills;
@@ -622,6 +768,7 @@ export async function runDistributorAppAssistant(input: {
       }
     }
 
+    reply = stripSalesJson(reply);
     if (!reply) {
       reply =
         locale === 'id'
@@ -644,6 +791,10 @@ export async function runDistributorAppAssistant(input: {
       productFills,
       offerFill,
       offerFills,
+      salesAgentFill,
+      salesAgentFills,
+      salesTeamFill,
+      salesTeamFills,
     };
   } catch (e) {
     const raw = e instanceof Error ? e.message : 'Upstream error';

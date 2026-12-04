@@ -224,47 +224,20 @@ export default function SalesTeamPage() {
   };
 
   const handleEditTeam = (team: SalesTeam) => {
-    const memberIds = new Set(team.memberIds);
     setSalesTeams((prev) =>
-      prev.map((existing) => {
-        if (existing.id === team.id) {
-          return { ...existing, name: team.name, memberIds: team.memberIds };
-        }
-        return {
-          ...existing,
-          memberIds: existing.memberIds.filter((id) => !memberIds.has(id)),
-        };
-      }),
-    );
-    setSalesAgents((prev) =>
-      prev.map((agent) => {
-        if (memberIds.has(agent.id)) {
-          return { ...agent, teamId: team.id, teamName: team.name };
-        }
-        if (agent.teamId === team.id) {
-          return { ...agent, teamId: undefined, teamName: undefined };
-        }
-        return agent;
-      }),
+      prev.map((existing) =>
+        existing.id === team.id
+          ? { ...existing, name: team.name, memberIds: team.memberIds }
+          : existing,
+      ),
     );
   };
 
   const handleCreateTeam = (team: Pick<SalesTeam, 'id' | 'name' | 'memberIds'>) => {
-    const memberIds = new Set(team.memberIds);
     setSalesTeams((prev) => [
       { id: team.id, name: team.name, memberIds: team.memberIds, members: [] },
-      ...prev.map((existing) => ({
-        ...existing,
-        memberIds: existing.memberIds.filter((id) => !memberIds.has(id)),
-      })),
+      ...prev,
     ]);
-    setSalesAgents((prev) =>
-      prev.map((agent) =>
-        memberIds.has(agent.id)
-          ? { ...agent, teamId: team.id, teamName: team.name }
-          : agent,
-      ),
-    );
   };
 
   const handleExport = () => {

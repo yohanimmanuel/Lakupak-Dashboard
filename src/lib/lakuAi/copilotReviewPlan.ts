@@ -18,6 +18,12 @@ import {
   sanitizeOfferFill,
   type OfferFormFill,
 } from '@/lib/lakuAi/offerFormFill';
+import {
+  sanitizeSalesAgentFill,
+  sanitizeSalesTeamFill,
+  type SalesAgentFormFill,
+  type SalesTeamFormFill,
+} from '@/lib/lakuAi/salesFormFill';
 
 const STORAGE_KEY = 'laku-ai-review-plan';
 const AI_MARK = '<!--laku-ai:';
@@ -88,6 +94,22 @@ function parseStoredOfferFills(value: unknown): OfferFormFill[] {
   return value.map((item) => sanitizeOfferFill(item as OfferFormFill)).slice(0, 3);
 }
 
+function parseStoredSalesAgentFills(value: unknown): SalesAgentFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => sanitizeSalesAgentFill(item as SalesAgentFormFill))
+    .filter((item): item is SalesAgentFormFill => Boolean(item))
+    .slice(0, 3);
+}
+
+function parseStoredSalesTeamFills(value: unknown): SalesTeamFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => sanitizeSalesTeamFill(item as SalesTeamFormFill))
+    .filter((item): item is SalesTeamFormFill => Boolean(item))
+    .slice(0, 3);
+}
+
 /** Keeps canvas + prospect actions on the saved reply so buttons survive history reload. */
 export function packCanvasReply(
   text: string,
@@ -95,17 +117,25 @@ export function packCanvasReply(
   prospectFills?: ProspectFormFill[] | null,
   productFills?: ProductFormFill[] | null,
   offerFills?: OfferFormFill[] | null,
+  salesAgentFills?: SalesAgentFormFill[] | null,
+  salesTeamFills?: SalesTeamFormFill[] | null,
 ): string {
   const visible = text.replace(MARKER_STRIP, '').trim();
   const fills = parseStoredFills(prospectFills ?? []);
   const products = parseStoredProductFills(productFills ?? []);
   const offers = parseStoredOfferFills(offerFills ?? []);
-  if (!edit && fills.length === 0 && products.length === 0 && offers.length === 0) return visible;
+  const agents = parseStoredSalesAgentFills(salesAgentFills ?? []);
+  const teams = parseStoredSalesTeamFills(salesTeamFills ?? []);
+  if (!edit && fills.length === 0 && products.length === 0 && offers.length === 0 && agents.length === 0 && teams.length === 0) {
+    return visible;
+  }
   return `${visible}\n\n${AI_MARK}${JSON.stringify({
     edit: edit ?? null,
     prospectFills: fills.length ? fills : null,
     productFills: products.length ? products : null,
     offerFills: offers.length ? offers : null,
+    salesAgentFills: agents.length ? agents : null,
+    salesTeamFills: teams.length ? teams : null,
   })}-->`;
 }
 
@@ -116,12 +146,16 @@ export function readCanvasReply(content: string): {
   prospectFills: ProspectFormFill[];
   productFills: ProductFormFill[];
   offerFills: OfferFormFill[];
+  salesAgentFills: SalesAgentFormFill[];
+  salesTeamFills: SalesTeamFormFill[];
 } {
   const withoutAiMarker = content.replace(MARKER_STRIP, '').trim();
   let edit: WorkflowCanvasEdit | null = null;
   let packedFills: ProspectFormFill[] = [];
   let packedProducts: ProductFormFill[] = [];
   let packedOffers: OfferFormFill[] = [];
+  let packedAgents: SalesAgentFormFill[] = [];
+  let packedTeams: SalesTeamFormFill[] = [];
 
   const aiMatch = content.match(/<!--laku-ai:([\s\S]*?)-->\s*$/);
   if (aiMatch) {
@@ -131,16 +165,22 @@ export function readCanvasReply(content: string): {
         prospectFills?: unknown;
         productFills?: unknown;
         offerFills?: unknown;
+        salesAgentFills?: unknown;
+        salesTeamFills?: unknown;
       };
       edit = parseStoredEdit(parsed.edit);
       packedFills = parseStoredFills(parsed.prospectFills);
       packedProducts = parseStoredProductFills(parsed.productFills);
       packedOffers = parseStoredOfferFills(parsed.offerFills);
+      packedAgents = parseStoredSalesAgentFills(parsed.salesAgentFills);
+      packedTeams = parseStoredSalesTeamFills(parsed.salesTeamFills);
     } catch {
       edit = null;
       packedFills = [];
       packedProducts = [];
       packedOffers = [];
+      packedAgents = [];
+      packedTeams = [];
     }
   } else {
     const canvasMatch = content.match(/<!--laku-canvas:([\s\S]*?)-->\s*$/);
@@ -166,6 +206,8 @@ export function readCanvasReply(content: string): {
     prospectFills,
     productFills,
     offerFills,
+    salesAgentFills: packedAgents,
+    salesTeamFills: packedTeams,
   };
 }
 

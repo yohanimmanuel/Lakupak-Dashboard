@@ -8,6 +8,11 @@ import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
+import {
+  PENDING_SALES_TEAM_FILL_EVENT,
+  readPendingSalesTeamFill,
+  takePendingSalesTeamFill,
+} from '@/lib/lakuAi/pendingSalesFill';
 
 export interface FavoriteProduct {
   productId: string;
@@ -207,6 +212,34 @@ export default function TeamList({
   };
 
   const agents = salesAgents;
+
+  useEffect(() => {
+    const applyPendingTeam = () => {
+      const pending = readPendingSalesTeamFill();
+      if (!pending) return;
+      if (pending.memberNames.length > 0 && agents.length === 0) return;
+      const taken = takePendingSalesTeamFill();
+      if (!taken) return;
+      const wanted = new Set(taken.memberNames.map((name) => name.trim().toLowerCase()).filter(Boolean));
+      const memberIds = agents
+        .filter((agent) => {
+          const agentName = agent.name.trim().toLowerCase();
+          return (
+            wanted.has(agentName) ||
+            [...wanted].some((name) => name.length >= 3 && (agentName.includes(name) || name.includes(agentName)))
+          );
+        })
+        .map((agent) => agent.id);
+      setSelectedTab('teams');
+      setEditingTeam(null);
+      setTeamName(taken.name);
+      setSelectedMemberIds(new Set(memberIds));
+      setShowTeamModal(true);
+    };
+    applyPendingTeam();
+    window.addEventListener(PENDING_SALES_TEAM_FILL_EVENT, applyPendingTeam);
+    return () => window.removeEventListener(PENDING_SALES_TEAM_FILL_EVENT, applyPendingTeam);
+  }, [agents]);
   const teams = getTeamsWithMembers(salesTeams);
 
   // Update indicator position when tab changes

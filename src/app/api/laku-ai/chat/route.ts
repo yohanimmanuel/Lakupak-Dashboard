@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runDistributorAppAssistant } from '@/lib/lakuAi/runDistributorAppAssistant';
 import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { assistantEventResponse, type AssistantStreamResult } from '@/lib/lakuAi/assistantStream';
+import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
 async function getSessionUserId(): Promise<number | null> {
   const { getServerSession } = await import('next-auth');
@@ -10,6 +12,40 @@ async function getSessionUserId(): Promise<number | null> {
   if (!raw) return null;
   const n = Number.parseInt(String(raw), 10);
   return Number.isFinite(n) ? n : null;
+}
+
+async function runChat(
+  userId: number,
+  message: string,
+  history: Array<{ role: 'user' | 'assistant'; content: string }>,
+  locale: string | null,
+  onStatus: (status: AssistantActivity) => void,
+): Promise<AssistantStreamResult | { error: string }> {
+  const result = await runDistributorAppAssistant({
+    userId,
+    message,
+    history,
+    locale,
+    onStatus,
+  });
+
+  if (!result.ok) return { error: result.error };
+
+  return {
+    reply: result.reply,
+    model: result.model,
+    recipeId: result.recipeId,
+    prospectFill: result.prospectFill,
+    prospectFills: result.prospectFills,
+    productFill: result.productFill,
+    productFills: result.productFills,
+    offerFill: result.offerFill,
+    offerFills: result.offerFills,
+    salesAgentFill: result.salesAgentFill,
+    salesAgentFills: result.salesAgentFills,
+    salesTeamFill: result.salesTeamFill,
+    salesTeamFills: result.salesTeamFills,
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -42,32 +78,9 @@ export async function POST(request: NextRequest) {
     })
     .filter(Boolean) as Array<{ role: 'user' | 'assistant'; content: string }>;
 
-  const result = await runDistributorAppAssistant({
-    userId,
-    message,
-    history,
-    locale,
-  });
-
-  if (!result.ok) {
-    const status =
-      result.code === 'bad_request'
-        ? 400
-        : result.code === 'not_configured'
-          ? 503
-          : 502;
-    return NextResponse.json({ error: result.error, code: result.code }, { status });
+  if (!message) {
+    return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
   }
 
-  return NextResponse.json({
-    reply: result.reply,
-    model: result.model,
-    recipeId: result.recipeId,
-    prospectFill: result.prospectFill,
-    prospectFills: result.prospectFills,
-    productFill: result.productFill,
-    productFills: result.productFills,
-    offerFill: result.offerFill,
-    offerFills: result.offerFills,
-  });
+  return assistantEventResponse((onStatus) => runChat(userId, message, history, locale, onStatus));
 }

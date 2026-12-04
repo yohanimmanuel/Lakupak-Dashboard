@@ -161,6 +161,13 @@ function parseVariantOptionIds(val: unknown): number[] {
 
 const salesAgentRelationInclude = {
   team: true,
+  teamMemberships: {
+    include: {
+      team: {
+        select: { id: true, name: true },
+      },
+    },
+  },
   fieldReports: true,
   salesTargets: true,
   clientAssignments: {
@@ -492,6 +499,12 @@ type SalesAgentModel = {
     id: string;
     name: string;
   } | null;
+  teamMemberships?: Array<{
+    team: {
+      id: string;
+      name: string;
+    };
+  }>;
   clientAssignments?: Array<{
     buyer: {
       buyerId: string;
@@ -547,7 +560,8 @@ type SalesTeamModel = {
   userId: number | null;
   createdAt: Date;
   updatedAt: Date;
-  members: SalesAgentModel[];
+  members?: SalesAgentModel[];
+  memberships?: Array<{ agent: SalesAgentModel }>;
 };
 
 const mapSalesAgent = (agent: SalesAgentModel) => {
@@ -565,7 +579,11 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
     bio: agent.bio,
     sex: agent.sex,
     teamId: agent.teamId,
-    teamName: agent.team?.name || undefined,
+    teamName:
+      (agent.teamMemberships || [])
+        .map((membership) => membership.team?.name)
+        .filter((name): name is string => Boolean(name))
+        .join(', ') || agent.team?.name || undefined,
     userId: agent.userId,
     assignedClients: (agent.clientAssignments || []).map((link) => ({
       buyerId: link.buyer.buyerId,
@@ -614,11 +632,12 @@ const mapSalesAgent = (agent: SalesAgentModel) => {
 };
 
 const mapSalesTeam = (team: SalesTeamModel) => {
+  const members = team.memberships?.map((membership) => membership.agent) ?? team.members ?? [];
   return {
     id: team.id,
     name: team.name,
-    memberIds: team.members.map((m) => m.id),
-    members: team.members.map((m) => mapSalesAgent(m)),
+    memberIds: members.map((member) => member.id),
+    members: members.map((member) => mapSalesAgent(member)),
     userId: team.userId,
     createdAt: team.createdAt.toISOString(),
     updatedAt: team.updatedAt.toISOString(),
@@ -648,6 +667,7 @@ const fetchSalesAgentsConnection = async (args: {
     role?: string;
     status?: string;
     teamId?: string | null;
+    teamMemberships?: { some: { salesTeamId: string } };
   } = { userId };
 
   if (search) {
@@ -668,7 +688,7 @@ const fetchSalesAgentsConnection = async (args: {
   }
 
   if (teamId) {
-    whereClause.teamId = teamId;
+    whereClause.teamMemberships = { some: { salesTeamId: teamId } };
   }
 
   const salesAgent = getSalesAgentModel();
@@ -733,8 +753,12 @@ const fetchSalesTeamsConnection = async (args: {
       take: safeLimit,
       orderBy: { createdAt: 'desc' },
       include: {
-        members: {
-          include: salesAgentRelationInclude,
+        memberships: {
+          include: {
+            agent: {
+              include: salesAgentRelationInclude,
+            },
+          },
         },
       },
     }),
@@ -757,8 +781,12 @@ const fetchSingleSalesTeam = async (args: { userId: number; id: string }) => {
       userId,
     },
     include: {
-      members: {
-        include: salesAgentRelationInclude,
+      memberships: {
+        include: {
+          agent: {
+            include: salesAgentRelationInclude,
+          },
+        },
       },
     },
   });
@@ -1297,19 +1325,15 @@ const createSalesTeam = async (args: {
       },
     });
 
-    // Update members to belong to this team
-    const salesAgentModel = (tx as unknown as Record<string, unknown>).salesAgent;
-    if (!salesAgentModel || typeof salesAgentModel !== 'object' || !('updateMany' in salesAgentModel)) {
-      throw new Error('SalesAgent model not available in transaction. Please run: npx prisma generate and restart the server.');
+    const membershipModel = (tx as unknown as Record<string, unknown>).salesTeamMember;
+    if (!membershipModel || typeof membershipModel !== 'object' || !('createMany' in membershipModel)) {
+      throw new Error('SalesTeamMember model not available. Please run: npx prisma generate and restart the server.');
     }
-    await (salesAgentModel as { updateMany: (args: unknown) => Promise<{ count: number }> }).updateMany({
-      where: {
-        id: { in: input.memberIds },
-        userId,
-      },
-      data: {
-        teamId: createdTeam.id,
-      },
+    await (membershipModel as { createMany: (args: unknown) => Promise<{ count: number }> }).createMany({
+      data: input.memberIds.map((salesAgentId) => ({
+        salesTeamId: createdTeam.id,
+        salesAgentId,
+      })),
     });
 
     return createdTeam;
@@ -1359,18 +1383,18 @@ const updateSalesTeam = async (args: {
 
     // Update members if provided
     if (input.memberIds !== undefined) {
-      // Remove all current members from this team
-      await (tx as unknown as { salesAgent: { updateMany: (args: unknown) => Promise<{ count: number }> } }).salesAgent.updateMany({
-        where: {
-          teamId: input.id,
-          userId,
-        },
-        data: {
-          teamId: null,
-        },
+      const membershipModel = (tx as unknown as Record<string, unknown>).salesTeamMember;
+      if (!membershipModel || typeof membershipModel !== 'object' || !('deleteMany' in membershipModel)) {
+        throw new Error('SalesTeamMember model not available. Please run: npx prisma generate and restart the server.');
+      }
+      const memberships = membershipModel as {
+        deleteMany: (args: unknown) => Promise<{ count: number }>;
+        createMany: (args: unknown) => Promise<{ count: number }>;
+      };
+      await memberships.deleteMany({
+        where: { salesTeamId: input.id },
       });
 
-      // Verify all new member IDs exist and belong to the user
       if (input.memberIds && input.memberIds.length > 0) {
         const members = await (tx as unknown as { salesAgent: { findMany: (args: unknown) => Promise<SalesAgentModel[]> } }).salesAgent.findMany({
           where: {
@@ -1383,15 +1407,11 @@ const updateSalesTeam = async (args: {
           throw new Error('One or more member IDs are invalid or do not belong to you');
         }
 
-        // Add new members to this team
-        await (tx as unknown as { salesAgent: { updateMany: (args: unknown) => Promise<{ count: number }> } }).salesAgent.updateMany({
-          where: {
-            id: { in: input.memberIds },
-            userId,
-          },
-          data: {
-            teamId: input.id,
-          },
+        await memberships.createMany({
+          data: input.memberIds.map((salesAgentId) => ({
+            salesTeamId: input.id,
+            salesAgentId,
+          })),
         });
       }
     }
@@ -1403,12 +1423,12 @@ const updateSalesTeam = async (args: {
   let savedMemberIds = input.memberIds ?? null;
   if (!savedMemberIds) {
     const members = await (prisma as unknown as {
-      salesAgent: { findMany: (args: unknown) => Promise<Array<{ id: string }>> };
-    }).salesAgent.findMany({
-      where: { teamId: existingTeam.id, userId },
-      select: { id: true },
+      salesTeamMember: { findMany: (args: unknown) => Promise<Array<{ salesAgentId: string }>> };
+    }).salesTeamMember.findMany({
+      where: { salesTeamId: existingTeam.id },
+      select: { salesAgentId: true },
     });
-    savedMemberIds = members.map((member) => member.id);
+    savedMemberIds = members.map((member) => member.salesAgentId);
   }
 
   return {
@@ -1432,7 +1452,11 @@ const deleteSalesTeam = async (args: { userId: number; id: string }) => {
       userId,
     },
     include: {
-      members: true,
+      memberships: {
+        include: {
+          agent: true,
+        },
+      },
     },
   });
 
@@ -1441,22 +1465,6 @@ const deleteSalesTeam = async (args: { userId: number; id: string }) => {
   }
 
   await prisma.$transaction(async (tx) => {
-    // Remove all members from this team
-    const salesAgentModel = (tx as unknown as Record<string, unknown>).salesAgent;
-    if (!salesAgentModel || typeof salesAgentModel !== 'object' || !('updateMany' in salesAgentModel)) {
-      throw new Error('SalesAgent model not available in transaction. Please run: npx prisma generate and restart the server.');
-    }
-    await (salesAgentModel as { updateMany: (args: unknown) => Promise<{ count: number }> }).updateMany({
-      where: {
-        teamId: id,
-        userId,
-      },
-      data: {
-        teamId: null,
-      },
-    });
-
-    // Delete the team
     const salesTeamModel = (tx as unknown as Record<string, unknown>).salesTeam;
     if (!salesTeamModel || typeof salesTeamModel !== 'object' || !('delete' in salesTeamModel)) {
       throw new Error('SalesTeam model not available in transaction. Please run: npx prisma generate and restart the server.');

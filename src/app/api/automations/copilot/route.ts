@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runDistributorAppAssistant } from '@/lib/lakuAi/runDistributorAppAssistant';
 import { validateWorkflowPlan } from '@/lib/lakuAi/workflowPlan';
 import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { assistantEventResponse } from '@/lib/lakuAi/assistantStream';
 
 async function getSessionUserId(): Promise<number | null> {
   const { getServerSession } = await import('next-auth');
@@ -42,33 +43,37 @@ export async function POST(request: NextRequest) {
     })
     .filter((row): row is { role: 'user' | 'assistant'; content: string } => Boolean(row));
 
-  const result = await runDistributorAppAssistant({
-    userId,
-    message,
-    history,
-    locale,
-    onCanvas: record.onCanvas === true,
-    canvas: validateWorkflowPlan(record.canvas),
-  });
-  if (!result.ok) {
-    const status = result.code === 'bad_request' ? 400 : result.code === 'not_configured' ? 503 : 502;
-    return NextResponse.json({ error: result.error, code: result.code }, { status });
-  }
-  return NextResponse.json({
-    reply: result.reply,
-    recipeId: result.recipeId,
-    plan: result.plan,
-    unavailable: result.unavailable,
-    name: result.name,
-    description: result.description,
-    updates: result.updates,
-    prospectFill: result.prospectFill,
-    prospectFills: result.prospectFills,
-    productFill: result.productFill,
-    productFills: result.productFills,
-    offerFill: result.offerFill,
-    offerFills: result.offerFills,
-    model: result.model,
-    source: 'model',
+  return assistantEventResponse(async (onStatus) => {
+    const result = await runDistributorAppAssistant({
+      userId,
+      message,
+      history,
+      locale,
+      onCanvas: record.onCanvas === true,
+      canvas: validateWorkflowPlan(record.canvas),
+      onStatus,
+    });
+    if (!result.ok) return { error: result.error };
+    return {
+      reply: result.reply,
+      recipeId: result.recipeId,
+      plan: result.plan,
+      unavailable: result.unavailable,
+      name: result.name,
+      description: result.description,
+      updates: result.updates,
+      prospectFill: result.prospectFill,
+      prospectFills: result.prospectFills,
+      productFill: result.productFill,
+      productFills: result.productFills,
+      offerFill: result.offerFill,
+      offerFills: result.offerFills,
+      salesAgentFill: result.salesAgentFill,
+      salesAgentFills: result.salesAgentFills,
+      salesTeamFill: result.salesTeamFill,
+      salesTeamFills: result.salesTeamFills,
+      model: result.model,
+      source: 'model',
+    };
   });
 }

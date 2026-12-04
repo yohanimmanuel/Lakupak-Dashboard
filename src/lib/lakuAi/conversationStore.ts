@@ -13,13 +13,28 @@ const CONTENT_LIMIT = 20000;
 function clipStoredContent(content: string): string {
   const trimmed = content.trim();
   if (trimmed.length <= CONTENT_LIMIT) return trimmed;
-  const { text, edit, prospectFills, productFills, offerFills } = readCanvasReply(trimmed);
-  if (!edit && prospectFills.length === 0 && productFills.length === 0 && offerFills.length === 0) {
+  const { text, edit, prospectFills, productFills, offerFills, salesAgentFills, salesTeamFills } = readCanvasReply(trimmed);
+  if (
+    !edit &&
+    prospectFills.length === 0 &&
+    productFills.length === 0 &&
+    offerFills.length === 0 &&
+    salesAgentFills.length === 0 &&
+    salesTeamFills.length === 0
+  ) {
     return text.slice(0, CONTENT_LIMIT);
   }
-  const markerLength = packCanvasReply('', edit, prospectFills, productFills, offerFills).length;
+  const markerLength = packCanvasReply('', edit, prospectFills, productFills, offerFills, salesAgentFills, salesTeamFills).length;
   if (markerLength > CONTENT_LIMIT) return text.slice(0, CONTENT_LIMIT);
-  return packCanvasReply(text.slice(0, CONTENT_LIMIT - markerLength), edit, prospectFills, productFills, offerFills);
+  return packCanvasReply(
+    text.slice(0, CONTENT_LIMIT - markerLength),
+    edit,
+    prospectFills,
+    productFills,
+    offerFills,
+    salesAgentFills,
+    salesTeamFills,
+  );
 }
 
 function cleanTurns(turns: StoredTurn[]): StoredTurn[] {

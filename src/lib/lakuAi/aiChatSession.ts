@@ -6,6 +6,11 @@ export type AiChatMessage = {
   content: string;
   /** Set when this reply drafted a catalog workflow. The canvas link uses it. */
   recipeId?: string | null;
+  productFills?: unknown;
+  prospectFills?: unknown;
+  offerFills?: unknown;
+  salesAgentFills?: unknown;
+  salesTeamFills?: unknown;
 };
 
 export type AiChatSession = {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { ChevronRight, Maximize2, Minimize2, Package, Send, /* Sparkles, */ Truck, TrendingUp, X } from 'lucide-react';
 import Image from 'next/image';
@@ -8,6 +9,16 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useUserStore } from '@/store/userStore';
 import { AiChatMarkdown } from '@/components/AiChatMarkdown';
+import { assistantActivityLabel, type AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
+import { readAssistantStream } from '@/lib/lakuAi/assistantStream';
+import { writePendingProductFill } from '@/lib/lakuAi/pendingProductFill';
+import { writePendingProspectFill } from '@/lib/lakuAi/pendingProspectFill';
+import { writePendingOfferFill } from '@/lib/lakuAi/pendingOfferFill';
+import { writePendingSalesAgentFill, writePendingSalesTeamFill } from '@/lib/lakuAi/pendingSalesFill';
+import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
+import type { ProspectFormFill } from '@/lib/salesJobs/prospectFormFill';
+import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
+import type { SalesAgentFormFill, SalesTeamFormFill } from '@/lib/lakuAi/salesFormFill';
 import { copilotRecipeById } from '@/lib/automations/copilotRecipes';
 import {
   beginAiChatSend,
@@ -41,6 +52,66 @@ function isHomeSession(session: { onlyWelcome: boolean; messages: ChatMessage[] 
 
 const PANEL_MOTION_MS = 220;
 
+function asList<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+function NavbarFillActions({
+  message,
+  label,
+  onOpenProduct,
+  onOpenProspect,
+  onOpenOffer,
+  onOpenSalesAgent,
+  onOpenSalesTeam,
+}: {
+  message: ChatMessage;
+  label: string;
+  onOpenProduct: (fill: ProductFormFill) => void;
+  onOpenProspect: (fill: ProspectFormFill) => void;
+  onOpenOffer: (fill: OfferFormFill) => void;
+  onOpenSalesAgent: (fill: SalesAgentFormFill) => void;
+  onOpenSalesTeam: (fill: SalesTeamFormFill) => void;
+}) {
+  const products = asList<ProductFormFill>(message.productFills);
+  const prospects = asList<ProspectFormFill>(message.prospectFills);
+  const offers = asList<OfferFormFill>(message.offerFills);
+  const agents = asList<SalesAgentFormFill>(message.salesAgentFills);
+  const teams = asList<SalesTeamFormFill>(message.salesTeamFills);
+  const rows = [
+    ...products.map((fill) => ({ key: `product-${fill.name}`, title: fill.name, run: () => onOpenProduct(fill) })),
+    ...prospects.map((fill) => ({
+      key: `buyer-${fill.storeName || fill.name}`,
+      title: fill.storeName || fill.name,
+      run: () => onOpenProspect(fill),
+    })),
+    ...offers.map((fill) => ({
+      key: `offer-${fill.offerName}`,
+      title: fill.offerName || fill.buyerStoreName || label,
+      run: () => onOpenOffer(fill),
+    })),
+    ...agents.map((fill) => ({ key: `agent-${fill.name}`, title: fill.name, run: () => onOpenSalesAgent(fill) })),
+    ...teams.map((fill) => ({ key: `team-${fill.name}`, title: fill.name, run: () => onOpenSalesTeam(fill) })),
+  ].filter((row) => row.title);
+  if (!rows.length) return null;
+  return (
+    <div className="mt-2 space-y-2">
+      {rows.map((row) => (
+        <div key={row.key} className="rounded-lg border border-[#e6e6e6] bg-white px-2.5 py-2">
+          <p className="text-xs font-semibold text-black">{row.title}</p>
+          <button
+            type="button"
+            className="mt-2 rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-1.5 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
+            onClick={row.run}
+          >
+            {label}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function NavbarAiAgentPanel({
   panelId,
   open = true,
@@ -53,7 +124,10 @@ export function NavbarAiAgentPanel({
   onExitedAction?: () => void;
 }) {
   const tNavbar = useTranslations('dashboard.navbar');
+  const tCopilot = useTranslations('dashboard.automation.copilot');
   const locale = useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
   const user = useUserStore((s) => s.user);
   const userKey = sessionUserKey(user?.id);
   const displayName = user?.firstName?.trim() || '';
@@ -66,6 +140,7 @@ export function NavbarAiAgentPanel({
   );
   const [input, setInput] = useState(() => restored?.input ?? '');
   const [sending, setSending] = useState(() => isAiChatSending(userKey));
+  const [activity, setActivity] = useState<AssistantActivity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -79,6 +154,7 @@ export function NavbarAiAgentPanel({
   messagesRef.current = messages;
 
   const showHome = !sending && isHomeSession({ onlyWelcome: onlyWelcomeRef.current, messages });
+  const activityLabel = activity ? assistantActivityLabel(activity, locale) : '';
 
   const quickOptions = useMemo(
     () => ({
@@ -299,6 +375,7 @@ export function NavbarAiAgentPanel({
       setMessages(messagesWithUser);
       setInput('');
       setSending(true);
+      setActivity(null);
       setError(null);
       saveAiChatSessionIfCurrent(generation, {
         userKey,
@@ -323,23 +400,48 @@ export function NavbarAiAgentPanel({
           });
           if (!isAiChatSessionGenerationCurrent(generation)) return;
 
-          const payload = (await res.json().catch(() => null)) as
-            | { reply?: string; error?: string; recipeId?: string | null }
-            | null;
-          if (!isAiChatSessionGenerationCurrent(generation)) return;
-
           if (!res.ok) {
+            const payload = (await res.json().catch(() => null)) as { error?: string } | null;
             throw new Error(payload?.error || tNavbar('aiAgentError'));
           }
-          const reply = String(payload?.reply ?? '').trim();
+          const payload = (await readAssistantStream(res, (status) => {
+            if (mountedRef.current && isAiChatSessionGenerationCurrent(generation)) setActivity(status);
+          })) as {
+                reply?: string;
+                error?: string;
+                recipeId?: string | null;
+                productFills?: ProductFormFill[] | null;
+                productFill?: ProductFormFill | null;
+                prospectFills?: ProspectFormFill[] | null;
+                prospectFill?: ProspectFormFill | null;
+                offerFills?: OfferFormFill[] | null;
+                offerFill?: OfferFormFill | null;
+                salesAgentFills?: SalesAgentFormFill[] | null;
+                salesAgentFill?: SalesAgentFormFill | null;
+                salesTeamFills?: SalesTeamFormFill[] | null;
+                salesTeamFill?: SalesTeamFormFill | null;
+              };
+          if (!isAiChatSessionGenerationCurrent(generation)) return;
+
+          const reply = String(payload.reply ?? '').trim();
           if (!reply) throw new Error(tNavbar('aiAgentError'));
 
           const recipe = payload?.recipeId ? copilotRecipeById(payload.recipeId) : null;
+          const listOf = <T,>(many: T[] | null | undefined, one: T | null | undefined): T[] | undefined => {
+            if (many?.length) return many;
+            if (one) return [one];
+            return undefined;
+          };
           const assistantMsg: ChatMessage = {
             id: newId(),
             role: 'assistant',
             content: reply,
             recipeId: recipe?.kind === 'workflow' ? recipe.id : null,
+            productFills: listOf(payload?.productFills, payload?.productFill),
+            prospectFills: listOf(payload?.prospectFills, payload?.prospectFill),
+            offerFills: listOf(payload?.offerFills, payload?.offerFill),
+            salesAgentFills: listOf(payload?.salesAgentFills, payload?.salesAgentFill),
+            salesTeamFills: listOf(payload?.salesTeamFills, payload?.salesTeamFill),
           };
           const latest = loadAiChatSession(userKey);
           const baseMessages = latest?.messages ?? messagesWithUser;
@@ -576,6 +678,49 @@ export function NavbarAiAgentPanel({
                         </Link>
                       ) : null}
                       */}
+                      <NavbarFillActions
+                        message={m}
+                        label={tCopilot('applyProspectFields')}
+                        onOpenProduct={(fill) => {
+                          writePendingProductFill(fill);
+                          onCloseAction();
+                          router.push(
+                            fill.existingProductCode
+                              ? `/products/list/edit/${encodeURIComponent(fill.existingProductCode)}`
+                              : '/products/list/add',
+                          );
+                        }}
+                        onOpenProspect={(fill) => {
+                          writePendingProspectFill(fill);
+                          onCloseAction();
+                          router.push(
+                            fill.buyerId
+                              ? `/clients/buyers/edit/${encodeURIComponent(fill.buyerId)}`
+                              : '/clients/buyers/add',
+                          );
+                        }}
+                        onOpenOffer={(fill) => {
+                          writePendingOfferFill(fill);
+                          onCloseAction();
+                          router.push(
+                            fill.existingOfferId
+                              ? `/offers/rates/details?id=${encodeURIComponent(fill.existingOfferId)}`
+                              : '/offers/rates/new',
+                          );
+                        }}
+                        onOpenSalesAgent={(fill) => {
+                          writePendingSalesAgentFill(fill);
+                          onCloseAction();
+                          if (pathname !== '/sales/team/create' && !pathname?.startsWith('/sales/team/edit')) {
+                            router.push('/sales/team/create');
+                          }
+                        }}
+                        onOpenSalesTeam={(fill) => {
+                          writePendingSalesTeamFill(fill);
+                          onCloseAction();
+                          router.push('/sales/team');
+                        }}
+                      />
                     </>
                   ) : (
                     m.content
@@ -583,23 +728,16 @@ export function NavbarAiAgentPanel({
                 </div>
               </div>
             ))}
-            {sending && (
+            {sending && activityLabel ? (
               <div className="flex justify-start">
                 <div
-                  className={`rounded-2xl rounded-bl-md bg-gray-100 px-3 py-2 ${bubbleText} text-gray-500 animate-pulse`}
+                  className={`rounded-2xl rounded-bl-md bg-gray-100 px-3 py-2 ${bubbleText} text-[#0a61d7]`}
                   aria-live="polite"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>{tNavbar('aiAgentThinking')}</span>
-                    <span className="inline-flex gap-0.5" aria-hidden>
-                      <span className="h-1 w-1 rounded-full bg-gray-400 animate-pulse [animation-delay:0ms]" />
-                      <span className="h-1 w-1 rounded-full bg-gray-400 animate-pulse [animation-delay:150ms]" />
-                      <span className="h-1 w-1 rounded-full bg-gray-400 animate-pulse [animation-delay:300ms]" />
-                    </span>
-                  </span>
+                  <span>{activityLabel}…</span>
                 </div>
               </div>
-            )}
+            ) : null}
             {error && !sending && (
               <div className="flex justify-start">
                 <div

@@ -12,6 +12,12 @@ import { useUserStore } from '@/store/userStore';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
 import { SkeletonWizardPage } from '@/components/skeleton/SkeletonWizardPage';
+import type { SalesAgentFormFill } from '@/lib/lakuAi/salesFormFill';
+import {
+  PENDING_SALES_AGENT_FILL_EVENT,
+  readPendingSalesAgentFill,
+  takePendingSalesAgentFill,
+} from '@/lib/lakuAi/pendingSalesFill';
 
 type TabId = 'profile' | 'products' | 'clients' | 'report';
 
@@ -191,6 +197,70 @@ export default function EditSalesAgentPage() {
   const handleFormChange = useCallback((updates: Partial<SalesAgent>) => {
     setFormData(prev => ({ ...prev, ...updates }));
   }, []);
+
+  const applyAgentFill = useCallback((fill: SalesAgentFormFill) => {
+    setFormData((prev) => ({
+      ...prev,
+      name: fill.name || prev.name,
+      username: fill.username || prev.username,
+      ...(fill.password ? { password: fill.password } : {}),
+      email: fill.email || prev.email,
+      phone: fill.phone || prev.phone,
+      role: fill.role || prev.role,
+      status: fill.status || prev.status || 'active',
+      territory: fill.territory || prev.territory,
+      sex: fill.sex || prev.sex,
+      bio: fill.bio || prev.bio,
+      ...(fill.products.length
+        ? {
+            productAssignments: fill.products.map((product) => ({
+              productId: product.productId,
+              productDbId: product.productDbId,
+              name: product.name,
+              variantScope: product.variantScope,
+              variantOptionIds: product.variantOptionIds,
+            })),
+          }
+        : {}),
+      ...(fill.clients.length
+        ? {
+            assignedBuyerIds: fill.clients.map((client) => client.buyerId),
+            assignedClients: fill.clients.map((client) => ({
+              buyerId: client.buyerId,
+              storeName: client.storeName,
+              owner: client.owner,
+            })),
+          }
+        : {}),
+      ...(fill.targets.length
+        ? {
+            salesTargets: fill.targets.map((target) => ({
+              period: target.period,
+              goal: target.goal,
+              achieved: 0,
+              unitsSold: 0,
+            })),
+          }
+        : {}),
+    }));
+    if (fill.openTab) setActiveTab(fill.openTab);
+    else if (fill.products.length) setActiveTab('products');
+    else if (fill.clients.length) setActiveTab('clients');
+    else if (fill.targets.length) setActiveTab('report');
+  }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const applyPending = () => {
+      const pending = readPendingSalesAgentFill();
+      if (!pending) return;
+      const taken = takePendingSalesAgentFill();
+      if (taken) applyAgentFill(taken);
+    };
+    applyPending();
+    window.addEventListener(PENDING_SALES_AGENT_FILL_EVENT, applyPending);
+    return () => window.removeEventListener(PENDING_SALES_AGENT_FILL_EVENT, applyPending);
+  }, [applyAgentFill, loading]);
 
   const handleTabCompletion = useCallback((_tabId: TabId, _isComplete: boolean) => {}, []);
 
