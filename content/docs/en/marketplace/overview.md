@@ -6,7 +6,7 @@ module: marketplace
 order: 30
 ---
 
-**Lakupak Marketplace** is the buyer-facing mobile app (Expo/React Native) for discovering a distributor's private catalog, placing B2B orders, and tracking fulfillment. It connects to the same Lakupak API environment as the distributor Dashboard.
+**Lakupak Marketplace** is the buyer-facing mobile app for discovering a distributor's private catalog, placing B2B orders, and tracking fulfillment. It connects to the same Lakupak API environment as the distributor Dashboard.
 
 Access is **authorised and closed**: buyers sign in with a valid distributor **referral / membership code** (or an existing membership). Guests do not browse an open multi-distributor catalog. Each session is scoped to that distributor's storefront.
 

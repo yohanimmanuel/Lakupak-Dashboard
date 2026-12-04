@@ -6,7 +6,7 @@ module: marketplace
 order: 30
 ---
 
-**Lakupak Marketplace** adalah aplikasi mobile pembeli (Expo/React Native) untuk menemukan katalog privat satu distributor, memesan B2B, dan melacak pengiriman. Terhubung ke lingkungan API Lakupak yang sama dengan Dashboard distributor.
+**Lakupak Marketplace** adalah aplikasi mobile pembeli untuk menemukan katalog privat satu distributor, memesan B2B, dan melacak pengiriman. Terhubung ke lingkungan API Lakupak yang sama dengan Dashboard distributor.
 
 Akses **terotorisasi dan tertutup**: pembeli masuk dengan **kode referral / keanggotaan** distributor yang valid (atau keanggotaan yang sudah ada). Tamu tidak menjelajah katalog multi-distributor terbuka. Setiap sesi dibatasi pada storefront distributor itu.
 
