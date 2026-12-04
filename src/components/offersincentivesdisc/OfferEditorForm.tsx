@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { takePendingCampaignFill } from '@/lib/lakuAi/pendingCampaignFill';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, Check, CheckCircle, ChevronDown, ImagePlus, Loader2, Upload, X } from 'lucide-react';
 import { uploadToCloudinaryDirect } from '@/utils/cloudinaryDirect';
@@ -101,6 +102,13 @@ export default function OfferEditorForm({
   const discountMenuRef = useRef<HTMLDivElement>(null);
   const customBannerFileRef = useRef<HTMLInputElement>(null);
   const [uploadingCustomBanner, setUploadingCustomBanner] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'create') return;
+    const fill = takePendingCampaignFill();
+    if (!fill) return;
+    setValues((current) => ({ ...current, ...fill }));
+  }, [mode]);
 
   useEffect(() => {
     if (initial) {
