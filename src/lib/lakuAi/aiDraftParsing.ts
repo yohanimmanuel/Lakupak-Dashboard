@@ -55,6 +55,40 @@ export function parseCampaignDraft(raw: string): CampaignAiFill | null {
     detailsBody: field(row, 'detailsBody', 2000),
   };
 }
+/**
+ * Remove only a complete JSON object containing a recognized AI draft.
+ * Never strip unrelated prose or other JSON objects (for example workflow plans).
+ */
 export function stripAiDraftJson(raw: string): string {
-  return raw.replace(/\{[\s\S]*"(?:createSupplier|createCampaign)"[\s\S]*\}\s*$/, '').trim();
+  let text = raw;
+  for (const key of ['createSupplier', 'createCampaign']) {
+    for (let index = text.indexOf('{'); index >= 0; index = text.indexOf('{', index + 1)) {
+      let depth = 0;
+      let quoted = false;
+      let escaped = false;
+      let removed = false;
+      for (let end = index; end < text.length; end++) {
+        const ch = text[end];
+        if (quoted) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === '"') quoted = false;
+        } else if (ch === '"') quoted = true;
+        else if (ch === '{') depth++;
+        else if (ch === '}' && --depth === 0) {
+          try {
+            const parsed: unknown = JSON.parse(text.slice(index, end + 1));
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+                Object.prototype.hasOwnProperty.call(parsed, key)) {
+              text = text.slice(0, index) + text.slice(end + 1);
+              removed = true;
+            }
+          } catch { /* Ignore unrelated or invalid JSON. */ }
+          break;
+        }
+      }
+      if (removed) { index = -1; continue; }
+    }
+  }
+  return text.replace(/\n{3,}/g, '\n\n').trim();
 }
