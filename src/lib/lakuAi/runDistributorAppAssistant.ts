@@ -77,6 +77,9 @@ import {
 } from '@/lib/lakuAi/crudFormRules';
 import { getAvailableCategories } from '@/utils/categoryUtils';
 import { classifyAiIntent } from '@/lib/lakuAi/aiIntentRouter';
+import { parseSupplierDraft, parseCampaignDraft, stripAiDraftJson } from '@/lib/lakuAi/aiDraftParsing';
+import type { SupplierAiFill } from '@/lib/lakuAi/pendingSupplierFill';
+import type { CampaignAiFill } from '@/lib/lakuAi/pendingCampaignFill';
 import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
 /** Lets the chat UI paint the thinking label before a fast form-only reply arrives. */
@@ -115,6 +118,8 @@ export type DistributorAppAssistantResult =
       salesAgentFills: SalesAgentFormFill[];
       salesTeamFill: SalesTeamFormFill | null;
       salesTeamFills: SalesTeamFormFill[];
+      supplierFills: SupplierAiFill[];
+      campaignFills: CampaignAiFill[];
     }
   | { ok: false; error: string; code?: 'unauthorized' | 'not_configured' | 'bad_request' | 'upstream' };
 
@@ -167,6 +172,8 @@ function formOnlyResult(
     salesAgentFills: [],
     salesTeamFill: null,
     salesTeamFills: [],
+    supplierFills: [],
+    campaignFills: [],
     ...fills,
   };
 }
@@ -418,6 +425,7 @@ export async function runDistributorAppAssistant(input: {
     'You are the same Lakupak AI everywhere: analysis, order taking, buyer analysis, product creation, offers, sales reminders, and automation drafts. Do not tell the user to open a different chatbot.',
     'Answer the question they asked. If they want numbers, use the account context. If they want to create a buyer, follow the prospect fill instructions. If they want to create a product or an offer, follow those fill-form instructions. Do not say a product or offer was saved.',
     sharedCrudFormRules(),
+    'SUPPLIERS AND CAMPAIGNS: For a request to create a supplier with a name, emit {"createSupplier":{"supplierName":"...","contact":"...","phone":"...","email":"...","businessType":"...","address":"...","notes":"..."}}. For a request to create a campaign with a title, emit {"createCampaign":{"title":"...","subtitle":"...","discountText":"...","endDateText":"...","detailsBody":"..."}}. Only use values supplied by the user; do not invent contact, pricing or campaign discounts. These only prefill existing forms, never save. For update requests, do not emit create objects; ask for an exact existing record until an update adapter is available.',
     'AUTOMATION DRAFTS:',
     'When they ask you to build, edit, name, describe, or fill inputs on a workflow, end with one JSON object: {"plan":[steps] or null, "name": string or null, "description": string or null, "updates":[{"type":"...","config":{}}]}.',
     'Each step is one of {"kind":"trigger","type":"...","config":{}}, {"kind":"action","type":"...","config":{}}, {"kind":"agent"}, {"kind":"app","type":"...","config":{}}, {"kind":"condition","type":"..."}, {"kind":"end","type":"..."}. Omit config when you are not filling inputs.',
@@ -809,6 +817,9 @@ export async function runDistributorAppAssistant(input: {
       }
     }
 
+    const supplierDraft = !input.onCanvas && /\b(create|add|buat|tambah|bikin)\b/i.test(message) && /\b(supplier|pemasok)\b/i.test(message) ? parseSupplierDraft(raw) : null;
+    const campaignDraft = !input.onCanvas && /\b(create|add|buat|tambah|bikin)\b/i.test(message) && /\b(campaign|kampanye)\b/i.test(message) ? parseCampaignDraft(raw) : null;
+    if (supplierDraft || campaignDraft) reply = stripAiDraftJson(reply);
     reply = stripSalesJson(reply);
     if (!reply) {
       reply =
@@ -854,6 +865,8 @@ export async function runDistributorAppAssistant(input: {
       salesAgentFills,
       salesTeamFill,
       salesTeamFills,
+      supplierFills: supplierDraft ? [supplierDraft] : [],
+      campaignFills: campaignDraft ? [campaignDraft] : [],
     };
   } catch (e) {
     const raw = e instanceof Error ? e.message : 'Upstream error';
