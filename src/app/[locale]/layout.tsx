@@ -14,6 +14,7 @@ export async function generateMetadata(props: {
   }
 
   return {
+    metadataBase: new URL('https://www.lakupak.com'),
     title:
       messages.meta?.title ??
       'Lakupak | Your Whole Business, Sales, Distribution Made Simple And Connected.',

@@ -26,6 +26,13 @@ export async function generateMetadata(props: {
   return {
     title: `${doc.frontmatter.title} | Lakupak Docs`,
     description: doc.frontmatter.description,
+    alternates: {
+      canonical: `https://www.lakupak.com/${locale}/docs/${slug.join('/')}`,
+      languages: {
+        id: `https://www.lakupak.com/id/docs/${slug.join('/')}`,
+        en: `https://www.lakupak.com/en/docs/${slug.join('/')}`,
+      },
+    },
   };
 }
 
