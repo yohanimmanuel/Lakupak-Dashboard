@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Trash, Archive, RotateCcw, Plus, AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Save, Upload, Download, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { takePendingSupplierFill } from '@/lib/lakuAi/pendingSupplierFill';
 import * as XLSX from 'xlsx';
 import { useUserStore } from '@/store/userStore';
 import { Supplier, SupplyDetail, SupplierFormData } from '@/types/client';
@@ -552,6 +553,13 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
     };
   });
   
+  useEffect(() => {
+    if (mode !== 'add') return;
+    const fill = takePendingSupplierFill();
+    if (!fill) return;
+    setForm((previous) => ({ ...previous, ...fill }));
+  }, [mode]);
+
   const [id, setId] = useState(() => initialData?.supplierId || generateSupplierId());
   const [historyRows, setHistoryRows] = useState<SupplyDetail[]>(
     () => parseSupplyRows(initialData?.supplies).history,
