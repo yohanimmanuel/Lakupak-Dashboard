@@ -11,6 +11,8 @@ export function messageRequestsRecordDelete(message: string): boolean {
   if (!text) return false;
   const destroy = /\b(delete|remove|hapus|hilangkan|buang|scratch|wipe)\b/i.test(text);
   if (!destroy) return false;
+  // Removing a field value is an update, not a request to delete the record.
+  if (/\\b(remove|hapus|hilangkan)\\s+(?:the\\s+|nilai\\s+)?(?:discount|diskon|price|harga|subchannel|sub-channel|field|kolom)\\s+(?:from|dari|on|di)\\b/i.test(text)) return false;
   return /\b(buyer|buyers|pembeli|client|klien|product|produk|offer|penawaran|discount|diskon|promo|rate|sales\s*agent|agen\s+penjualan|salesman|sales\s*team|tim\s+penjualan|tim\s+sales|prospect|prospek|order|pesanan)\b/i.test(
     text,
   );
