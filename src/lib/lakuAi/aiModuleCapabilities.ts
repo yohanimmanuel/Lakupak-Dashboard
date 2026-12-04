@@ -17,11 +17,11 @@ export type AiCapability = {
 
 export const AI_MODULE_CAPABILITIES: readonly AiCapability[] = [
   { module: 'buyers', create: true, update: true, read: true, formAdapter: 'prospect' },
-  { module: 'suppliers', create: false, update: false, read: true, formAdapter: null },
+  { module: 'suppliers', create: true, update: false, read: true, formAdapter: 'supplier' },
   { module: 'products', create: true, update: true, read: true, formAdapter: 'product' },
   { module: 'orders', create: false, update: false, read: true, formAdapter: null },
   { module: 'offer_rates', create: true, update: true, read: true, formAdapter: 'offer' },
-  { module: 'offer_campaigns', create: false, update: false, read: true, formAdapter: null },
+  { module: 'offer_campaigns', create: true, update: false, read: true, formAdapter: 'campaign' },
   { module: 'sales_agents', create: true, update: false, read: true, formAdapter: 'sales_agent' },
   { module: 'sales_teams', create: true, update: false, read: true, formAdapter: 'sales_team' },
 ] as const;
