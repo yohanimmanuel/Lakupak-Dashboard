@@ -76,6 +76,7 @@ import {
   sharedCrudFormRules,
 } from '@/lib/lakuAi/crudFormRules';
 import { getAvailableCategories } from '@/utils/categoryUtils';
+import { classifyAiIntent } from '@/lib/lakuAi/aiIntentRouter';
 import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
 /** Lets the chat UI paint the thinking label before a fast form-only reply arrives. */
@@ -305,13 +306,14 @@ export async function runDistributorAppAssistant(input: {
           'Keep product names and order IDs as-is when useful. Do not include dashboard paths or URLs.',
         ].join(' ');
 
-  if (messageRequestsRecordDelete(message)) {
+  const taskIntent = classifyAiIntent(message, input.onCanvas);
+  if (taskIntent === 'reject_delete' || messageRequestsRecordDelete(message)) {
     await holdThinkingStatus(input.onStatus, 'model');
     return formOnlyResult(deleteRefusalReply(locale));
   }
 
   const salesHistory = (input.history ?? []).map((row) => ({ role: row.role, content: row.content }));
-  const buyerEditEarly = !input.onCanvas && messageEditsBuyer(message, salesHistory);
+  const buyerEditEarly = !input.onCanvas && taskIntent !== 'analysis' && taskIntent !== 'workflow' && messageEditsBuyer(message, salesHistory);
   if (buyerEditEarly) {
     await holdThinkingStatus(input.onStatus, 'form');
     const edited = await runEditBuyerFromAssistant(input.userId, locale, message, salesHistory);
@@ -325,7 +327,7 @@ export async function runDistributorAppAssistant(input: {
   const salesAgentRequest =
     !salesTeamRequest &&
     (messageCreatesSalesAgent(message) || messageContinuesSalesAgent(message, salesHistory));
-  if (salesTeamRequest || salesAgentRequest) {
+  if (taskIntent !== 'analysis' && taskIntent !== 'workflow' && (salesTeamRequest || salesAgentRequest)) {
     if (salesTeamRequest) {
       const fill = resolveSalesTeamFill(message, message);
       if (!fill) {
