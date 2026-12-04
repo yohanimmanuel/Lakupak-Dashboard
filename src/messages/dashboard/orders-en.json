@@ -440,6 +440,7 @@
   },
   "create": {
     "title": "Create order",
+    "applyingFill": "Updating...",
     "save": "Save order",
     "saving": "Saving...",
     "client": "Client",

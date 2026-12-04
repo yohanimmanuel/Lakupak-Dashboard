@@ -15,10 +15,17 @@ import { writePendingProductFill } from '@/lib/lakuAi/pendingProductFill';
 import { writePendingProspectFill } from '@/lib/lakuAi/pendingProspectFill';
 import { writePendingOfferFill } from '@/lib/lakuAi/pendingOfferFill';
 import { writePendingSalesAgentFill, writePendingSalesTeamFill } from '@/lib/lakuAi/pendingSalesFill';
+import { writePendingSupplierFill } from '@/lib/lakuAi/pendingSupplierFill';
+import { writePendingCampaignFill } from '@/lib/lakuAi/pendingCampaignFill';
+import { writePendingOrderFill } from '@/lib/lakuAi/pendingOrderFill';
 import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
 import type { ProspectFormFill } from '@/lib/salesJobs/prospectFormFill';
 import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
 import type { SalesAgentFormFill, SalesTeamFormFill } from '@/lib/lakuAi/salesFormFill';
+import type { SupplierFormFill } from '@/lib/lakuAi/supplierFormFill';
+import type { CampaignFormFill } from '@/lib/lakuAi/campaignFormFill';
+import type { OrderFormFill } from '@/lib/lakuAi/orderFormFill';
+import { packCanvasReply, readCanvasReply } from '@/lib/lakuAi/copilotReviewPlan';
 import { copilotRecipeById } from '@/lib/automations/copilotRecipes';
 import {
   beginAiChatSend,
@@ -64,6 +71,9 @@ function NavbarFillActions({
   onOpenOffer,
   onOpenSalesAgent,
   onOpenSalesTeam,
+  onOpenSupplier,
+  onOpenCampaign,
+  onOpenOrder,
 }: {
   message: ChatMessage;
   label: string;
@@ -72,12 +82,21 @@ function NavbarFillActions({
   onOpenOffer: (fill: OfferFormFill) => void;
   onOpenSalesAgent: (fill: SalesAgentFormFill) => void;
   onOpenSalesTeam: (fill: SalesTeamFormFill) => void;
+  onOpenSupplier: (fill: SupplierFormFill) => void;
+  onOpenCampaign: (fill: CampaignFormFill) => void;
+  onOpenOrder: (fill: OrderFormFill) => void;
 }) {
-  const products = asList<ProductFormFill>(message.productFills);
-  const prospects = asList<ProspectFormFill>(message.prospectFills);
-  const offers = asList<OfferFormFill>(message.offerFills);
-  const agents = asList<SalesAgentFormFill>(message.salesAgentFills);
-  const teams = asList<SalesTeamFormFill>(message.salesTeamFills);
+  const packed = readCanvasReply(message.content || '');
+  const pickFills = <T,>(stored: unknown, embedded: T[]): unknown =>
+    Array.isArray(stored) && stored.length ? stored : embedded;
+  const products = asList<ProductFormFill>(pickFills(message.productFills, packed.productFills));
+  const prospects = asList<ProspectFormFill>(pickFills(message.prospectFills, packed.prospectFills));
+  const offers = asList<OfferFormFill>(pickFills(message.offerFills, packed.offerFills));
+  const agents = asList<SalesAgentFormFill>(pickFills(message.salesAgentFills, packed.salesAgentFills));
+  const teams = asList<SalesTeamFormFill>(pickFills(message.salesTeamFills, packed.salesTeamFills));
+  const suppliers = asList<SupplierFormFill>(pickFills(message.supplierFills, packed.supplierFills));
+  const campaigns = asList<CampaignFormFill>(pickFills(message.campaignFills, packed.campaignFills));
+  const orders = asList<OrderFormFill>(pickFills(message.orderFills, packed.orderFills));
   const rows = [
     ...products.map((fill) => ({ key: `product-${fill.name}`, title: fill.name, run: () => onOpenProduct(fill) })),
     ...prospects.map((fill) => ({
@@ -92,6 +111,17 @@ function NavbarFillActions({
     })),
     ...agents.map((fill) => ({ key: `agent-${fill.name}`, title: fill.name, run: () => onOpenSalesAgent(fill) })),
     ...teams.map((fill) => ({ key: `team-${fill.name}`, title: fill.name, run: () => onOpenSalesTeam(fill) })),
+    ...suppliers.map((fill) => ({ key: `supplier-${fill.name}`, title: fill.name, run: () => onOpenSupplier(fill) })),
+    ...campaigns.map((fill) => ({
+      key: `campaign-${fill.title}`,
+      title: fill.title,
+      run: () => onOpenCampaign(fill),
+    })),
+    ...orders.map((fill) => ({
+      key: `order-${fill.buyerStoreName || fill.productNames.join('-') || 'order'}`,
+      title: fill.buyerStoreName || fill.productNames[0] || label,
+      run: () => onOpenOrder(fill),
+    })),
   ].filter((row) => row.title);
   if (!rows.length) return null;
   return (
@@ -420,6 +450,12 @@ export function NavbarAiAgentPanel({
                 salesAgentFill?: SalesAgentFormFill | null;
                 salesTeamFills?: SalesTeamFormFill[] | null;
                 salesTeamFill?: SalesTeamFormFill | null;
+                supplierFills?: SupplierFormFill[] | null;
+                supplierFill?: SupplierFormFill | null;
+                campaignFills?: CampaignFormFill[] | null;
+                campaignFill?: CampaignFormFill | null;
+                orderFills?: OrderFormFill[] | null;
+                orderFill?: OrderFormFill | null;
               };
           if (!isAiChatSessionGenerationCurrent(generation)) return;
 
@@ -432,16 +468,39 @@ export function NavbarAiAgentPanel({
             if (one) return [one];
             return undefined;
           };
+          const productFills = listOf(payload?.productFills, payload?.productFill);
+          const prospectFills = listOf(payload?.prospectFills, payload?.prospectFill);
+          const offerFills = listOf(payload?.offerFills, payload?.offerFill);
+          const salesAgentFills = listOf(payload?.salesAgentFills, payload?.salesAgentFill);
+          const salesTeamFills = listOf(payload?.salesTeamFills, payload?.salesTeamFill);
+          const supplierFills = listOf(payload?.supplierFills, payload?.supplierFill);
+          const campaignFills = listOf(payload?.campaignFills, payload?.campaignFill);
+          const orderFills = listOf(payload?.orderFills, payload?.orderFill);
+          const packedContent = packCanvasReply(
+            reply,
+            null,
+            prospectFills,
+            productFills,
+            offerFills,
+            salesAgentFills,
+            salesTeamFills,
+            supplierFills,
+            campaignFills,
+            orderFills,
+          );
           const assistantMsg: ChatMessage = {
             id: newId(),
             role: 'assistant',
-            content: reply,
+            content: packedContent,
             recipeId: recipe?.kind === 'workflow' ? recipe.id : null,
-            productFills: listOf(payload?.productFills, payload?.productFill),
-            prospectFills: listOf(payload?.prospectFills, payload?.prospectFill),
-            offerFills: listOf(payload?.offerFills, payload?.offerFill),
-            salesAgentFills: listOf(payload?.salesAgentFills, payload?.salesAgentFill),
-            salesTeamFills: listOf(payload?.salesTeamFills, payload?.salesTeamFill),
+            productFills,
+            prospectFills,
+            offerFills,
+            salesAgentFills,
+            salesTeamFills,
+            supplierFills,
+            campaignFills,
+            orderFills,
           };
           const latest = loadAiChatSession(userKey);
           const baseMessages = latest?.messages ?? messagesWithUser;
@@ -463,6 +522,7 @@ export function NavbarAiAgentPanel({
 
           if (mountedRef.current) {
             setError(null);
+            setActivity(null);
             setMessages(nextMessages);
             setSending(false);
           }
@@ -666,7 +726,7 @@ export function NavbarAiAgentPanel({
                 >
                   {m.role === 'assistant' ? (
                     <>
-                      <AiChatMarkdown content={m.content} size={expanded ? 'md' : 'sm'} />
+                      <AiChatMarkdown content={readCanvasReply(m.content).text} size={expanded ? 'md' : 'sm'} />
                       {/* MVP pause: hide automation canvas entry
                       {m.recipeId ? (
                         <Link
@@ -720,6 +780,33 @@ export function NavbarAiAgentPanel({
                           onCloseAction();
                           router.push('/sales/team');
                         }}
+                        onOpenSupplier={(fill) => {
+                          writePendingSupplierFill(fill);
+                          onCloseAction();
+                          router.push(
+                            fill.supplierId
+                              ? `/clients/suppliers/edit/${encodeURIComponent(fill.supplierId)}`
+                              : '/clients/suppliers/add',
+                          );
+                        }}
+                        onOpenCampaign={(fill) => {
+                          writePendingCampaignFill(fill);
+                          onCloseAction();
+                          router.push(
+                            fill.existingCampaignId
+                              ? `/offers/campaign/${fill.existingCampaignId}/edit`
+                              : '/offers/campaign/new',
+                          );
+                        }}
+                        onOpenOrder={(fill) => {
+                          writePendingOrderFill(fill);
+                          onCloseAction();
+                          router.push(
+                            fill.existingOrderId
+                              ? `/orders/edit/${encodeURIComponent(fill.existingOrderId)}`
+                              : '/orders/new',
+                          );
+                        }}
                       />
                     </>
                   ) : (
@@ -731,10 +818,10 @@ export function NavbarAiAgentPanel({
             {sending && activityLabel ? (
               <div className="flex justify-start">
                 <div
-                  className={`rounded-2xl rounded-bl-md bg-gray-100 px-3 py-2 ${bubbleText} text-[#0a61d7]`}
+                  className={`rounded-2xl rounded-bl-md bg-gray-100 px-3 py-2 ${bubbleText}`}
                   aria-live="polite"
                 >
-                  <span>{activityLabel}…</span>
+                  <span className="laku-ai-thinking-glow font-medium">{activityLabel}…</span>
                 </div>
               </div>
             ) : null}

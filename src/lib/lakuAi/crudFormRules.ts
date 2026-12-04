@@ -11,15 +11,15 @@ export function messageRequestsRecordDelete(message: string): boolean {
   if (!text) return false;
   const destroy = /\b(delete|remove|hapus|hilangkan|buang|scratch|wipe)\b/i.test(text);
   if (!destroy) return false;
-  return /\b(buyer|buyers|pembeli|client|klien|product|produk|offer|penawaran|discount|diskon|promo|rate|sales\s*agent|agen\s+penjualan|salesman|sales\s*team|tim\s+penjualan|tim\s+sales|prospect|prospek|order|pesanan)\b/i.test(
+  return /\b(buyer|buyers|pembeli|client|klien|supplier|pemasok|vendor|product|produk|offer|penawaran|campaign|kampanye|discount|diskon|promo|rate|sales\s*agent|agen\s+penjualan|salesman|sales\s*team|tim\s+penjualan|tim\s+sales|prospect|prospek|order|pesanan)\b/i.test(
     text,
   );
 }
 
 export function deleteRefusalReply(locale: CrudLocale): string {
   return locale === 'id'
-    ? 'Saya tidak boleh menghapus data. Saya hanya bisa membuat, membaca, atau mengisi formulir untuk memperbarui. Hapus manual di dasbor jika diperlukan.'
-    : 'I am not allowed to delete data. I can only create, read, or fill forms to update. Delete manually in the dashboard if you need to.';
+    ? 'Saya tidak boleh menghapus data. Hapus manual di dasbor jika diperlukan. Saya bisa membantu analisis performa, omzet, produk, atau pembeli dari data akun Anda.'
+    : 'I am not allowed to delete data. Delete manually in the dashboard if you need to. I can help analyse performance, revenue, products, or buyers from your account data.';
 }
 
 /**
@@ -29,13 +29,14 @@ export function deleteRefusalReply(locale: CrudLocale): string {
 export function sharedCrudFormRules(): string {
   return [
     'RECORD ACTIONS (Create, Read, Update only — never Delete):',
-    'Create: when they ask to add a buyer, product, offer, sales agent, or sales team, prepare Fill form fields only. Do not save. Do not invent an id. Confirm the proposed fields in plain language, then tell them to use Fill form fields and Save.',
-    'Read: answer from the account context. Do not invent buyers, products, offers, agents, prices, or stock.',
-    'Update: when they ask to change an existing record, find that record and prepare Fill form fields with only the fields they want changed plus the identity needed to open it. Do not create a second copy. Do not say it was already saved.',
-    'Delete: never delete, remove, soft-delete, or clear a buyer, product, offer, sales agent, sales team, prospect, or order. If they ask to delete, refuse and tell them to delete manually in the dashboard.',
-    'Follow-ups in the same create or update stay on that form fill. Emit the fill again when they add or change a field (segment, subchannel, price, stock, client, product, target, and so on). Do not answer with only a written summary when a Fill form fields button is still needed.',
+    'Create: when they ask to add a buyer, supplier, product, offer rate, campaign, order, sales agent, or sales team, prepare Fill form fields only. Do not save. Do not invent an id. Confirm the proposed fields in plain language, then tell them to use Fill form fields and Save.',
+    'Read / analysis: answer from the account context. Do not invent buyers, suppliers, products, offers, agents, prices, stock, or revenue.',
+    'Update: when they ask to change an existing record, find that record and prepare Fill form fields with only the fields they want changed plus the identity needed to open it. Do not create a second copy. Do not say it was already saved. Order status changes stay in the Orders UI — do not mutate orders from chat.',
+    'Delete: never delete, remove, soft-delete, or clear a buyer, supplier, product, offer, campaign, sales agent, sales team, prospect, or order. If they ask to delete, refuse and tell them to delete manually in the dashboard.',
+    'Follow-ups in the same create or update stay on that form fill. Always keep a Fill form fields button when a form is ready. Do not answer with only a written summary.',
     'Market segment, main channel, and subchannel on a buyer are buyer form fields. They are never a workflow or automation request.',
-    'Workflow unavailable copy is only for automation canvas steps that are not in the catalog. Never use it for buyers, products, offers, or sales form work.',
+    'Offer rates (client discounts) and campaigns (homepage banners) are different forms. Do not mix them.',
+    'Workflow unavailable copy is only for automation canvas steps that are not in the catalog. Never use it for buyers, suppliers, products, offers, campaigns, orders, or sales form work.',
     'After any create or update fill, nothing is saved until they click Save on the form.',
   ].join('\n');
 }

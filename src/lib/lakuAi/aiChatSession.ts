@@ -11,6 +11,9 @@ export type AiChatMessage = {
   offerFills?: unknown;
   salesAgentFills?: unknown;
   salesTeamFills?: unknown;
+  supplierFills?: unknown;
+  campaignFills?: unknown;
+  orderFills?: unknown;
 };
 
 export type AiChatSession = {

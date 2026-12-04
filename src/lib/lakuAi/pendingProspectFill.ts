@@ -33,6 +33,7 @@ function parseFill(value: unknown): ProspectFormFill | null {
     region: typeof row.region === 'string' ? row.region : '',
     buyerType: typeof row.buyerType === 'string' ? row.buyerType : '',
     subChannel: typeof row.subChannel === 'string' ? row.subChannel : '',
+    outletExamples: typeof row.outletExamples === 'string' ? row.outletExamples : '',
     notes: typeof row.notes === 'string' ? row.notes : '',
   };
 }
@@ -92,6 +93,7 @@ export function mapProspectFillToBuyer(fill: ProspectFormFill): Buyer {
     address: fill.address || '',
     businessType,
     subChannel: fill.subChannel?.trim() || '',
+    outletExamples: fill.outletExamples?.trim() || '',
     status: 'Prospect',
     notes: noteParts.length ? JSON.stringify(noteParts) : '',
   };

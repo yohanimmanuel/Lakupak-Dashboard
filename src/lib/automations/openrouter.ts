@@ -1,6 +1,7 @@
 import {
   normalizeLakuAgentModelId,
   resolveLakuAgentProviderModel,
+  resolveOpenRouterModelCandidates,
 } from '@/lib/automations/agentModels';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
@@ -114,9 +115,12 @@ export async function chatWithOpenRouter(args: {
     throw new Error('OPENROUTER_API_KEY is not set.');
   }
 
-  const model =
+  const preferred =
     args.model?.trim() ||
     resolveLakuAgentProviderModel(normalizeLakuAgentModelId(undefined));
+  const modelCandidates = args.model?.trim()
+    ? [args.model.trim()]
+    : resolveOpenRouterModelCandidates(preferred);
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
@@ -128,7 +132,7 @@ export async function chatWithOpenRouter(args: {
   headers['X-Title'] = appName;
 
   const body: Record<string, unknown> = {
-    model,
+    model: modelCandidates[0],
     messages: args.messages,
     temperature: args.temperature ?? 0.4,
   };
@@ -144,8 +148,12 @@ export async function chatWithOpenRouter(args: {
 
   let lastError = 'OpenRouter request failed';
   let emptyResponses = 0;
+  let modelIndex = 0;
 
-  for (let attempt = 0; attempt < OPENROUTER_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < OPENROUTER_MAX_ATTEMPTS + modelCandidates.length; attempt++) {
+    const model = modelCandidates[Math.min(modelIndex, modelCandidates.length - 1)];
+    body.model = model;
+
     let response: Response;
     try {
       response = await fetch(OPENROUTER_URL, {
@@ -158,6 +166,11 @@ export async function chatWithOpenRouter(args: {
       const raw = e instanceof Error ? e.message : 'Network error';
       lastError = raw;
       const timedOut = /timeout|aborted|AbortError/i.test(raw);
+      if (timedOut && modelIndex < modelCandidates.length - 1) {
+        modelIndex += 1;
+        await sleep(retryDelayMs(attempt, null));
+        continue;
+      }
       if (attempt < OPENROUTER_MAX_ATTEMPTS - 1 && timedOut) {
         await sleep(retryDelayMs(attempt, null));
         continue;
@@ -172,12 +185,15 @@ export async function chatWithOpenRouter(args: {
       lastError = detail;
       if (/reasoning is mandatory/i.test(detail) && body.reasoning) {
         delete body.reasoning;
-        if (attempt >= OPENROUTER_MAX_ATTEMPTS - 1) {
-          attempt = OPENROUTER_MAX_ATTEMPTS - 2;
-        }
         continue;
       }
-      if (attempt < OPENROUTER_MAX_ATTEMPTS - 1 && isTransientOpenRouterFailure(response.status, detail)) {
+      const transient = isTransientOpenRouterFailure(response.status, detail);
+      if (transient && modelIndex < modelCandidates.length - 1) {
+        modelIndex += 1;
+        await sleep(retryDelayMs(attempt, response.headers.get('Retry-After')));
+        continue;
+      }
+      if (attempt < OPENROUTER_MAX_ATTEMPTS - 1 && transient) {
         await sleep(retryDelayMs(attempt, response.headers.get('Retry-After')));
         continue;
       }
@@ -192,7 +208,7 @@ export async function chatWithOpenRouter(args: {
       // empties more chances than other failures before giving up.
       if (emptyResponses < OPENROUTER_MAX_ATTEMPTS) {
         emptyResponses += 1;
-        attempt -= 1;
+        if (modelIndex < modelCandidates.length - 1) modelIndex += 1;
         await sleep(retryDelayMs(emptyResponses, null));
         continue;
       }

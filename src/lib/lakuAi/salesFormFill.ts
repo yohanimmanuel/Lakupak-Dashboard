@@ -49,6 +49,11 @@ export type SalesTeamFormFill = {
   memberNames: string[];
 };
 
+const SALES_AGENTS_MARK = '<!--laku-sales-agents:';
+const SALES_AGENTS_STRIP = /\n*<!--laku-sales-agents:[\s\S]*?-->\s*/g;
+const SALES_TEAMS_MARK = '<!--laku-sales-teams:';
+const SALES_TEAMS_STRIP = /\n*<!--laku-sales-teams:[\s\S]*?-->\s*/g;
+
 function clip(value: unknown, max: number): string {
   return String(value ?? '')
     .replace(/\s+/g, ' ')
@@ -174,4 +179,58 @@ export function sanitizeSalesTeamFill(value: Partial<SalesTeamFormFill> | null |
     ? value.memberNames.map((row) => clip(row, 120)).filter(Boolean).slice(0, 30)
     : [];
   return { name, memberNames };
+}
+
+export function embedSalesAgentFillsInReply(text: string, fills: SalesAgentFormFill[]): string {
+  const visible = text.replace(SALES_AGENTS_STRIP, '').trim();
+  const clean = fills.map((row) => sanitizeSalesAgentFill(row)).filter((row): row is SalesAgentFormFill => Boolean(row)).slice(0, 4);
+  if (!clean.length) return visible;
+  return `${visible}\n\n${SALES_AGENTS_MARK}${JSON.stringify(clean)}-->`;
+}
+
+export function embedSalesTeamFillsInReply(text: string, fills: SalesTeamFormFill[]): string {
+  const visible = text.replace(SALES_TEAMS_STRIP, '').trim();
+  const clean = fills.map((row) => sanitizeSalesTeamFill(row)).filter((row): row is SalesTeamFormFill => Boolean(row)).slice(0, 4);
+  if (!clean.length) return visible;
+  return `${visible}\n\n${SALES_TEAMS_MARK}${JSON.stringify(clean)}-->`;
+}
+
+export function extractSalesAgentFillsFromReply(text: string): {
+  text: string;
+  salesAgentFills: SalesAgentFormFill[];
+} {
+  const match = text.match(/<!--laku-sales-agents:([\s\S]*?)-->/);
+  const visible = text.replace(SALES_AGENTS_STRIP, '').trim();
+  if (!match) return { text: visible, salesAgentFills: [] };
+  try {
+    const parsed = JSON.parse(match[1]) as unknown;
+    if (!Array.isArray(parsed)) return { text: visible, salesAgentFills: [] };
+    const salesAgentFills = parsed
+      .map((row) => sanitizeSalesAgentFill(row as Partial<SalesAgentFormFill>))
+      .filter((row): row is SalesAgentFormFill => Boolean(row))
+      .slice(0, 4);
+    return { text: visible, salesAgentFills };
+  } catch {
+    return { text: visible, salesAgentFills: [] };
+  }
+}
+
+export function extractSalesTeamFillsFromReply(text: string): {
+  text: string;
+  salesTeamFills: SalesTeamFormFill[];
+} {
+  const match = text.match(/<!--laku-sales-teams:([\s\S]*?)-->/);
+  const visible = text.replace(SALES_TEAMS_STRIP, '').trim();
+  if (!match) return { text: visible, salesTeamFills: [] };
+  try {
+    const parsed = JSON.parse(match[1]) as unknown;
+    if (!Array.isArray(parsed)) return { text: visible, salesTeamFills: [] };
+    const salesTeamFills = parsed
+      .map((row) => sanitizeSalesTeamFill(row as Partial<SalesTeamFormFill>))
+      .filter((row): row is SalesTeamFormFill => Boolean(row))
+      .slice(0, 4);
+    return { text: visible, salesTeamFills };
+  } catch {
+    return { text: visible, salesTeamFills: [] };
+  }
 }

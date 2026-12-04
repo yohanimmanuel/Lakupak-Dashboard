@@ -440,6 +440,7 @@
   },
   "create": {
     "title": "Buat pesanan",
+    "applyingFill": "Memperbarui...",
     "save": "Simpan pesanan",
     "saving": "Menyimpan...",
     "client": "Klien",

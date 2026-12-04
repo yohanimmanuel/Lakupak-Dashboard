@@ -75,6 +75,23 @@ import {
   messageRequestsRecordDelete,
   sharedCrudFormRules,
 } from '@/lib/lakuAi/crudFormRules';
+import {
+  LAKU_AI_ANALYSIS_ONLY,
+  analysisOnlyFormRules,
+  createUpdateDisabledReply,
+  isCreateUpdateIntentKind,
+} from '@/lib/lakuAi/analysisOnly';
+import { analysisFocusForMessage, classifyAssistantIntent } from '@/lib/lakuAi/intentRouter';
+import {
+  runCreateOrEditSupplierFromAssistant,
+} from '@/lib/lakuAi/createDescribedSupplier';
+import type { SupplierFormFill } from '@/lib/lakuAi/supplierFormFill';
+import {
+  runCreateOrEditCampaignFromAssistant,
+} from '@/lib/lakuAi/createDescribedCampaign';
+import type { CampaignFormFill } from '@/lib/lakuAi/campaignFormFill';
+import { runCreateOrderFromAssistant } from '@/lib/lakuAi/createDescribedOrder';
+import type { OrderFormFill } from '@/lib/lakuAi/orderFormFill';
 import { getAvailableCategories } from '@/utils/categoryUtils';
 import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
@@ -82,7 +99,7 @@ import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 async function holdThinkingStatus(
   onStatus: ((status: AssistantActivity) => void) | undefined,
   status: AssistantActivity,
-  ms = 450,
+  ms = 700,
 ) {
   onStatus?.(status);
   await new Promise((resolve) => setTimeout(resolve, ms));
@@ -114,6 +131,12 @@ export type DistributorAppAssistantResult =
       salesAgentFills: SalesAgentFormFill[];
       salesTeamFill: SalesTeamFormFill | null;
       salesTeamFills: SalesTeamFormFill[];
+      supplierFill: SupplierFormFill | null;
+      supplierFills: SupplierFormFill[];
+      campaignFill: CampaignFormFill | null;
+      campaignFills: CampaignFormFill[];
+      orderFill: OrderFormFill | null;
+      orderFills: OrderFormFill[];
     }
   | { ok: false; error: string; code?: 'unauthorized' | 'not_configured' | 'bad_request' | 'upstream' };
 
@@ -129,9 +152,14 @@ async function loadAccountContext(
   message: string,
   history: DistributorAppChatMessage[] | undefined,
 ): Promise<string> {
+  const focus = analysisFocusForMessage(message);
+  const includeAssortment =
+    questionNeedsAssortmentFacts(message, history) ||
+    focus.includes('assortment') ||
+    (LAKU_AI_ANALYSIS_ONLY && focus.includes('products') && focus.includes('customers'));
   const run = () =>
     buildDistributorAppAssistantContext(userId, {
-      includeAssortment: questionNeedsAssortmentFacts(message, history),
+      includeAssortment,
     });
   try {
     return await run();
@@ -166,6 +194,12 @@ function formOnlyResult(
     salesAgentFills: [],
     salesTeamFill: null,
     salesTeamFills: [],
+    supplierFill: null,
+    supplierFills: [],
+    campaignFill: null,
+    campaignFills: [],
+    orderFill: null,
+    orderFills: [],
     ...fills,
   };
 }
@@ -196,20 +230,30 @@ function scoreMessageLocale(text: string): 'en' | 'id' | null {
     .replace(/\u2014|\u2013/g, '-');
   if (!lower.trim()) return null;
 
+  // Domain loanwords (buyer/retail/channel/…) must not flip Indonesian prompts to English.
+  const shared = (
+    lower.match(
+      /\b(buyer|buyers|pembeli|retail|retailer|retailers|segment|sub[\s-]?channel|subchannel|channel|outlet|update|edit|client|rate|discount|order|orders|product|products|offer|offers|supplier|campaign|sales|agent|team|workflow|automation)\b/g,
+    ) || []
+  ).length;
+
   const idHits = (
     lower.match(
-      /\b(yang|dan|atau|saya|aku|kamu|tolong|mohon|daftar|cari|tampilkan|sebutkan|untuk|dengan|apakah|bagaimana|kenapa|mengapa|prospek|toko|warung|kios|dekat|wilayah|simpan|buka|lihat|beri|sudah|belum|ada|ini|itu|juga|dari|kalau|jika|bisa|mau|ingin|alur|pembeli|pesan|deskripsi|otomatisasi|penawaran|stok|pesanan)\b/g,
+      /\b(yang|dan|atau|saya|aku|kamu|tolong|mohon|daftar|cari|tampilkan|sebutkan|untuk|dengan|apakah|bagaimana|kenapa|mengapa|prospek|toko|warung|kios|dekat|wilayah|simpan|buka|lihat|beri|sudah|belum|ada|ini|itu|juga|dari|kalau|jika|bisa|mau|langsung|alur|pembeli|pesan|deskripsi|otomatisasi|penawaran|stok|pesanan|editkan|ganti|ubah|ubahkan|maksud|bukan|bukanlah|jadi|menjadi|pemilik|pemiliknya|nama|spesifik|saluran|segmen|kah|nya|pun|dong|aja|saja|lagi|balik)\b/g,
     ) || []
   ).length;
   const enHits = (
     lower.match(
-      /\b(the|and|or|please|list|find|show|how|what|where|which|why|near|save|open|view|get|give|me|my|this|that|with|from|for|about|could|would|can|should|retailers?|prospects?|buyers?|orders?|workflow|automation|description|stock|offers?)\b/g,
+      /\b(the|and|or|please|list|find|show|how|what|where|which|why|near|save|open|view|get|give|me|my|this|that|with|from|for|about|could|would|can|should|prospects?|description|stock|change|back|mean|instead)\b/g,
     ) || []
   ).length;
 
-  if (idHits === 0 && enHits === 0) return null;
-  if (idHits === enHits) return null;
-  return idHits > enHits ? 'id' : 'en';
+  const idScore = idHits + (idHits > 0 ? shared : 0);
+  const enScore = enHits + (enHits > 0 && idHits === 0 ? shared : 0);
+
+  if (idScore === 0 && enScore === 0) return null;
+  if (idScore === enScore) return idHits > 0 ? 'id' : null;
+  return idScore > enScore ? 'id' : 'en';
 }
 
 /**
@@ -305,14 +349,22 @@ export async function runDistributorAppAssistant(input: {
           'Keep product names and order IDs as-is when useful. Do not include dashboard paths or URLs.',
         ].join(' ');
 
-  if (messageRequestsRecordDelete(message)) {
+  const salesHistory = (input.history ?? []).map((row) => ({ role: row.role, content: row.content }));
+  const intent = classifyAssistantIntent(message, salesHistory, { onCanvas: input.onCanvas });
+
+  if (intent.kind === 'delete' || messageRequestsRecordDelete(message)) {
     await holdThinkingStatus(input.onStatus, 'model');
     return formOnlyResult(deleteRefusalReply(locale));
   }
 
-  const salesHistory = (input.history ?? []).map((row) => ({ role: row.role, content: row.content }));
-  const buyerEditEarly = !input.onCanvas && messageEditsBuyer(message, salesHistory);
-  if (buyerEditEarly) {
+  // Analysis-only product mode: refuse Create / Update form fills (keep Read + analysis).
+  if (LAKU_AI_ANALYSIS_ONLY && !input.onCanvas && isCreateUpdateIntentKind(intent.kind)) {
+    await holdThinkingStatus(input.onStatus, 'model');
+    return formOnlyResult(createUpdateDisabledReply(locale));
+  }
+
+  // Deterministic CRU handlers — disabled while LAKU_AI_ANALYSIS_ONLY is true.
+  if (!LAKU_AI_ANALYSIS_ONLY && !input.onCanvas && intent.kind === 'buyer_edit') {
     await holdThinkingStatus(input.onStatus, 'form');
     const edited = await runEditBuyerFromAssistant(input.userId, locale, message, salesHistory);
     return formOnlyResult(edited.reply, {
@@ -321,20 +373,50 @@ export async function runDistributorAppAssistant(input: {
     });
   }
 
-  const salesTeamRequest = messageCreatesSalesTeam(message);
-  const salesAgentRequest =
-    !salesTeamRequest &&
-    (messageCreatesSalesAgent(message) || messageContinuesSalesAgent(message, salesHistory));
-  if (salesTeamRequest || salesAgentRequest) {
-    if (salesTeamRequest) {
-      const fill = resolveSalesTeamFill(message, message);
-      if (!fill) {
-        await holdThinkingStatus(input.onStatus, 'form');
-        return formOnlyResult(salesTeamNameReply(locale));
-      }
+  if (!LAKU_AI_ANALYSIS_ONLY && !input.onCanvas && (intent.kind === 'supplier_create' || intent.kind === 'supplier_edit')) {
+    await holdThinkingStatus(input.onStatus, 'form');
+    const supplier = await runCreateOrEditSupplierFromAssistant(input.userId, locale, message, salesHistory);
+    return formOnlyResult(supplier.reply, {
+      supplierFill: supplier.supplierFill,
+      supplierFills: supplier.supplierFills,
+    });
+  }
+
+  if (!LAKU_AI_ANALYSIS_ONLY && !input.onCanvas && intent.kind === 'campaign_fill') {
+    await holdThinkingStatus(input.onStatus, 'form');
+    const campaign = await runCreateOrEditCampaignFromAssistant(input.userId, locale, message, salesHistory);
+    return formOnlyResult(campaign.reply, {
+      campaignFill: campaign.campaignFill,
+      campaignFills: campaign.campaignFills,
+    });
+  }
+
+  if (!LAKU_AI_ANALYSIS_ONLY && !input.onCanvas && (intent.kind === 'order_create' || intent.kind === 'order_edit')) {
+    await holdThinkingStatus(input.onStatus, 'form');
+    const order = await runCreateOrderFromAssistant(input.userId, locale, message, salesHistory);
+    return formOnlyResult(order.reply, {
+      orderFill: order.orderFill,
+      orderFills: order.orderFills,
+    });
+  }
+
+  if (!LAKU_AI_ANALYSIS_ONLY && !input.onCanvas && intent.kind === 'sales_team') {
+    const fill = resolveSalesTeamFill(message, message);
+    if (!fill) {
       await holdThinkingStatus(input.onStatus, 'form');
-      return formOnlyResult(salesTeamFillReply(locale, fill), { salesTeamFill: fill, salesTeamFills: [fill] });
+      return formOnlyResult(salesTeamNameReply(locale));
     }
+    await holdThinkingStatus(input.onStatus, 'form');
+    return formOnlyResult(salesTeamFillReply(locale, fill), { salesTeamFill: fill, salesTeamFills: [fill] });
+  }
+
+  if (
+    !LAKU_AI_ANALYSIS_ONLY &&
+    !input.onCanvas &&
+    (intent.kind === 'sales_agent' ||
+      messageCreatesSalesAgent(message) ||
+      messageContinuesSalesAgent(message, salesHistory))
+  ) {
     const draft = resolveSalesAgentFillFromConversation(message, salesHistory);
     if (!draft) {
       await holdThinkingStatus(input.onStatus, 'form');
@@ -380,17 +462,26 @@ export async function runDistributorAppAssistant(input: {
     };
   }
 
-  const system = [
-    'You are Lakupak AI, the in-dashboard business assistant for a logged-in Lakupak distributor.',
-    'Help them use the whole Lakupak Dashboard, analyse THEIR business from account context, and go beyond the UI by using official Lakupak documentation.',
-    'ANALYSIS (required when asked about finance, trends, performance, marketplace, catalog, product-retailer matching, or assortment penetration):',
-    '- Use analyticsWindows (7d/30d revenue, order counts, payment/status mix), topProducts30d, marketplace, catalogInsights, and assortment.',
-    '- Analyse the numbers yourself and give a direct assessment with concrete figures from context (currency from account.currency). Do not invent metrics.',
-    '- Marketplace: comment on publish rate, unpublished listings, and whether bestsellers are published.',
-    '- Catalog improvements: suggest margin changes, MOQ/stock actions, and better product descriptions. Be specific to named products when present.',
+  const modeRules = LAKU_AI_ANALYSIS_ONLY ? analysisOnlyFormRules() : sharedCrudFormRules();
+  const analysisPlaybook = [
+    'ANALYSIS (default job — required for finance, trends, performance, buyers, catalog, marketplace, matching, or assortment):',
+    '- Use analyticsWindows (7d/30d revenue, order counts, payment/status mix), topProducts30d, marketplace, catalogInsights, buyers, and assortment when present.',
+    '- Structure strong answers as: (1) direct verdict, (2) key figures with currency from account.currency, (3) what changed 7d vs 30d when both exist, (4) 2-4 concrete next actions grounded in those numbers.',
+    '- Compare windows when useful (Metric | 7d | 30d). Call out growth, decline, unpaid risk, and concentration (top products / segments).',
+    '- Marketplace: publish rate, unpublished listings, whether bestsellers are published.',
+    '- Catalog: margin vs category norms, MOQ/stock risk, weak descriptions. Name products when present.',
     '- Product-retailer matching and assortment penetration: use assortment.matching and assortment.penetration. Quote those counts. Each signal number is how many open matches include that signal. Penetration is the share of category buyers who already buy the product, and notBuying is who has not. Do not recompute scores, do not invent coverage, and do not turn penetration into revenue or a forecast. If assortment.available is false, or averagePenetrationPct is null, say that average is unavailable. Do not present a null average as 0%.',
     '- Offers / discounts: use offers.items and marginAssessment by product type. FMCG / food & beverage margins are often healthy around 5-10%; beauty, fashion, and many non-food categories often expect 15%+. Do not call a normal FMCG margin "too low" just because it is under 15%.',
     '- Prefer actionable next steps grounded in the numbers already in context. Do not end with a redirect when metrics are already available.',
+    '- If they ask to create or edit a record, refuse briefly (analysis-only mode) and offer a related analysis question instead.',
+  ].join('\n');
+
+  const system = [
+    'You are Lakupak AI, the in-dashboard business analyst for a logged-in Lakupak distributor.',
+    LAKU_AI_ANALYSIS_ONLY
+      ? 'Your primary job is Read / analysis of THEIR account data. Create and Update via chat are disabled.'
+      : 'Help them use the whole Lakupak Dashboard, analyse THEIR business from account context, and go beyond the UI by using official Lakupak documentation.',
+    analysisPlaybook,
     'NAVIGATION (required):',
     '- Never mention, link, suggest, or list any dashboard paths, routes, URLs, or page names as navigation (no /orders, /offers, /products, /analytics, /marketplace, /sales, /automation, /settings, /home, /clients, /logistics, or similar).',
     '- Never tell the user to open, visit, go to, explore, or check another screen for a deeper dive. Answer in the chat with the available context.',
@@ -413,9 +504,13 @@ export async function runDistributorAppAssistant(input: {
     'Do not ask for or expose passwords, API keys, or payment card numbers.',
     'This assistant is for distributors inside Lakupak, not the restricted buyer WhatsApp CS agent.',
     'ONE ASSISTANT:',
-    'You are the same Lakupak AI everywhere: analysis, order taking, buyer analysis, product creation, offers, sales reminders, and automation drafts. Do not tell the user to open a different chatbot.',
-    'Answer the question they asked. If they want numbers, use the account context. If they want to create a buyer, follow the prospect fill instructions. If they want to create a product or an offer, follow those fill-form instructions. Do not say a product or offer was saved.',
-    sharedCrudFormRules(),
+    LAKU_AI_ANALYSIS_ONLY
+      ? 'You are Lakupak AI for business analysis and account readouts. Do not create or edit records from chat. Do not tell the user to open a different chatbot.'
+      : 'You are the same Lakupak AI everywhere: analysis, order taking, buyer analysis, product creation, offers, sales reminders, and automation drafts. Do not tell the user to open a different chatbot.',
+    LAKU_AI_ANALYSIS_ONLY
+      ? 'Answer with numbers and insight from the account context. If they want to create or edit a record, refuse and steer to analysis.'
+      : 'Answer the question they asked. If they want numbers, use the account context. If they want to create a buyer, follow the prospect fill instructions. If they want to create a product or an offer, follow those fill-form instructions. Do not say a product or offer was saved.',
+    modeRules,
     'AUTOMATION DRAFTS:',
     'When they ask you to build, edit, name, describe, or fill inputs on a workflow, end with one JSON object: {"plan":[steps] or null, "name": string or null, "description": string or null, "updates":[{"type":"...","config":{}}]}.',
     'Each step is one of {"kind":"trigger","type":"...","config":{}}, {"kind":"action","type":"...","config":{}}, {"kind":"agent"}, {"kind":"app","type":"...","config":{}}, {"kind":"condition","type":"..."}, {"kind":"end","type":"..."}. Omit config when you are not filling inputs.',
@@ -441,6 +536,9 @@ export async function runDistributorAppAssistant(input: {
     'Allowed inputs:',
     workflowInputGuide(),
     'If they are not asking to build, rename, describe, or fill a workflow, end with {"plan":null}. A greeting, an analysis question, order help, buyer help, or product help is not a workflow edit.',
+    ...(LAKU_AI_ANALYSIS_ONLY
+      ? []
+      : [
     'CREATE A PROSPECT FROM A DESCRIPTION (fill form only — do not save):',
     'When the user asks to create, add, or save a prospect/buyer and gives concrete details (name and/or store, phone, address, optional business type / market segment), end with BOTH {"plan":null} AND a createProspect object in one JSON blob, for example:',
     '{"plan":null,"createProspect":{"name":"Yohan","storeName":"Yohan","phone":"+65 86548867","address":"Hillview Terrace 21, 669232","businessType":"Retailer GT"}}',
@@ -507,6 +605,7 @@ export async function runDistributorAppAssistant(input: {
     'When the user asks to create or add a sales team, end with {"plan":null,"createSalesTeam":{"ready":true,"name":"Jakarta","memberNames":["Andi Pratama"]}}.',
     'name is the team or region name. memberNames are people they named, and only those people. Do not invent members. If the team name is missing, ask for it and do not emit createSalesTeam.',
     'After createSalesTeam, the server only prepares Fill form fields. Nothing is saved until they save the team. Do not say the team was created.',
+      ]),
     'The JSON is removed before they see the reply. Do not mention it, tool calls, function calls, safety labels, or recipe ids.',
     'Name every step you keep, in order, in the reply: the trigger, then each app, Lakupak AI, action, condition, or end.',
     'When a current canvas is included, return the full plan after the edit. Keep every current step the user did not ask to remove.',
@@ -540,10 +639,16 @@ export async function runDistributorAppAssistant(input: {
     accountContext,
     recordHints ? `\nRecords you may select:\n${recordHints}` : '',
     '',
+    intent.kind === 'analysis' || intent.kind === 'general' || LAKU_AI_ANALYSIS_ONLY
+      ? `Analysis focus for this turn: ${analysisFocusForMessage(message).join(', ')}. Prefer those sections of the account context. Lead with a verdict, cite figures, compare 7d vs 30d when useful, then give concrete next actions.`
+      : '',
     'Documentation context (JSON):',
     JSON.stringify(documentation),
     '',
     input.canvas?.length ? `Current canvas steps (JSON):\n${JSON.stringify(input.canvas)}` : '',
+    LAKU_AI_ANALYSIS_ONLY
+      ? `Detected intent for this turn: ${intent.kind}. Product mode is analysis/read only — answer with account numbers and insights. Do not emit create* or placesSearch JSON.`
+      : `Detected intent for this turn: ${intent.kind}. Prefer Fill form fields for create/update intents; prefer numbers from account context for analysis.`,
     'User question:',
     message.slice(0, 4000),
   ].join('\n');
@@ -681,19 +786,19 @@ export async function runDistributorAppAssistant(input: {
             ? unavailableCopy
             : parsed.reply || (leaked ? readableFallback : '');
 
-    const createProspectInput = parseCreateProspectFromAssistant(raw);
-    const placesCriteria = parsePlacesSearchFromAssistant(raw);
+    const createProspectInput = LAKU_AI_ANALYSIS_ONLY ? null : parseCreateProspectFromAssistant(raw);
+    const placesCriteria = LAKU_AI_ANALYSIS_ONLY ? null : parsePlacesSearchFromAssistant(raw);
     let prospectFill: ProspectFormFill | null = null;
     let prospectFills: ProspectFormFill[] = [];
     // Create / Places run in the sticky sidebar (and any non-canvas chat). Skip on the workflow canvas.
-    if (createProspectInput && !input.onCanvas) {
+    if (!LAKU_AI_ANALYSIS_ONLY && createProspectInput && !input.onCanvas) {
       input.onStatus?.('form');
       const created = await runCreateProspectFromAssistant(input.userId, locale, createProspectInput);
       prospectFill = created.prospectFill;
       prospectFills = created.prospectFills;
       const cleaned = stripCreateProspectJson(stripPlacesSearchJson(reply));
       reply = cleaned ? `${cleaned}\n\n${created.reply}` : created.reply;
-    } else if (placesCriteria && !input.onCanvas) {
+    } else if (!LAKU_AI_ANALYSIS_ONLY && placesCriteria && !input.onCanvas) {
       input.onStatus?.('places');
       const placesResult = await runPlacesProspecting(input.userId, {
         ...placesCriteria,
@@ -720,24 +825,34 @@ export async function runDistributorAppAssistant(input: {
     let salesAgentFills: SalesAgentFormFill[] = [];
     let salesTeamFill: SalesTeamFormFill | null = null;
     let salesTeamFills: SalesTeamFormFill[] = [];
+    let supplierFill: SupplierFormFill | null = null;
+    let supplierFills: SupplierFormFill[] = [];
+    let campaignFill: CampaignFormFill | null = null;
+    let campaignFills: CampaignFormFill[] = [];
+    let orderFill: OrderFormFill | null = null;
+    let orderFills: OrderFormFill[] = [];
     const historyRows = history.map((row) => ({ role: row.role, content: row.content }));
-    const parsedProduct = !input.onCanvas ? parseCreateProductFromAssistant(raw) : null;
-    const buyerEdit = !input.onCanvas && messageEditsBuyer(message, historyRows);
-    const offerEdit = !input.onCanvas && !buyerEdit && messageEditsOffer(message, historyRows);
-    const salesTeamTurn = !input.onCanvas && messageCreatesSalesTeam(message);
+    const allowFormFills = !LAKU_AI_ANALYSIS_ONLY && !input.onCanvas;
+    const parsedProduct = allowFormFills ? parseCreateProductFromAssistant(raw) : null;
+    const buyerEdit = allowFormFills && messageEditsBuyer(message, historyRows);
+    const offerEdit =
+      allowFormFills &&
+      !buyerEdit &&
+      (intent.kind === 'offer_rate_fill' || messageEditsOffer(message, historyRows));
+    const salesTeamTurn = allowFormFills && messageCreatesSalesTeam(message);
     const salesAgentTurn =
-      !input.onCanvas &&
+      allowFormFills &&
       !salesTeamTurn &&
       (messageCreatesSalesAgent(message) || messageContinuesSalesAgent(message, historyRows));
     const productTurn =
-      !input.onCanvas &&
+      allowFormFills &&
       !buyerEdit &&
       !offerEdit &&
       !salesTeamTurn &&
       !salesAgentTurn &&
-      (Boolean(parsedProduct) || messageNeedsProductFill(message, historyRows));
+      (intent.kind === 'product_fill' || Boolean(parsedProduct) || messageNeedsProductFill(message, historyRows));
     const describedOffer =
-      !input.onCanvas && !productTurn && !salesTeamTurn && !salesAgentTurn
+      allowFormFills && !productTurn && !salesTeamTurn && !salesAgentTurn
         ? parseCreateOfferFromAssistant(raw)
         : null;
     const userText = [...historyRows.filter((row) => row.role === 'user').map((row) => row.content), message].join('\n');
@@ -825,6 +940,12 @@ export async function runDistributorAppAssistant(input: {
         salesAgentFills.length ||
         salesTeamFill ||
         salesTeamFills.length ||
+        supplierFill ||
+        supplierFills.length ||
+        campaignFill ||
+        campaignFills.length ||
+        orderFill ||
+        orderFills.length ||
         buyerEdit ||
         productTurn ||
         offerEdit ||
@@ -852,6 +973,12 @@ export async function runDistributorAppAssistant(input: {
       salesAgentFills,
       salesTeamFill,
       salesTeamFills,
+      supplierFill,
+      supplierFills,
+      campaignFill,
+      campaignFills,
+      orderFill,
+      orderFills,
     };
   } catch (e) {
     const raw = e instanceof Error ? e.message : 'Upstream error';
@@ -864,12 +991,20 @@ export async function runDistributorAppAssistant(input: {
       ok: false,
       code: 'upstream',
       error: timedOut
-        ? 'Lakupak AI request timed out. Please try again.'
+        ? locale === 'id'
+          ? 'Lakupak AI kehabisan waktu. Coba lagi sebentar.'
+          : 'Lakupak AI request timed out. Please try again.'
         : modelNotFound
-          ? `OpenRouter model not available. Update OPENROUTER_MODEL in .env. (${raw})`
-        : providerBusy
-          ? 'Lakupak AI is briefly unavailable (model provider). Please try again in a moment.'
-          : 'Lakupak AI could not complete the request. Please try again.',
+          ? locale === 'id'
+            ? `Model OpenRouter tidak tersedia. Perbarui OPENROUTER_MODEL di .env. (${raw})`
+            : `OpenRouter model not available. Update OPENROUTER_MODEL in .env. (${raw})`
+          : providerBusy
+            ? locale === 'id'
+              ? 'Lakupak AI sedang sibuk (penyedia model). Coba lagi sebentar.'
+              : 'Lakupak AI is briefly unavailable (model provider). Please try again in a moment.'
+            : locale === 'id'
+              ? 'Lakupak AI belum bisa menyelesaikan permintaan. Coba lagi.'
+              : 'Lakupak AI could not complete the request. Please try again.',
     };
   }
 }

@@ -1966,7 +1966,6 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
               type="date"
               value={form.createdAt || ''}
               onChange={(createdAt) => setForm((f) => ({ ...f, createdAt }))}
-              hint={tSuppliersModal('createdAtHint')}
               disabled
             />
             <div className="flex-1">

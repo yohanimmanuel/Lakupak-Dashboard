@@ -72,6 +72,12 @@ export async function POST(request: NextRequest) {
       salesAgentFills: result.salesAgentFills,
       salesTeamFill: result.salesTeamFill,
       salesTeamFills: result.salesTeamFills,
+      supplierFill: result.supplierFill,
+      supplierFills: result.supplierFills,
+      campaignFill: result.campaignFill,
+      campaignFills: result.campaignFills,
+      orderFill: result.orderFill,
+      orderFills: result.orderFills,
       model: result.model,
       source: 'model',
     };

@@ -82,6 +82,7 @@ export default function EditBuyerPage() {
       address: mapped.address || base.address,
       businessType: mapped.businessType || base.businessType,
       subChannel: mapped.subChannel || base.subChannel,
+      outletExamples: mapped.outletExamples || base.outletExamples,
       notes: mapped.notes || base.notes,
       email: mapped.email || base.email,
       status: base.status,

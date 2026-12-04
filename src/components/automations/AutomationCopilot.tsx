@@ -18,6 +18,12 @@ import { writePendingProspectFill } from '@/lib/lakuAi/pendingProspectFill';
 import { writePendingProductFill } from '@/lib/lakuAi/pendingProductFill';
 import { writePendingOfferFill } from '@/lib/lakuAi/pendingOfferFill';
 import { writePendingSalesAgentFill, writePendingSalesTeamFill } from '@/lib/lakuAi/pendingSalesFill';
+import { writePendingSupplierFill } from '@/lib/lakuAi/pendingSupplierFill';
+import { writePendingCampaignFill } from '@/lib/lakuAi/pendingCampaignFill';
+import { writePendingOrderFill } from '@/lib/lakuAi/pendingOrderFill';
+import type { SupplierFormFill } from '@/lib/lakuAi/supplierFormFill';
+import type { CampaignFormFill } from '@/lib/lakuAi/campaignFormFill';
+import type { OrderFormFill } from '@/lib/lakuAi/orderFormFill';
 import type { SalesAgentFormFill, SalesTeamFormFill } from '@/lib/lakuAi/salesFormFill';
 import { assistantActivityLabel, type AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 import { readAssistantStream } from '@/lib/lakuAi/assistantStream';
@@ -64,6 +70,12 @@ type ChatLine = {
   salesAgentFills?: SalesAgentFormFill[];
   salesTeamFill?: SalesTeamFormFill | null;
   salesTeamFills?: SalesTeamFormFill[];
+  supplierFill?: SupplierFormFill | null;
+  supplierFills?: SupplierFormFill[];
+  campaignFill?: CampaignFormFill | null;
+  campaignFills?: CampaignFormFill[];
+  orderFill?: OrderFormFill | null;
+  orderFills?: OrderFormFill[];
   instant?: boolean;
 };
 
@@ -84,18 +96,20 @@ function summarizeProspectFillsForHistory(fills: ProspectFormFill[]): string {
   const lines = fills
     .slice(0, 12)
     .map((fill) => {
-      const name = (fill.storeName || fill.name || '').trim();
-      if (!name) return null;
-      const parts = [name];
-      const address = fill.address?.trim();
-      const phone = fill.phone?.trim();
-      if (address) parts.push(address.slice(0, 120));
-      if (phone && phone !== '-') parts.push(phone.slice(0, 20));
+      const store = (fill.storeName || '').trim();
+      const owner = (fill.name || '').trim();
+      const id = (fill.buyerId || '').trim();
+      if (!store && !owner && !id) return null;
+      const parts = [
+        store || owner,
+        owner && store ? `owner ${owner}` : null,
+        id ? `id ${id}` : null,
+      ].filter(Boolean);
       return `- ${parts.join(' · ')}`;
     })
     .filter((line): line is string => Boolean(line));
   if (!lines.length) return '';
-  return `Previously suggested outlets:\n${lines.join('\n')}`;
+  return `Focused buyer (continue edits on this record unless the user names another):\n${lines.join('\n')}`;
 }
 
 function visibleAssistantText(text: string): string {
@@ -658,6 +672,12 @@ export default function AutomationCopilot({
       salesAgentFills?: SalesAgentFormFill[] | null;
       salesTeamFill?: SalesTeamFormFill | null;
       salesTeamFills?: SalesTeamFormFill[] | null;
+      supplierFill?: SupplierFormFill | null;
+      supplierFills?: SupplierFormFill[] | null;
+      campaignFill?: CampaignFormFill | null;
+      campaignFills?: CampaignFormFill[] | null;
+      orderFill?: OrderFormFill | null;
+      orderFills?: OrderFormFill[] | null;
     };
   };
 
@@ -694,6 +714,7 @@ export default function AutomationCopilot({
         ? t('featureUnavailable')
         : payload.reply?.trim() ||
           (recipe ? `${t(recipeKey(recipe.id, 'summary'))}\n\n${t(recipeKey(recipe.id, 'logic'))}` : t('unknown'));
+      const fromReply = readCanvasReply(rawReply);
       const fromProspects = extractProspectFillsFromReply(rawReply);
       const fromProducts = extractProductFillsFromReply(fromProspects.text);
       const fromOffers = extractOfferFillsFromReply(fromProducts.text);
@@ -732,6 +753,27 @@ export default function AutomationCopilot({
             ? [payload.salesTeamFill]
             : [];
       const salesTeamFill = salesTeamFills[0] ?? null;
+      const supplierFills =
+        payload.supplierFills?.length
+          ? payload.supplierFills
+          : payload.supplierFill
+            ? [payload.supplierFill]
+            : fromReply.supplierFills;
+      const supplierFill = supplierFills[0] ?? null;
+      const campaignFills =
+        payload.campaignFills?.length
+          ? payload.campaignFills
+          : payload.campaignFill
+            ? [payload.campaignFill]
+            : fromReply.campaignFills;
+      const campaignFill = campaignFills[0] ?? null;
+      const orderFills =
+        payload.orderFills?.length
+          ? payload.orderFills
+          : payload.orderFill
+            ? [payload.orderFill]
+            : fromReply.orderFills;
+      const orderFill = orderFills[0] ?? null;
       const reply = fromOffers.text;
       const assistantLine: ChatLine = {
         id: lineId(),
@@ -750,8 +792,17 @@ export default function AutomationCopilot({
         salesAgentFills,
         salesTeamFill,
         salesTeamFills,
+        supplierFill,
+        supplierFills,
+        campaignFill,
+        campaignFills,
+        orderFill,
+        orderFills,
       };
       setLines((current) => [...current, assistantLine]);
+      // End thinking as soon as the reply is on screen — do not wait on history save.
+      setActivity(null);
+      setSending(false);
       if (onCanvas && !payload.unavailable && edit) {
         onApplyWorkflowPlanAction?.(edit);
       } else if (onCanvas && !payload.unavailable && recipe?.kind === 'workflow') {
@@ -766,6 +817,9 @@ export default function AutomationCopilot({
         offerFills,
         salesAgentFills,
         salesTeamFills,
+        supplierFills,
+        campaignFills,
+        orderFills,
       );
       const response = await fetch('/api/laku-ai/conversations', {
         method: existingId ? 'PATCH' : 'POST',
@@ -870,6 +924,33 @@ export default function AutomationCopilot({
     if (pathname !== '/sales/team') {
       router.push('/sales/team');
     }
+  };
+
+  const applySupplierFill = (fill: SupplierFormFill) => {
+    writePendingSupplierFill(fill);
+    router.push(
+      fill.supplierId
+        ? `/clients/suppliers/edit/${encodeURIComponent(fill.supplierId)}`
+        : '/clients/suppliers/add',
+    );
+  };
+
+  const applyCampaignFill = (fill: CampaignFormFill) => {
+    writePendingCampaignFill(fill);
+    router.push(
+      fill.existingCampaignId
+        ? `/offers/campaign/${fill.existingCampaignId}/edit`
+        : '/offers/campaign/new',
+    );
+  };
+
+  const applyOrderFill = (fill: OrderFormFill) => {
+    writePendingOrderFill(fill);
+    router.push(
+      fill.existingOrderId
+        ? `/orders/edit/${encodeURIComponent(fill.existingOrderId)}`
+        : '/orders/new',
+    );
   };
 
   const apply = (recipe: CopilotWorkflowRecipe) => {
@@ -1389,8 +1470,35 @@ export default function AutomationCopilot({
                   : line.salesTeamFill
                     ? [line.salesTeamFill]
                     : [];
+                const supplierActions = line.supplierFills?.length
+                  ? line.supplierFills
+                  : line.supplierFill
+                    ? [line.supplierFill]
+                    : [];
+                const campaignActions = line.campaignFills?.length
+                  ? line.campaignFills
+                  : line.campaignFill
+                    ? [line.campaignFill]
+                    : [];
+                const orderActions = line.orderFills?.length
+                  ? line.orderFills
+                  : line.orderFill
+                    ? [line.orderFill]
+                    : [];
                 const showSalesAgentActions = salesAgentActions.length > 0;
                 const showSalesTeamActions = salesTeamActions.length > 0;
+                const showSupplierActions = supplierActions.length > 0;
+                const showCampaignActions = campaignActions.length > 0;
+                const showOrderActions = orderActions.length > 0;
+                const showAnyFill =
+                  showProspectActions ||
+                  showProductActions ||
+                  showOfferActions ||
+                  showSalesAgentActions ||
+                  showSalesTeamActions ||
+                  showSupplierActions ||
+                  showCampaignActions ||
+                  showOrderActions;
                 return (
                   <div key={line.id} className="flex justify-start">
                     <div className="max-w-[85%] rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3">
@@ -1398,10 +1506,10 @@ export default function AutomationCopilot({
                       <TypingReply
                         text={visibleAssistantText(line.text)}
                         reduceMotion={reduceMotion}
-                        instant={line.instant || showProspectActions || showProductActions || showOfferActions || showSalesAgentActions || showSalesTeamActions}
+                        instant={line.instant || showAnyFill}
                         onProgress={scrollToEnd}
                       />
-                      {showWorkflowAction || showProspectActions || showProductActions || showOfferActions || showSalesAgentActions || showSalesTeamActions ? (
+                      {showWorkflowAction || showAnyFill ? (
                         <div className="mt-3 space-y-3">
                           {showWorkflowAction ? (
                             <div className="flex flex-wrap items-center gap-2">
@@ -1546,6 +1654,59 @@ export default function AutomationCopilot({
                               </div>
                             </div>
                           ))}
+                          {supplierActions.map((fill, index) => (
+                            <div
+                              key={`${line.id}-supplier-${index}`}
+                              className="rounded-lg border border-[#e6e6e6] bg-[#fafafa] px-3 py-2"
+                            >
+                              <p className="text-xs font-semibold text-black">{fill.name}</p>
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
+                                  onClick={() => applySupplierFill(fill)}
+                                >
+                                  {t('applyProspectFields')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {campaignActions.map((fill, index) => (
+                            <div
+                              key={`${line.id}-campaign-${index}`}
+                              className="rounded-lg border border-[#e6e6e6] bg-[#fafafa] px-3 py-2"
+                            >
+                              <p className="text-xs font-semibold text-black">{fill.title}</p>
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
+                                  onClick={() => applyCampaignFill(fill)}
+                                >
+                                  {t('applyProspectFields')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {orderActions.map((fill, index) => (
+                            <div
+                              key={`${line.id}-order-${index}`}
+                              className="rounded-lg border border-[#e6e6e6] bg-[#fafafa] px-3 py-2"
+                            >
+                              <p className="text-xs font-semibold text-black">
+                                {fill.buyerStoreName || fill.productNames[0] || t('applyProspectFields')}
+                              </p>
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  className="rounded-lg border border-[#0a61d7] bg-[#f7faff] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-[#eef5ff]"
+                                  onClick={() => applyOrderFill(fill)}
+                                >
+                                  {t('applyProspectFields')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       ) : null}
                     </div>
@@ -1553,7 +1714,7 @@ export default function AutomationCopilot({
                 );
               })}
               {sending && activityLabel ? (
-                <p className="text-xs font-medium text-[#0a61d7]" aria-live="polite">
+                <p className="laku-ai-thinking-glow text-xs font-medium" aria-live="polite">
                   {activityLabel}…
                 </p>
               ) : null}

@@ -19,11 +19,28 @@ import {
   type OfferFormFill,
 } from '@/lib/lakuAi/offerFormFill';
 import {
+  extractSalesAgentFillsFromReply,
+  extractSalesTeamFillsFromReply,
   sanitizeSalesAgentFill,
   sanitizeSalesTeamFill,
   type SalesAgentFormFill,
   type SalesTeamFormFill,
 } from '@/lib/lakuAi/salesFormFill';
+import {
+  extractSupplierFillsFromReply,
+  sanitizeSupplierFill,
+  type SupplierFormFill,
+} from '@/lib/lakuAi/supplierFormFill';
+import {
+  extractCampaignFillsFromReply,
+  sanitizeCampaignFill,
+  type CampaignFormFill,
+} from '@/lib/lakuAi/campaignFormFill';
+import {
+  extractOrderFillsFromReply,
+  sanitizeOrderFill,
+  type OrderFormFill,
+} from '@/lib/lakuAi/orderFormFill';
 
 const STORAGE_KEY = 'laku-ai-review-plan';
 const AI_MARK = '<!--laku-ai:';
@@ -61,6 +78,7 @@ function parseStoredFill(value: unknown): ProspectFormFill | null {
     region: typeof row.region === 'string' ? row.region : '',
     buyerType: typeof row.buyerType === 'string' ? row.buyerType : '',
     subChannel: typeof row.subChannel === 'string' ? row.subChannel : '',
+    outletExamples: typeof row.outletExamples === 'string' ? row.outletExamples : '',
     notes: typeof row.notes === 'string' ? row.notes : '',
   };
 }
@@ -111,7 +129,31 @@ function parseStoredSalesTeamFills(value: unknown): SalesTeamFormFill[] {
     .slice(0, 3);
 }
 
-/** Keeps canvas + prospect actions on the saved reply so buttons survive history reload. */
+function parseStoredSupplierFills(value: unknown): SupplierFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => sanitizeSupplierFill(item as SupplierFormFill))
+    .filter((item): item is SupplierFormFill => Boolean(item))
+    .slice(0, 6);
+}
+
+function parseStoredCampaignFills(value: unknown): CampaignFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => sanitizeCampaignFill(item as CampaignFormFill))
+    .filter((item): item is CampaignFormFill => Boolean(item))
+    .slice(0, 4);
+}
+
+function parseStoredOrderFills(value: unknown): OrderFormFill[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => sanitizeOrderFill(item as OrderFormFill))
+    .filter((item): item is OrderFormFill => Boolean(item))
+    .slice(0, 4);
+}
+
+/** Keeps canvas + form-fill actions on the saved reply so buttons survive history reload. */
 export function packCanvasReply(
   text: string,
   edit: WorkflowCanvasEdit | null,
@@ -120,6 +162,9 @@ export function packCanvasReply(
   offerFills?: OfferFormFill[] | null,
   salesAgentFills?: SalesAgentFormFill[] | null,
   salesTeamFills?: SalesTeamFormFill[] | null,
+  supplierFills?: SupplierFormFill[] | null,
+  campaignFills?: CampaignFormFill[] | null,
+  orderFills?: OrderFormFill[] | null,
 ): string {
   const visible = text.replace(MARKER_STRIP, '').trim();
   const fills = parseStoredFills(prospectFills ?? []);
@@ -127,7 +172,20 @@ export function packCanvasReply(
   const offers = parseStoredOfferFills(offerFills ?? []);
   const agents = parseStoredSalesAgentFills(salesAgentFills ?? []);
   const teams = parseStoredSalesTeamFills(salesTeamFills ?? []);
-  if (!edit && fills.length === 0 && products.length === 0 && offers.length === 0 && agents.length === 0 && teams.length === 0) {
+  const suppliers = parseStoredSupplierFills(supplierFills ?? []);
+  const campaigns = parseStoredCampaignFills(campaignFills ?? []);
+  const orders = parseStoredOrderFills(orderFills ?? []);
+  if (
+    !edit &&
+    fills.length === 0 &&
+    products.length === 0 &&
+    offers.length === 0 &&
+    agents.length === 0 &&
+    teams.length === 0 &&
+    suppliers.length === 0 &&
+    campaigns.length === 0 &&
+    orders.length === 0
+  ) {
     return visible;
   }
   return `${visible}\n\n${AI_MARK}${JSON.stringify({
@@ -137,6 +195,9 @@ export function packCanvasReply(
     offerFills: offers.length ? offers : null,
     salesAgentFills: agents.length ? agents : null,
     salesTeamFills: teams.length ? teams : null,
+    supplierFills: suppliers.length ? suppliers : null,
+    campaignFills: campaigns.length ? campaigns : null,
+    orderFills: orders.length ? orders : null,
   })}-->`;
 }
 
@@ -149,6 +210,9 @@ export function readCanvasReply(content: string): {
   offerFills: OfferFormFill[];
   salesAgentFills: SalesAgentFormFill[];
   salesTeamFills: SalesTeamFormFill[];
+  supplierFills: SupplierFormFill[];
+  campaignFills: CampaignFormFill[];
+  orderFills: OrderFormFill[];
 } {
   const withoutAiMarker = content.replace(MARKER_STRIP, '').trim();
   let edit: WorkflowCanvasEdit | null = null;
@@ -157,6 +221,9 @@ export function readCanvasReply(content: string): {
   let packedOffers: OfferFormFill[] = [];
   let packedAgents: SalesAgentFormFill[] = [];
   let packedTeams: SalesTeamFormFill[] = [];
+  let packedSuppliers: SupplierFormFill[] = [];
+  let packedCampaigns: CampaignFormFill[] = [];
+  let packedOrders: OrderFormFill[] = [];
 
   const aiMatch = content.match(/<!--laku-ai:([\s\S]*?)-->\s*$/);
   if (aiMatch) {
@@ -168,6 +235,9 @@ export function readCanvasReply(content: string): {
         offerFills?: unknown;
         salesAgentFills?: unknown;
         salesTeamFills?: unknown;
+        supplierFills?: unknown;
+        campaignFills?: unknown;
+        orderFills?: unknown;
       };
       edit = parseStoredEdit(parsed.edit);
       packedFills = parseStoredFills(parsed.prospectFills);
@@ -175,6 +245,9 @@ export function readCanvasReply(content: string): {
       packedOffers = parseStoredOfferFills(parsed.offerFills);
       packedAgents = parseStoredSalesAgentFills(parsed.salesAgentFills);
       packedTeams = parseStoredSalesTeamFills(parsed.salesTeamFills);
+      packedSuppliers = parseStoredSupplierFills(parsed.supplierFills);
+      packedCampaigns = parseStoredCampaignFills(parsed.campaignFills);
+      packedOrders = parseStoredOrderFills(parsed.orderFills);
     } catch {
       edit = null;
       packedFills = [];
@@ -182,6 +255,9 @@ export function readCanvasReply(content: string): {
       packedOffers = [];
       packedAgents = [];
       packedTeams = [];
+      packedSuppliers = [];
+      packedCampaigns = [];
+      packedOrders = [];
     }
   } else {
     const canvasMatch = content.match(/<!--laku-canvas:([\s\S]*?)-->\s*$/);
@@ -197,18 +273,31 @@ export function readCanvasReply(content: string): {
   const fromProspects = extractProspectFillsFromReply(withoutAiMarker);
   const fromProducts = extractProductFillsFromReply(fromProspects.text);
   const fromOffers = extractOfferFillsFromReply(fromProducts.text);
+  const fromAgents = extractSalesAgentFillsFromReply(fromOffers.text);
+  const fromTeams = extractSalesTeamFillsFromReply(fromAgents.text);
+  const fromSuppliers = extractSupplierFillsFromReply(fromTeams.text);
+  const fromCampaigns = extractCampaignFillsFromReply(fromSuppliers.text);
+  const fromOrders = extractOrderFillsFromReply(fromCampaigns.text);
   const prospectFills = packedFills.length ? packedFills : fromProspects.prospectFills;
   const productFills = packedProducts.length ? packedProducts : fromProducts.productFills;
   const offerFills = packedOffers.length ? packedOffers : fromOffers.offerFills;
-  const text = fromOffers.text;
+  const salesAgentFills = packedAgents.length ? packedAgents : fromAgents.salesAgentFills;
+  const salesTeamFills = packedTeams.length ? packedTeams : fromTeams.salesTeamFills;
+  const supplierFills = packedSuppliers.length ? packedSuppliers : fromSuppliers.supplierFills;
+  const campaignFills = packedCampaigns.length ? packedCampaigns : fromCampaigns.campaignFills;
+  const orderFills = packedOrders.length ? packedOrders : fromOrders.orderFills;
+  const text = fromOrders.text;
   return {
     text,
     edit: edit ?? editFromWorkflowReply(text),
     prospectFills,
     productFills,
     offerFills,
-    salesAgentFills: packedAgents,
-    salesTeamFills: packedTeams,
+    salesAgentFills,
+    salesTeamFills,
+    supplierFills,
+    campaignFills,
+    orderFills,
   };
 }
 

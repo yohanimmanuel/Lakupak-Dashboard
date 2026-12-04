@@ -1,4 +1,6 @@
 import {
+  embedSalesAgentFillsInReply,
+  embedSalesTeamFillsInReply,
   sanitizeSalesAgentFill,
   sanitizeSalesTeamFill,
   type SalesAgentFormFill,
@@ -424,48 +426,50 @@ export function salesAgentFillReply(locale: 'en' | 'id', fill: SalesAgentFormFil
       : '',
     targetLabel ? (locale === 'id' ? `Target: ${targetLabel}` : `Targets: ${targetLabel}`) : '',
   ].filter(Boolean);
-  if (locale === 'id') {
-    return [
-      `Formulir agen penjualan untuk ${fill.name} sudah siap.`,
-      details.join('\n'),
-      fill.password
-        ? 'Password yang Anda ketik sudah masuk ke formulir.'
-        : 'Password masih kosong. Isi password di formulir sebelum menyimpan.',
-      'Tekan Isi kolom formulir. Belum ada yang disimpan.',
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
-  return [
-    `The sales agent form for ${fill.name} is ready.`,
-    details.join('\n'),
-    fill.password
-      ? 'The password you typed is on the form.'
-      : 'The password is still empty. Set it on the form before you save.',
-    'Press Fill form fields. Nothing has been saved.',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const reply =
+    locale === 'id'
+      ? [
+          `Formulir agen penjualan untuk ${fill.name} sudah siap.`,
+          details.join('\n'),
+          fill.password
+            ? 'Password yang Anda ketik sudah masuk ke formulir.'
+            : 'Password masih kosong. Isi password di formulir sebelum menyimpan.',
+          'Tekan Isi kolom formulir. Belum ada yang disimpan.',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : [
+          `The sales agent form for ${fill.name} is ready.`,
+          details.join('\n'),
+          fill.password
+            ? 'The password you typed is on the form.'
+            : 'The password is still empty. Set it on the form before you save.',
+          'Press Fill form fields. Nothing has been saved.',
+        ]
+          .filter(Boolean)
+          .join('\n');
+  return embedSalesAgentFillsInReply(reply, [fill]);
 }
 
 export function salesTeamFillReply(locale: 'en' | 'id', fill: SalesTeamFormFill): string {
   const members = fill.memberNames.join(', ');
-  if (locale === 'id') {
-    return [
-      `Formulir tim penjualan ${fill.name} sudah siap.`,
-      members
-        ? `Anggota yang akan dicentang jika sudah ada di daftar: ${members}.`
-        : 'Pilih agen penjualan di formulir.',
-      'Tekan Isi kolom formulir. Belum ada yang disimpan.',
-    ].join('\n');
-  }
-  return [
-    `The sales team form for ${fill.name} is ready.`,
-    members
-      ? `These people are checked when they are already on your sales list: ${members}.`
-      : 'Choose the sales agents on the form.',
-    'Press Fill form fields. Nothing has been saved.',
-  ].join('\n');
+  const reply =
+    locale === 'id'
+      ? [
+          `Formulir tim penjualan ${fill.name} sudah siap.`,
+          members
+            ? `Anggota yang akan dicentang jika sudah ada di daftar: ${members}.`
+            : 'Pilih agen penjualan di formulir.',
+          'Tekan Isi kolom formulir. Belum ada yang disimpan.',
+        ].join('\n')
+      : [
+          `The sales team form for ${fill.name} is ready.`,
+          members
+            ? `These people are checked when they are already on your sales list: ${members}.`
+            : 'Choose the sales agents on the form.',
+          'Press Fill form fields. Nothing has been saved.',
+        ].join('\n');
+  return embedSalesTeamFillsInReply(reply, [fill]);
 }
 
 export function salesAgentNameReply(locale: 'en' | 'id'): string {

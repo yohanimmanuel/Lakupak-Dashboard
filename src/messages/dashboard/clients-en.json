@@ -443,7 +443,7 @@
         "Sunday": "Sunday"
       },
       "lastOrderDate": "Last Order Date",
-      "autoFromOrders": "(auto from orders)",
+      "autoFromOrders": "(automatic)",
       "lastOrderDateHint": "Automatically calculated from order dates",
       "lastVisitDate": "Last Visit Date",
       "lastVisitDateHint": "Date of the most recent sales visit to this buyer",

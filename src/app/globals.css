@@ -262,6 +262,29 @@ body {
   animation: pulse 3s ease-in-out infinite;
 }
 
+/* Soft blue glow on Lakupak AI "thinking" status text */
+@keyframes laku-ai-thinking-glow {
+  0%,
+  100% {
+    color: #0a61d7;
+    text-shadow:
+      0 0 4px rgba(10, 97, 215, 0.35),
+      0 0 12px rgba(10, 97, 215, 0.18);
+    opacity: 0.78;
+  }
+  50% {
+    color: #3b82f6;
+    text-shadow:
+      0 0 8px rgba(10, 97, 215, 0.55),
+      0 0 20px rgba(59, 130, 246, 0.35);
+    opacity: 1;
+  }
+}
+
+.laku-ai-thinking-glow {
+  animation: laku-ai-thinking-glow 1.6s ease-in-out infinite;
+}
+
 /* Showcase floating animation (login page) */
 @keyframes showcase-float {
   0%, 100% {
@@ -288,7 +311,8 @@ body {
   .animate-scroll,
   .animate-showcase-float,
   .animate-showcase-float-slow,
-  .animate-showcase-float-slower {
+  .animate-showcase-float-slower,
+  .laku-ai-thinking-glow {
     animation: none;
   }
 }

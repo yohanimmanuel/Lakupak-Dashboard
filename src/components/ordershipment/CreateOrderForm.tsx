@@ -14,6 +14,13 @@ import { isBankTransferPaymentTerms, isCodPaymentTerms } from '@/utils/orderPaym
 import { geocodeAddress, type MapCoordinates } from '@/utils/mapboxUtils';
 import { uploadToCloudinaryDirect } from '@/utils/cloudinaryDirect';
 import { SkeletonOrderForm } from '@/components/skeleton/SkeletonOrderForm';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
+import type { OrderFormFill } from '@/lib/lakuAi/orderFormFill';
+import {
+  PENDING_ORDER_FILL_EVENT,
+  readPendingOrderFill,
+  takePendingOrderFill,
+} from '@/lib/lakuAi/pendingOrderFill';
 import {
   calculateOrderItemPromotion,
   normalizePromotionApplyMode,
@@ -544,6 +551,9 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   const [nextKey, setNextKey] = useState(2);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [aiApplying, setAiApplying] = useState(false);
+  const applySeqRef = useRef(0);
+  useShowApplyingOverlay(aiApplying, tCreate('applyingFill'));
   const currency = user?.currency;
 
   useEffect(() => {
@@ -610,6 +620,63 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
       cancelled = true;
     };
   }, [user?.id, tCreate]);
+
+  useEffect(() => {
+    if (editing || loading || !buyers.length) return;
+    const applyOrderFill = async (fill: OrderFormFill) => {
+      const seq = ++applySeqRef.current;
+      setAiApplying(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 700));
+      if (seq !== applySeqRef.current) return;
+      const needle = (fill.buyerId || fill.buyerStoreName || fill.buyerOwner).toLowerCase();
+      const buyer =
+        buyers.find((row) => row.buyerId === fill.buyerId) ||
+        buyers.find(
+          (row) =>
+            row.storeName.toLowerCase().includes(needle) ||
+            row.owner.toLowerCase().includes(needle) ||
+            needle.includes(row.storeName.toLowerCase()),
+        );
+      if (buyer) {
+        setBuyerId(buyer.buyerId);
+        setContactPerson(buyer.owner || '');
+        setContactPhone(buyer.phone || '');
+        setEmail(buyer.email || '');
+        setStoreName(buyer.storeName || '');
+        setDeliveryAddress(buyer.address || '');
+      }
+      if (fill.productNames.length && products.length) {
+        const nextLines: Line[] = [];
+        let key = 1;
+        for (const name of fill.productNames) {
+          const product = products.find((row) => row.name.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(row.name.toLowerCase()));
+          if (!product) continue;
+          const variant = product.variantOptions.find((row) => row.isDefault && row.isActive) || product.variantOptions.find((row) => row.isActive) || product.variantOptions[0];
+          nextLines.push({
+            ...blankLine(key),
+            productId: product.productId,
+            variantOptionId: variant ? String(variant.id) : '',
+          });
+          key += 1;
+        }
+        if (nextLines.length) {
+          setLines(nextLines);
+          setNextKey(key);
+        }
+      }
+      if (fill.notes) setDeliveryNote(fill.notes);
+      setAiApplying(false);
+    };
+    const applyPending = () => {
+      const pending = readPendingOrderFill();
+      if (!pending || pending.existingOrderId) return;
+      const taken = takePendingOrderFill();
+      if (taken) void applyOrderFill(taken);
+    };
+    applyPending();
+    window.addEventListener(PENDING_ORDER_FILL_EVENT, applyPending);
+    return () => window.removeEventListener(PENDING_ORDER_FILL_EVENT, applyPending);
+  }, [editing, loading, buyers, products]);
 
   const placeAddress = useCallback(async (address: string) => {
     const trimmed = address.trim();

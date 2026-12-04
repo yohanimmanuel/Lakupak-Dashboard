@@ -2282,7 +2282,6 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
               value={form.createdAt || ''}
               onChange={(createdAt) => setForm((f) => ({ ...f, createdAt }))}
               disabled
-              hint={tBuyersModal('createdAtHint')}
               id="buyer-created-at"
             />
             <div className="flex-1">
@@ -2365,7 +2364,6 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
               value={computedLastShipment || ''}
               onChange={(lastShipment) => setForm((f) => ({ ...f, lastShipment }))}
               disabled
-              hint={tBuyersModal('lastOrderDateHint')}
               id="buyer-last-shipment"
             />
             <ClientField

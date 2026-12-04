@@ -443,7 +443,7 @@
         "Sunday": "Minggu"
       },
       "lastOrderDate": "Tanggal Pesanan Terakhir",
-      "autoFromOrders": "(otomatis dari pesanan)",
+      "autoFromOrders": "(otomatis)",
       "lastOrderDateHint": "Dihitung otomatis dari tanggal pesanan",
       "lastVisitDate": "Tanggal Kunjungan Terakhir",
       "lastVisitDateHint": "Tanggal kunjungan sales terakhir ke pembeli ini",

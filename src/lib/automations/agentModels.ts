@@ -1,7 +1,24 @@
 /**
  * Lakupak AI OpenRouter model — set OPENROUTER_MODEL in .env (single source of truth).
+ *
+ * Analysis-only mode: `openrouter/free` is preferred (any free chat model via OpenRouter router).
+ * If you re-enable CRU form fills, prefer an explicit slug instead (JSON/tools are flaky on the free router):
+ * - `google/gemma-4-26b-a4b-it:free` / `google/gemma-4-31b-it:free` / `baidu/ernie-5.5-flash-preview:free`
+ * Avoid `scaledown/toolcall:free` (tool-call only; no chat replies).
  */
 export const OPENROUTER_MODEL_ENV_KEY = 'OPENROUTER_MODEL';
+
+/** Recommended free OpenRouter slug for analysis-only Lakupak AI. */
+export const RECOMMENDED_FREE_OPENROUTER_MODEL = 'openrouter/free';
+
+/** Tried in order when the primary free model is overloaded / unavailable. */
+export const FREE_OPENROUTER_MODEL_FALLBACKS = [
+  'openrouter/free',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'baidu/ernie-5.5-flash-preview:free',
+  'liquid/lfm-3-1.7b:free',
+] as const;
 
 export const LAKU_AGENT_MODEL_IDS = [
   'gpt',
@@ -47,6 +64,24 @@ export function resolveLakuAgentProviderModel(_selected: unknown): string {
     return '';
   }
   return model;
+}
+
+/** Primary + distinct fallbacks for transient free-model provider failures. */
+export function resolveOpenRouterModelCandidates(preferred?: string | null): string[] {
+  const primary = (preferred?.trim() || resolveLakuAgentProviderModel(undefined)).trim();
+  const extras = (process.env.OPENROUTER_MODEL_FALLBACKS || '')
+    .split(',')
+    .map((row) => row.trim())
+    .filter(Boolean);
+  const ordered = [primary, ...extras, ...FREE_OPENROUTER_MODEL_FALLBACKS];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const model of ordered) {
+    if (!model || seen.has(model)) continue;
+    seen.add(model);
+    out.push(model);
+  }
+  return out;
 }
 
 export function defaultLakuAgentConfig(note = ''): Record<string, unknown> {

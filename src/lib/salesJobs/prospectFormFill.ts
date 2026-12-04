@@ -12,6 +12,8 @@ export type ProspectFormFill = {
   buyerType: string;
   /** Market subchannel under the main segment when the distributor uses one. */
   subChannel: string;
+  /** Outlet specifics under the subchannel when the distributor uses one. */
+  outletExamples?: string;
   notes: string;
 };
 
@@ -42,6 +44,7 @@ function sanitizeFill(fill: ProspectFormFill): ProspectFormFill {
     region: clip(fill.region || '', 80),
     buyerType: clip(fill.buyerType || '', 40),
     subChannel: clip(fill.subChannel || '', 80),
+    outletExamples: clip(fill.outletExamples || '', 120),
     notes: clip(fill.notes || '', 500),
   };
 }
@@ -94,6 +97,7 @@ function fillFromBullet(line: string): ProspectFormFill | null {
     region: '',
     buyerType: '',
     subChannel: '',
+    outletExamples: '',
     notes: '',
   });
 }

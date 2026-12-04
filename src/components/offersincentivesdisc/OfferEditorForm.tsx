@@ -16,6 +16,13 @@ import {
   CAMPAIGN_TITLE_MAX,
   CAMPAIGN_TITLE_MIN,
 } from '@/lib/offers/campaignFieldValidation';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
+import type { CampaignFormFill } from '@/lib/lakuAi/campaignFormFill';
+import {
+  PENDING_CAMPAIGN_FILL_EVENT,
+  readPendingCampaignFill,
+  takePendingCampaignFill,
+} from '@/lib/lakuAi/pendingCampaignFill';
 
 export type OfferFormValues = {
   title: string;
@@ -101,12 +108,51 @@ export default function OfferEditorForm({
   const discountMenuRef = useRef<HTMLDivElement>(null);
   const customBannerFileRef = useRef<HTMLInputElement>(null);
   const [uploadingCustomBanner, setUploadingCustomBanner] = useState(false);
+  const [aiApplying, setAiApplying] = useState(false);
+  const applySeqRef = useRef(0);
+  useShowApplyingOverlay(aiApplying, t('applyingFill'));
 
   useEffect(() => {
     if (initial) {
       setValues({ ...defaultValues, ...initial });
     }
   }, [initial]);
+
+  useEffect(() => {
+    const applyCampaignFill = async (fill: CampaignFormFill) => {
+      if (mode === 'edit' && offerId && fill.existingCampaignId && fill.existingCampaignId !== offerId) {
+        return;
+      }
+      if (mode === 'create' && fill.existingCampaignId) return;
+      const seq = ++applySeqRef.current;
+      setAiApplying(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 700));
+      if (seq !== applySeqRef.current) return;
+      setValues((prev) => ({
+        ...prev,
+        title: fill.title || prev.title,
+        subtitle: fill.subtitle || prev.subtitle,
+        discountText: fill.discountText || prev.discountText,
+        endDateText: fill.endDateText || prev.endDateText,
+        detailsBody: fill.detailsBody || prev.detailsBody,
+        isPublished: fill.isPublished || prev.isPublished,
+      }));
+      setAiApplying(false);
+    };
+    const applyPending = () => {
+      const pending = readPendingCampaignFill();
+      if (!pending) return;
+      if (mode === 'edit' && offerId && pending.existingCampaignId && pending.existingCampaignId !== offerId) {
+        return;
+      }
+      if (mode === 'create' && pending.existingCampaignId) return;
+      const taken = takePendingCampaignFill();
+      if (taken) void applyCampaignFill(taken);
+    };
+    applyPending();
+    window.addEventListener(PENDING_CAMPAIGN_FILL_EVENT, applyPending);
+    return () => window.removeEventListener(PENDING_CAMPAIGN_FILL_EVENT, applyPending);
+  }, [mode, offerId, t]);
 
   useEffect(() => {
     if (!openMenu) return;

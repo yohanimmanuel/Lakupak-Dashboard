@@ -595,6 +595,7 @@
     "published": "Published",
     "draft": "Draft",
     "loadFailed": "Failed to load campaigns",
+    "applyingFill": "Updating...",
     "newTitle": "New campaign",
     "newDescription": "Configure the homepage sale banner for your storefront and the screen buyers see after they tap it.",
     "editTitle": "Edit campaign",
