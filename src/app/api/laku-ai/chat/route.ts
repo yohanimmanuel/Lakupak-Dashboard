@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { buildAiFormActions } from '@/lib/lakuAi/aiActionContract';
 import { runDistributorAppAssistant } from '@/lib/lakuAi/runDistributorAppAssistant';
 import { setDbSecurityContextFromRequest } from '@/lib/db';
 import { assistantEventResponse, type AssistantStreamResult } from '@/lib/lakuAi/assistantStream';
@@ -45,6 +46,7 @@ async function runChat(
     salesAgentFills: result.salesAgentFills,
     salesTeamFill: result.salesTeamFill,
     salesTeamFills: result.salesTeamFills,
+    actions: buildAiFormActions(result),
   };
 }
 
