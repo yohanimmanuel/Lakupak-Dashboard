@@ -12,8 +12,11 @@ type PricingAnchorConfigurationProps = {
   description: string;
   sellingLabel: string;
   purchaseLabel: string;
+  marketplaceLabel: string;
+  marketplaceHint: string;
   disabled?: boolean;
   onChange(kind: 'selling' | 'purchase', unitName: string): void;
+  onMarketplaceVisibilityChange(levelName: string, visible: boolean): void;
 };
 
 type PricingUnitKind = 'selling' | 'purchase';
@@ -27,8 +30,11 @@ export default function PricingAnchorConfiguration({
   description,
   sellingLabel,
   purchaseLabel,
+  marketplaceLabel,
+  marketplaceHint,
   disabled = false,
   onChange,
+  onMarketplaceVisibilityChange,
 }: PricingAnchorConfigurationProps) {
   const [openDropdown, setOpenDropdown] = useState<PricingUnitKind | null>(null);
   const options = stockLevels.filter(
@@ -97,6 +103,53 @@ export default function PricingAnchorConfiguration({
       <div className="mb-3">
         <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
         <p className="mt-1 text-xs text-gray-500">{description}</p>
+      </div>
+      <div className="mb-4">
+        <p className="text-xs font-medium text-gray-700">{marketplaceLabel}</p>
+        <p className="mt-1 text-xs text-gray-500">{marketplaceHint}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {options.map((level) => {
+            const checked = level.sellOnMarketplace !== false;
+            const lastChecked = checked && options.filter((item) => item.sellOnMarketplace !== false).length <= 1;
+            return (
+              <label
+                key={level.name}
+                className={`inline-flex items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-gray-700 ${
+                  disabled ? 'cursor-default opacity-80' : 'cursor-pointer'
+                }`}
+              >
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  aria-label={level.name}
+                  disabled={disabled}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (disabled || lastChecked) return;
+                    onMarketplaceVisibilityChange(level.name, !checked);
+                  }}
+                  className={`flex h-4 w-4 items-center justify-center rounded border-2 transition-all duration-200 ${
+                    checked
+                      ? 'border-green-500 bg-green-500'
+                      : 'border-gray-300 bg-white hover:border-green-400'
+                  } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
+                >
+                  {checked ? (
+                    <svg className="h-3 w-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                      <path
+                        fillRule="evenodd"
+                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  ) : null}
+                </button>
+                <span>{level.name}</span>
+              </label>
+            );
+          })}
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {renderDropdown('selling', sellingLabel, sellingPriceUnit || 'Pieces')}

@@ -3,6 +3,7 @@ import { parsePrice } from '@/utils/currencyUtils';
 import { VariantOption as VariantOptionType } from '@/types/product';
 
 import { prisma } from '@/lib/db';
+import { isSoldOnMarketplace } from '@/utils/stockUtils';
 
 export interface VariantValidationResult {
   isValid: boolean;
@@ -67,6 +68,14 @@ export function assessLoadedVariant(
     );
     if (levels.length > 0 && !configured) {
       return { isValid: false, error: 'Selected stock level is no longer available. Please review the order.' };
+    }
+    if (
+      configured &&
+      typeof configured === 'object' &&
+      !Array.isArray(configured) &&
+      !isSoldOnMarketplace(configured as { sellOnMarketplace?: boolean })
+    ) {
+      return { isValid: false, error: `${packageType} is not sold on the marketplace for this product.` };
     }
   }
   if (configuredLevelMoq !== undefined && configuredLevelMoq !== null) {

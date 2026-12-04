@@ -8,12 +8,25 @@ export type StockStatus = 'In Stock' | 'Low Stock' | 'Out of Stock';
  * `piecesPerUnit` is always the direct number of base pieces represented by one unit.
  */
 
-export const PIECE_STOCK_LEVEL: StockLevel = { name: 'Pieces', piecesPerUnit: 1 };
+export const PIECE_STOCK_LEVEL: StockLevel = { name: 'Pieces', piecesPerUnit: 1, sellOnMarketplace: true };
+
+/** Missing means the unit is offered. Only an explicit false hides it from the marketplace. */
+export const isSoldOnMarketplace = (level: { sellOnMarketplace?: boolean } | null | undefined): boolean =>
+  level?.sellOnMarketplace !== false;
+
+const soldOnMarketplaceFlag = (record: Record<string, unknown> | null | undefined): boolean =>
+  !record || !Object.prototype.hasOwnProperty.call(record, 'sellOnMarketplace') || record.sellOnMarketplace !== false;
 
 export const normalizeStockLevels = (raw: unknown): StockLevel[] => {
+  const pieceSource = Array.isArray(raw)
+    ? raw.find((candidate) => {
+        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
+        return String((candidate as Record<string, unknown>).name ?? '').trim().toLocaleLowerCase() === 'pieces';
+      }) as Record<string, unknown> | undefined
+    : undefined;
   if (!Array.isArray(raw)) return [{ ...PIECE_STOCK_LEVEL }];
 
-  const levels: StockLevel[] = [{ ...PIECE_STOCK_LEVEL }];
+  const levels: StockLevel[] = [{ ...PIECE_STOCK_LEVEL, sellOnMarketplace: soldOnMarketplaceFlag(pieceSource) }];
   const seen = new Set<string>(['pieces']);
   let previousPiecesPerUnit = 1;
 
@@ -34,13 +47,28 @@ export const normalizeStockLevels = (raw: unknown): StockLevel[] => {
     const piecesPerUnit = previousPiecesPerUnit * relativeRatio;
     if (!Number.isSafeInteger(piecesPerUnit) || piecesPerUnit > 2147483647) continue;
 
-    levels.push({ name, piecesPerUnit, unitsPerPreviousLevel: relativeRatio });
+    levels.push({
+      name,
+      piecesPerUnit,
+      unitsPerPreviousLevel: relativeRatio,
+      sellOnMarketplace: soldOnMarketplaceFlag(record),
+    });
     previousPiecesPerUnit = piecesPerUnit;
     seen.add(key);
   }
 
   return levels;
 };
+
+/** Stock units a buyer can choose on the app and web marketplace. */
+export const marketplaceStockLevels = (raw: unknown): StockLevel[] =>
+  normalizeStockLevels(raw)
+    .filter(isSoldOnMarketplace)
+    .map(({ name, piecesPerUnit, unitsPerPreviousLevel }) => ({
+      name,
+      piecesPerUnit,
+      ...(unitsPerPreviousLevel != null ? { unitsPerPreviousLevel } : {}),
+    }));
 
 export const getStockLevelRatio = (levels: StockLevel[], index: number): number => {
   if (index <= 0) return 1;

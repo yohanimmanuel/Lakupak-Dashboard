@@ -15,6 +15,8 @@ export interface StockLevel {
   piecesPerUnit: number;
   /** Number of immediately preceding-level units contained in one unit. */
   unitsPerPreviousLevel?: number;
+  /** When false, this unit is hidden from the app and web marketplace. Omitted means it is sold. */
+  sellOnMarketplace?: boolean;
 }
 
 // Variant combinations (actual product variations)

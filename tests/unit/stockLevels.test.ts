@@ -4,6 +4,7 @@ import {
   getStockLevelRatio,
   getStockLevelFractionLabel,
   getWholeStockQuantity,
+  marketplaceStockLevels,
   normalizeStockLevels,
   updateStockFromWholeQuantity,
   updateStockLevelRatio,
@@ -13,9 +14,23 @@ import {
 describe('flexible piece-based stock levels', () => {
   it('always keeps Pieces as the compulsory base unit', () => {
     expect(normalizeStockLevels([{ name: 'Boxes', piecesPerUnit: 12 }])).toEqual([
-      { name: 'Pieces', piecesPerUnit: 1 },
-      { name: 'Boxes', piecesPerUnit: 12 },
+      { name: 'Pieces', piecesPerUnit: 1, sellOnMarketplace: true },
+      { name: 'Boxes', piecesPerUnit: 12, unitsPerPreviousLevel: 12, sellOnMarketplace: true },
     ]);
+  });
+
+  it('keeps a unit on the marketplace unless the distributor unchecks it', () => {
+    const levels = normalizeStockLevels([
+      { name: 'Pieces', piecesPerUnit: 1, sellOnMarketplace: false },
+      { name: 'Cartons', piecesPerUnit: 12 },
+      { name: 'Boxes', piecesPerUnit: 24, sellOnMarketplace: false },
+    ]);
+    expect(levels.map((level) => [level.name, level.sellOnMarketplace])).toEqual([
+      ['Pieces', false],
+      ['Cartons', true],
+      ['Boxes', false],
+    ]);
+    expect(marketplaceStockLevels(levels).map((level) => level.name)).toEqual(['Cartons']);
   });
 
   it('supports any number of direct package-to-piece ratios', () => {

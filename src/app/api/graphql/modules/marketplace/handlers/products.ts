@@ -16,6 +16,7 @@ import {
   marketplaceVariantOptionsSegmentInclude,
   resolveMarketplaceSellingPrice,
 } from '@/utils/marketplaceSegmentPrice';
+import { marketplaceStockLevels } from '@/utils/stockUtils';
 
 function isSafeCategoryFilterToken(value: string): boolean {
   return value.length > 0 && value.length <= 64 && /^[\p{L}\p{N}\s&\-_/]+$/u.test(value);
@@ -829,6 +830,10 @@ export const fetchMarketplaceProducts = async (args: {
       product.userId != null
         ? distributorReviewStats.get(product.userId)
         : undefined;
+    const visibleStockLevels = marketplaceStockLevels((product as { stockLevels?: unknown }).stockLevels);
+    const offeredStockLevels = visibleStockLevels.length
+      ? visibleStockLevels
+      : [{ name: 'Pieces', piecesPerUnit: 1 }];
 
     return {
       id: product.productId,
@@ -888,9 +893,7 @@ export const fetchMarketplaceProducts = async (args: {
       publishedAt: product.publishedAt?.toISOString() || null,
       lastSyncAt: product.lastSyncAt?.toISOString() || null,
       piecesPerPackage: 1,
-      stockLevels: Array.isArray((product as { stockLevels?: unknown }).stockLevels)
-        ? (product as { stockLevels: unknown[] }).stockLevels
-        : [{ name: 'Pieces', piecesPerUnit: 1 }],
+      stockLevels: offeredStockLevels,
       packageType: marketplaceStockUnit((product as { stockUnit?: string | null }).stockUnit),
       stockUnit: marketplaceStockUnit((product as { stockUnit?: string | null }).stockUnit),
       seller: {

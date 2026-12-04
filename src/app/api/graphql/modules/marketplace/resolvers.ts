@@ -19,6 +19,7 @@ import { GraphQLError } from 'graphql';
 import { prisma } from '../common/prisma';
 import { isMarketplaceMember } from '@/lib/marketplace/access';
 import { getAssignedBuyer, salesSegmentBusinessType } from '@/lib/sales/marketplaceSession';
+import { isSoldOnMarketplace, normalizeStockLevels } from '@/utils/stockUtils';
 import {
   getContextUser,
   requireMarketplaceActor,
@@ -194,7 +195,7 @@ export const marketplaceResolvers = {
         : { userId: user.id, salesLoginId: null };
       const product = await prisma.product.findUnique({
         where: { productId: args.input.productId },
-        select: { userId: true, status: true, marketplaceStatus: true },
+        select: { userId: true, status: true, marketplaceStatus: true, stockLevels: true, name: true },
       });
       const published =
         product?.status === 'Published' &&
@@ -206,6 +207,17 @@ export const marketplaceResolvers = {
         : published && (await isMarketplaceMember(owner.userId ?? 0, product?.userId ?? 0));
       if (!allowed || product?.userId == null) {
         return { success: false, cartItem: null, message: 'This product is not in your distributor storefront' };
+      }
+      const requestedPackage = String(args.input.packageType || 'Pieces').trim() || 'Pieces';
+      const requestedLevel = normalizeStockLevels(product.stockLevels).find(
+        (level) => level.name.toLocaleLowerCase() === requestedPackage.toLocaleLowerCase(),
+      );
+      if (requestedLevel && !isSoldOnMarketplace(requestedLevel)) {
+        return {
+          success: false,
+          cartItem: null,
+          message: `${requestedLevel.name} is not sold on the marketplace for this product.`,
+        };
       }
       return addToCart({
         ...args.input,

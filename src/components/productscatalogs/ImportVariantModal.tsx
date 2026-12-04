@@ -109,8 +109,14 @@ export default function ImportVariantModal({
           description={tCatalog('variants.importPriceAnchorsDescription')}
           sellingLabel={tCatalog('variants.sellingPriceUnit')}
           purchaseLabel={tCatalog('variants.purchasePriceUnit')}
+          marketplaceLabel={tCatalog('variants.marketplaceUnitsLabel')}
+          marketplaceHint={tCatalog('variants.marketplaceUnitsHint')}
           disabled={isOfferConnected || Boolean(legacyStockUnit)}
           onChange={onPriceAnchorChange}
+          onMarketplaceVisibilityChange={(levelName, visible) => {
+            const index = stockLevels.findIndex((level) => level.name === levelName);
+            if (index >= 0) onUpdateStockLevel(index, { sellOnMarketplace: visible });
+          }}
         />
 
         <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs leading-5 text-blue-900">

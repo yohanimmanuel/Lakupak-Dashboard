@@ -1324,8 +1324,14 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
               description={tCatalog('variants.pricingConfigurationHint')}
               sellingLabel={tCatalog('variants.sellingPriceUnit')}
               purchaseLabel={tCatalog('variants.purchasePriceUnit')}
+              marketplaceLabel={tCatalog('variants.marketplaceUnitsLabel')}
+              marketplaceHint={tCatalog('variants.marketplaceUnitsHint')}
               disabled={isViewMode || isOfferConnected}
               onChange={updatePriceAnchor}
+              onMarketplaceVisibilityChange={(levelName, visible) => {
+                const index = formData.stockLevels.findIndex((level) => level.name === levelName);
+                if (index >= 0) updateStockLevel(index, { sellOnMarketplace: visible });
+              }}
             />
 
             <div className="mb-3 mt-4">

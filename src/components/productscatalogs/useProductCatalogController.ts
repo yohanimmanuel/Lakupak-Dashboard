@@ -607,7 +607,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     setFormData((prev) => ({
       ...prev,
       stockUnit: 'Pieces',
-      stockLevels: [...prev.stockLevels, { name: '', piecesPerUnit: 0, unitsPerPreviousLevel: 0 }],
+      stockLevels: [...prev.stockLevels, { name: '', piecesPerUnit: 0, unitsPerPreviousLevel: 0, sellOnMarketplace: true }],
     }));
   };
   const removeStockLevel = (index: number) => {
