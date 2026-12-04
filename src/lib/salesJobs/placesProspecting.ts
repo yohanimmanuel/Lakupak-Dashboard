@@ -70,6 +70,7 @@ function fillFromCandidate(row: PlacesProspectCandidate): ProspectFormFill {
     address: row.address,
     region: row.region,
     buyerType: row.buyerType,
+    subChannel: '',
     notes: row.notes,
   };
 }

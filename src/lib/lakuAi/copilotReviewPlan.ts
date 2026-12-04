@@ -60,6 +60,7 @@ function parseStoredFill(value: unknown): ProspectFormFill | null {
     address: typeof row.address === 'string' ? row.address : '',
     region: typeof row.region === 'string' ? row.region : '',
     buyerType: typeof row.buyerType === 'string' ? row.buyerType : '',
+    subChannel: typeof row.subChannel === 'string' ? row.subChannel : '',
     notes: typeof row.notes === 'string' ? row.notes : '',
   };
 }

@@ -187,15 +187,20 @@ export function messageEditsOffer(
 ): boolean {
   const offerNoun = /\b(offer|penawaran|diskon|discount|rate|promo|rp\s*\d+|\d+\s*off)\b/i;
   const editVerb = /\b(edit|ubah|update|perbarui|perbaharui|sunting|change|ganti|select)\b/i;
+  const offerField =
+    /\b(discount|diskon|buyer|pembeli|client|klien|product|produk|start|end|date|tanggal|percent|persen|buy\s*x|gratis)\b/i;
   if (/\b(offer name|nama penawaran|nama offer)\b/i.test(message)) return true;
   if (editVerb.test(message) && offerNoun.test(message)) return true;
   const priorEdit = history.some(
     (row) =>
       (row.role === 'user' && editVerb.test(row.content) && offerNoun.test(row.content)) ||
       (row.role === 'assistant' &&
-        /could not find that offer|tidak menemukan penawaran|which offer|penawaran yang cocok|more than one offer/i.test(row.content)),
+        /could not find that offer|tidak menemukan penawaran|which offer|penawaran yang cocok|more than one offer|Fill form fields|Isi kolom formulir|existing rate|sudah ada/i.test(
+          row.content,
+        )),
   );
-  return priorEdit && offerNoun.test(message);
+  if (priorEdit && (offerNoun.test(message) || offerField.test(message))) return true;
+  return false;
 }
 
 function statedOfferName(text: string): string {

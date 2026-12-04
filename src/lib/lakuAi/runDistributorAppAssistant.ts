@@ -70,8 +70,23 @@ import {
   stripSalesJson,
 } from '@/lib/lakuAi/createDescribedSales';
 import { attachSalesAgentCatalog } from '@/lib/lakuAi/resolveSalesAgentAssignments';
+import {
+  deleteRefusalReply,
+  messageRequestsRecordDelete,
+  sharedCrudFormRules,
+} from '@/lib/lakuAi/crudFormRules';
 import { getAvailableCategories } from '@/utils/categoryUtils';
 import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
+
+/** Lets the chat UI paint the thinking label before a fast form-only reply arrives. */
+async function holdThinkingStatus(
+  onStatus: ((status: AssistantActivity) => void) | undefined,
+  status: AssistantActivity,
+  ms = 450,
+) {
+  onStatus?.(status);
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export type DistributorAppChatMessage = {
   role: 'user' | 'assistant';
@@ -290,7 +305,22 @@ export async function runDistributorAppAssistant(input: {
           'Keep product names and order IDs as-is when useful. Do not include dashboard paths or URLs.',
         ].join(' ');
 
+  if (messageRequestsRecordDelete(message)) {
+    await holdThinkingStatus(input.onStatus, 'model');
+    return formOnlyResult(deleteRefusalReply(locale));
+  }
+
   const salesHistory = (input.history ?? []).map((row) => ({ role: row.role, content: row.content }));
+  const buyerEditEarly = !input.onCanvas && messageEditsBuyer(message, salesHistory);
+  if (buyerEditEarly) {
+    await holdThinkingStatus(input.onStatus, 'form');
+    const edited = await runEditBuyerFromAssistant(input.userId, locale, message, salesHistory);
+    return formOnlyResult(edited.reply, {
+      prospectFill: edited.prospectFill,
+      prospectFills: edited.prospectFills,
+    });
+  }
+
   const salesTeamRequest = messageCreatesSalesTeam(message);
   const salesAgentRequest =
     !salesTeamRequest &&
@@ -298,13 +328,19 @@ export async function runDistributorAppAssistant(input: {
   if (salesTeamRequest || salesAgentRequest) {
     if (salesTeamRequest) {
       const fill = resolveSalesTeamFill(message, message);
-      if (!fill) return formOnlyResult(salesTeamNameReply(locale));
-      input.onStatus?.('form');
+      if (!fill) {
+        await holdThinkingStatus(input.onStatus, 'form');
+        return formOnlyResult(salesTeamNameReply(locale));
+      }
+      await holdThinkingStatus(input.onStatus, 'form');
       return formOnlyResult(salesTeamFillReply(locale, fill), { salesTeamFill: fill, salesTeamFills: [fill] });
     }
     const draft = resolveSalesAgentFillFromConversation(message, salesHistory);
-    if (!draft) return formOnlyResult(salesAgentNameReply(locale));
-    input.onStatus?.('form');
+    if (!draft) {
+      await holdThinkingStatus(input.onStatus, 'form');
+      return formOnlyResult(salesAgentNameReply(locale));
+    }
+    await holdThinkingStatus(input.onStatus, 'form');
     const fill = await attachSalesAgentCatalog(input.userId, draft);
     return formOnlyResult(salesAgentFillReply(locale, fill), { salesAgentFill: fill, salesAgentFills: [fill] });
   }
@@ -379,6 +415,7 @@ export async function runDistributorAppAssistant(input: {
     'ONE ASSISTANT:',
     'You are the same Lakupak AI everywhere: analysis, order taking, buyer analysis, product creation, offers, sales reminders, and automation drafts. Do not tell the user to open a different chatbot.',
     'Answer the question they asked. If they want numbers, use the account context. If they want to create a buyer, follow the prospect fill instructions. If they want to create a product or an offer, follow those fill-form instructions. Do not say a product or offer was saved.',
+    sharedCrudFormRules(),
     'AUTOMATION DRAFTS:',
     'When they ask you to build, edit, name, describe, or fill inputs on a workflow, end with one JSON object: {"plan":[steps] or null, "name": string or null, "description": string or null, "updates":[{"type":"...","config":{}}]}.',
     'Each step is one of {"kind":"trigger","type":"...","config":{}}, {"kind":"action","type":"...","config":{}}, {"kind":"agent"}, {"kind":"app","type":"...","config":{}}, {"kind":"condition","type":"..."}, {"kind":"end","type":"..."}. Omit config when you are not filling inputs.',
@@ -391,7 +428,8 @@ export async function runDistributorAppAssistant(input: {
     'Assign sales job: {"kind":"trigger","type":"sales_job_created"}, {"kind":"agent"}, {"kind":"app","type":"app_webhook"}, {"kind":"action","type":"assign_sales_job"}. WhatsApp is the connection. Assign sales job sends the message. Set escalateOutOfScope to yes or no, and csReplyLanguage to en or id.',
     'Use only the catalog below. Channels are WhatsApp and Gmail only.',
     allowedWorkflowCatalog(),
-    'If they ask for a step, channel, or behavior that is not in that catalog, do not invent it. Reply with exactly "Workflow feature is not available, try another thing." in English, or "Fitur alur kerja belum tersedia, coba hal lain." in Indonesian, and end with {"plan":"unavailable"}.',
+    'If they ask for an automation workflow step, WhatsApp/Gmail connection, or workflow behavior that is not in that catalog, do not invent it. Reply with exactly "Workflow feature is not available, try another thing." in English, or "Fitur alur kerja belum tersedia, coba hal lain." in Indonesian, and end with {"plan":"unavailable"}.',
+    'Do not emit {"plan":"unavailable"} for buyer market segment, main channel, subchannel, product, offer, or sales form requests. Those use Fill form fields, not the workflow canvas.',
     'WORKFLOW NAME, DESCRIPTION, AND INPUTS:',
     'A rename, a description, or a filled input is a workflow edit. If the steps stay the same, set plan to null and set name, description, and updates.',
     'name is the workflow title they asked for, kept short. description is one or two sentences about what this workflow does for their business. Write it yourself when they ask for a description and do not supply the words.',
@@ -410,8 +448,9 @@ export async function runDistributorAppAssistant(input: {
     'Do NOT invent missing phone or address. If those are missing, ask for them and do not emit createProspect yet.',
     'After createProspect, the server only prepares Fill form fields. Nothing is saved until the user opens the buyer form and clicks Save. Confirm the proposed fields in plain language. Do not invent or quote a buyer ID. Do not say the prospect was already saved.',
     'EDIT AN EXISTING BUYER (fill form only — do not save):',
-    'When the user asks to change an existing buyer, such as their market segment, emit nothing extra and do not ask for the phone or address. Those are already on the buyer. The server finds the buyer and prepares Fill form fields.',
-    'Name the buyer by store or owner, and name the new segment with their words, for example Retail GT. Do not invent a segment that is not already in their market segment list.',
+    'When the user asks to change an existing buyer, such as their market segment or subchannel, emit nothing extra and do not ask for the phone or address. Those are already on the buyer. The server finds the buyer and prepares Fill form fields.',
+    'Name the buyer by store or owner, and name the new segment or subchannel with their words, for example Retail GT. Do not invent a segment or subchannel that is not already in their market segment list.',
+    'Follow-ups in that same buyer edit, including "add the subchannel" or "Retail GT please", stay on that buyer fill. Do not treat subchannel or channel as a workflow.',
     'BUYER PROSPECTING VIA CLIENTS (Google Places — list only):',
     'When the user asks to find, search, list, or get more retailers/outlets/warung/minimarket/restaurants near a place or matching a buyer persona (without giving one specific person to save), end with BOTH {"plan":null} AND a placesSearch object in one JSON blob, for example:',
     '{"plan":null,"placesSearch":{"buyerType":"minimarket","region":"Bandung","notes":"dekat sekolah","create":false,"pageSize":15}}',
@@ -704,7 +743,7 @@ export async function runDistributorAppAssistant(input: {
     const userText = [...historyRows.filter((row) => row.role === 'user').map((row) => row.content), message].join('\n');
     if (buyerEdit) {
       input.onStatus?.('form');
-      const edited = await runEditBuyerFromAssistant(input.userId, locale, message);
+      const edited = await runEditBuyerFromAssistant(input.userId, locale, message, historyRows);
       prospectFill = edited.prospectFill;
       prospectFills = edited.prospectFills;
       reply = edited.reply;
@@ -775,13 +814,31 @@ export async function runDistributorAppAssistant(input: {
           ? 'Saya tidak mendapat jawaban yang bisa ditampilkan. Coba ulangi permintaan Anda.'
           : 'I could not produce a visible reply. Please try your request again.';
     }
+    const formFillReady = Boolean(
+      prospectFill ||
+        prospectFills.length ||
+        productFill ||
+        productFills.length ||
+        offerFill ||
+        offerFills.length ||
+        salesAgentFill ||
+        salesAgentFills.length ||
+        salesTeamFill ||
+        salesTeamFills.length ||
+        buyerEdit ||
+        productTurn ||
+        offerEdit ||
+        describedOffer ||
+        salesAgentTurn ||
+        salesTeamTurn,
+    );
     return {
       ok: true,
       reply,
       model: result.model,
       recipeId: plan ? parsed.recipeId : null,
       plan,
-      unavailable: !plan && !hasEdit && parsed.unavailable,
+      unavailable: !plan && !hasEdit && !formFillReady && parsed.unavailable,
       name,
       description,
       updates,

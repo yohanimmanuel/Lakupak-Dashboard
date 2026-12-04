@@ -8,7 +8,10 @@ export type ProspectFormFill = {
   phone: string;
   address: string;
   region: string;
+  /** Main market segment / channel label (Buyer.businessType). */
   buyerType: string;
+  /** Market subchannel under the main segment when the distributor uses one. */
+  subChannel: string;
   notes: string;
 };
 
@@ -38,6 +41,7 @@ function sanitizeFill(fill: ProspectFormFill): ProspectFormFill {
     address: clip(fill.address || '', 500),
     region: clip(fill.region || '', 80),
     buyerType: clip(fill.buyerType || '', 40),
+    subChannel: clip(fill.subChannel || '', 80),
     notes: clip(fill.notes || '', 500),
   };
 }
@@ -89,6 +93,7 @@ function fillFromBullet(line: string): ProspectFormFill | null {
     address: hasCredibleAddress ? address : '',
     region: '',
     buyerType: '',
+    subChannel: '',
     notes: '',
   });
 }

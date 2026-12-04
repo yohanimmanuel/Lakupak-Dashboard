@@ -375,7 +375,7 @@ export function NavbarAiAgentPanel({
       setMessages(messagesWithUser);
       setInput('');
       setSending(true);
-      setActivity(null);
+      setActivity('model');
       setError(null);
       saveAiChatSessionIfCurrent(generation, {
         userKey,

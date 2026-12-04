@@ -353,7 +353,19 @@ export async function matchProductSegments(distributorId: number, fill: ProductF
 }
 
 export function messageEditsProduct(message: string): boolean {
-  return /\b(edit|ubah|update|perbarui|perbaharui|sunting)\b/i.test(message) && /\b(produk|product)\b/i.test(message);
+  return /\b(edit|ubah|update|perbarui|perbaharui|sunting|change|ganti)\b/i.test(message) && /\b(produk|product)\b/i.test(message);
+}
+
+function historyMentionsProductFill(history: Array<{ role: string; content: string }>): boolean {
+  return history.some((row) => {
+    if (row.role === 'user') {
+      return (
+        /\b(produk|product)\b/i.test(row.content) &&
+        /\b(buat|buatkan|tambah|bikin|create|add|new|edit|ubah|update|perbarui|change|ganti)\b/i.test(row.content)
+      );
+    }
+    return /Fill form fields|Isi kolom formulir|already in the catalog|sudah ada di katalog/i.test(row.content);
+  });
 }
 
 export function messageNeedsProductFill(
@@ -366,7 +378,9 @@ export function messageNeedsProductFill(
   const fillingNow = /\b(carton|karton|box|dus|segment|harga|price|moq|qty|stok|stock|varian|variant)\b/i.test(
     message,
   );
-  return aboutProduct && fillingNow;
+  if (aboutProduct && fillingNow) return true;
+  // Keep create/update follow-ups on the product fill instead of a prose-only reply.
+  return historyMentionsProductFill(history) && fillingNow;
 }
 
 function fillMissesAskedDetails(fill: ProductFormFill, message: string): boolean {

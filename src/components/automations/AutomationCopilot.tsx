@@ -680,7 +680,7 @@ export default function AutomationCopilot({
     if (!trimmed || sending) return;
     skipAutoloadRef.current = true;
     setSending(true);
-    setActivity(null);
+    setActivity('model');
     setError('');
     setInput('');
     const history = lines;

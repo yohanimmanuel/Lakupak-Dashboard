@@ -32,6 +32,7 @@ function parseFill(value: unknown): ProspectFormFill | null {
     address: typeof row.address === 'string' ? row.address : '',
     region: typeof row.region === 'string' ? row.region : '',
     buyerType: typeof row.buyerType === 'string' ? row.buyerType : '',
+    subChannel: typeof row.subChannel === 'string' ? row.subChannel : '',
     notes: typeof row.notes === 'string' ? row.notes : '',
   };
 }
@@ -90,6 +91,7 @@ export function mapProspectFillToBuyer(fill: ProspectFormFill): Buyer {
     email: '',
     address: fill.address || '',
     businessType,
+    subChannel: fill.subChannel?.trim() || '',
     status: 'Prospect',
     notes: noteParts.length ? JSON.stringify(noteParts) : '',
   };

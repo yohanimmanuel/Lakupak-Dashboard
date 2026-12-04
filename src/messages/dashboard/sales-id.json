@@ -155,6 +155,7 @@
       "updateTeam": "Perbarui Tim",
       "creating": "Membuat...",
       "updating": "Memperbarui...",
+      "applyingFill": "Memperbarui...",
       "closeModal": "Tutup modal",
       "teamNameRequired": "Silakan masukkan nama tim/wilayah",
       "selectAgentRequired": "Silakan pilih minimal satu agen penjualan",
@@ -197,6 +198,7 @@
     "saveChanges": "Simpan Perubahan",
     "creating": "Membuat...",
     "saving": "Menyimpan...",
+    "applyingFill": "Memperbarui...",
     "completeRequiredFields": "Lengkapi field wajib",
     "wizardTabs": {
       "profile": "Profil",

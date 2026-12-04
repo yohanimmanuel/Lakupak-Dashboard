@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, User, Package, Users, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import BasicProfileInfo from '@/components/sales/BasicProfileInfo';
@@ -11,6 +11,7 @@ import { SalesAgent } from '@/components/sales/TeamList';
 import { useUserStore } from '@/store/userStore';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useSalesTranslations } from '@/hooks/useSalesTranslations';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
 import type { SalesAgentFormFill } from '@/lib/lakuAi/salesFormFill';
 import {
   PENDING_SALES_AGENT_FILL_EVENT,
@@ -99,7 +100,15 @@ export default function CreateSalesAgentPage() {
     setFormData(prev => ({ ...prev, ...updates }));
   }, []);
 
-  const applyAgentFill = useCallback((fill: SalesAgentFormFill) => {
+  const [aiApplying, setAiApplying] = useState(false);
+  const applySeqRef = useRef(0);
+  useShowApplyingOverlay(aiApplying, tAgentForm('applyingFill'));
+
+  const applyAgentFill = useCallback(async (fill: SalesAgentFormFill) => {
+    const seq = ++applySeqRef.current;
+    setAiApplying(true);
+    await new Promise((resolve) => window.setTimeout(resolve, 700));
+    if (seq !== applySeqRef.current) return;
     setFormData((prev) => ({
       ...prev,
       name: fill.name || prev.name,
@@ -149,6 +158,7 @@ export default function CreateSalesAgentPage() {
     else if (fill.clients.length) setActiveTab('clients');
     else if (fill.targets.length) setActiveTab('report');
     else setActiveTab('profile');
+    setAiApplying(false);
   }, []);
 
   useEffect(() => {
@@ -156,7 +166,7 @@ export default function CreateSalesAgentPage() {
       const pending = readPendingSalesAgentFill();
       if (!pending) return;
       const taken = takePendingSalesAgentFill();
-      if (taken) applyAgentFill(taken);
+      if (taken) void applyAgentFill(taken);
     };
     applyPending();
     window.addEventListener(PENDING_SALES_AGENT_FILL_EVENT, applyPending);

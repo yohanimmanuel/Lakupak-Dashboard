@@ -155,6 +155,7 @@
       "updateTeam": "Update Team",
       "creating": "Creating...",
       "updating": "Updating...",
+      "applyingFill": "Updating...",
       "closeModal": "Close modal",
       "teamNameRequired": "Please enter a team/region name",
       "selectAgentRequired": "Please select at least one sales agent",
@@ -197,6 +198,7 @@
     "saveChanges": "Save Changes",
     "creating": "Creating...",
     "saving": "Saving...",
+    "applyingFill": "Updating...",
     "completeRequiredFields": "Complete required fields",
     "wizardTabs": {
       "profile": "Profile",

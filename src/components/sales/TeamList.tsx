@@ -13,6 +13,7 @@ import {
   readPendingSalesTeamFill,
   takePendingSalesTeamFill,
 } from '@/lib/lakuAi/pendingSalesFill';
+import { useShowApplyingOverlay } from '@/components/layout/ApplyingOverlay';
 
 export interface FavoriteProduct {
   productId: string;
@@ -212,6 +213,9 @@ export default function TeamList({
   };
 
   const agents = salesAgents;
+  const [aiApplying, setAiApplying] = useState(false);
+  const applySeqRef = useRef(0);
+  useShowApplyingOverlay(aiApplying, tTeamList('teamModal.applyingFill'));
 
   useEffect(() => {
     const applyPendingTeam = () => {
@@ -220,21 +224,28 @@ export default function TeamList({
       if (pending.memberNames.length > 0 && agents.length === 0) return;
       const taken = takePendingSalesTeamFill();
       if (!taken) return;
-      const wanted = new Set(taken.memberNames.map((name) => name.trim().toLowerCase()).filter(Boolean));
-      const memberIds = agents
-        .filter((agent) => {
-          const agentName = agent.name.trim().toLowerCase();
-          return (
-            wanted.has(agentName) ||
-            [...wanted].some((name) => name.length >= 3 && (agentName.includes(name) || name.includes(agentName)))
-          );
-        })
-        .map((agent) => agent.id);
-      setSelectedTab('teams');
-      setEditingTeam(null);
-      setTeamName(taken.name);
-      setSelectedMemberIds(new Set(memberIds));
-      setShowTeamModal(true);
+      const seq = ++applySeqRef.current;
+      setAiApplying(true);
+      void (async () => {
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+        if (seq !== applySeqRef.current) return;
+        const wanted = new Set(taken.memberNames.map((name) => name.trim().toLowerCase()).filter(Boolean));
+        const memberIds = agents
+          .filter((agent) => {
+            const agentName = agent.name.trim().toLowerCase();
+            return (
+              wanted.has(agentName) ||
+              [...wanted].some((name) => name.length >= 3 && (agentName.includes(name) || name.includes(agentName)))
+            );
+          })
+          .map((agent) => agent.id);
+        setSelectedTab('teams');
+        setEditingTeam(null);
+        setTeamName(taken.name);
+        setSelectedMemberIds(new Set(memberIds));
+        setShowTeamModal(true);
+        setAiApplying(false);
+      })();
     };
     applyPendingTeam();
     window.addEventListener(PENDING_SALES_TEAM_FILL_EVENT, applyPendingTeam);
