@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useUserStore } from '@/store/userStore';
 import { AiChatMarkdown } from '@/components/AiChatMarkdown';
+import { validateAiFormActions, type AiFormAction } from '@/lib/lakuAi/aiActionContract';
 import { assistantActivityLabel, type AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 import { readAssistantStream } from '@/lib/lakuAi/assistantStream';
 import { writePendingProductFill } from '@/lib/lakuAi/pendingProductFill';
@@ -73,11 +74,14 @@ function NavbarFillActions({
   onOpenSalesAgent: (fill: SalesAgentFormFill) => void;
   onOpenSalesTeam: (fill: SalesTeamFormFill) => void;
 }) {
-  const products = asList<ProductFormFill>(message.productFills);
-  const prospects = asList<ProspectFormFill>(message.prospectFills);
-  const offers = asList<OfferFormFill>(message.offerFills);
-  const agents = asList<SalesAgentFormFill>(message.salesAgentFills);
-  const teams = asList<SalesTeamFormFill>(message.salesTeamFills);
+  const actions = validateAiFormActions(message.actions);
+  const forModule = <T,>(module: AiFormAction['module'], fallback: unknown): T[] =>
+    actions.length ? actions.filter((action) => action.module === module).map((action) => action.payload as T) : asList<T>(fallback);
+  const products = forModule<ProductFormFill>('product', message.productFills);
+  const prospects = forModule<ProspectFormFill>('buyer', message.prospectFills);
+  const offers = forModule<OfferFormFill>('offer', message.offerFills);
+  const agents = forModule<SalesAgentFormFill>('sales_agent', message.salesAgentFills);
+  const teams = forModule<SalesTeamFormFill>('sales_team', message.salesTeamFills);
   const rows = [
     ...products.map((fill) => ({ key: `product-${fill.name}`, title: fill.name, run: () => onOpenProduct(fill) })),
     ...prospects.map((fill) => ({
@@ -410,6 +414,7 @@ export function NavbarAiAgentPanel({
                 reply?: string;
                 error?: string;
                 recipeId?: string | null;
+                actions?: unknown;
                 productFills?: ProductFormFill[] | null;
                 productFill?: ProductFormFill | null;
                 prospectFills?: ProspectFormFill[] | null;
@@ -437,6 +442,7 @@ export function NavbarAiAgentPanel({
             role: 'assistant',
             content: reply,
             recipeId: recipe?.kind === 'workflow' ? recipe.id : null,
+            actions: validateAiFormActions(payload.actions),
             productFills: listOf(payload?.productFills, payload?.productFill),
             prospectFills: listOf(payload?.prospectFills, payload?.prospectFill),
             offerFills: listOf(payload?.offerFills, payload?.offerFill),
