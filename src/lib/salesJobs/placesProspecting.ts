@@ -11,6 +11,7 @@ import {
   embedProspectFillsInReply,
   type ProspectFormFill,
 } from '@/lib/salesJobs/prospectFormFill';
+import { jsonObjectEnd, stripAssistantActionJson } from '@/lib/lakuAi/stripAssistantActionJson';
 
 export type { ProspectFormFill } from '@/lib/salesJobs/prospectFormFill';
 export { embedProspectFillsInReply, extractProspectFillsFromReply } from '@/lib/salesJobs/prospectFormFill';
@@ -516,28 +517,6 @@ export async function runPlacesProspecting(
   };
 }
 
-function jsonObjectEnd(text: string, start: number): number {
-  let depth = 0;
-  let quote = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index += 1) {
-    const char = text[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === '"') quote = false;
-      continue;
-    }
-    if (char === '"') quote = true;
-    else if (char === '{') depth += 1;
-    else if (char === '}') {
-      depth -= 1;
-      if (depth === 0) return index + 1;
-    }
-  }
-  return -1;
-}
-
 function criteriaFromPlacesSearch(value: unknown): PlacesProspectCriteria | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const s = value as Record<string, unknown>;
@@ -577,17 +556,7 @@ export function parsePlacesSearchFromAssistant(raw: string): PlacesProspectCrite
 }
 
 export function stripPlacesSearchJson(reply: string) {
-  let text = reply;
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] !== '{') continue;
-    const end = jsonObjectEnd(text, index);
-    if (end < 0) continue;
-    const slice = text.slice(index, end);
-    if (!/"placesSearch"/.test(slice)) continue;
-    text = `${text.slice(0, index)}${text.slice(end)}`;
-    index -= 1;
-  }
-  return text.replace(/\n{3,}/g, '\n\n').trim();
+  return stripAssistantActionJson(reply, ['placesSearch', 'plan']);
 }
 
 export function formatPlacesProspectingReply(

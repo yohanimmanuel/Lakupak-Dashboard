@@ -5,37 +5,7 @@ import {
   type OfferFormFill,
   type OfferProductSelectionFill,
 } from '@/lib/lakuAi/offerFormFill';
-
-function jsonObjectEnd(text: string, start: number): number {
-  let depth = 0;
-  let inString = false;
-  let escape = false;
-  for (let i = start; i < text.length; i += 1) {
-    const ch = text[i];
-    if (inString) {
-      if (escape) {
-        escape = false;
-        continue;
-      }
-      if (ch === '\\') {
-        escape = true;
-        continue;
-      }
-      if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      continue;
-    }
-    if (ch === '{') depth += 1;
-    else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) return i + 1;
-    }
-  }
-  return -1;
-}
+import { jsonObjectEnd, stripAssistantActionJson } from '@/lib/lakuAi/stripAssistantActionJson';
 
 function clip(value: unknown, max: number): string {
   return String(value ?? '')
@@ -138,17 +108,7 @@ export function parseCreateOfferFromAssistant(raw: string): OfferDraft | null {
 }
 
 export function stripCreateOfferJson(reply: string) {
-  let text = reply;
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] !== '{') continue;
-    const end = jsonObjectEnd(text, index);
-    if (end < 0) continue;
-    const slice = text.slice(index, end);
-    if (!/"createOffer"/.test(slice)) continue;
-    text = `${text.slice(0, index)}${text.slice(end)}`;
-    index -= 1;
-  }
-  return text.replace(/\n{3,}/g, '\n\n').trim();
+  return stripAssistantActionJson(reply, ['createOffer', 'plan']);
 }
 
 const PASS_PATTERN =

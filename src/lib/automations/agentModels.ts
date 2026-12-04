@@ -1,24 +1,33 @@
 /**
  * Lakupak AI OpenRouter model — set OPENROUTER_MODEL in .env (single source of truth).
  *
- * Analysis-only mode: `openrouter/free` is preferred (any free chat model via OpenRouter router).
- * If you re-enable CRU form fills, prefer an explicit slug instead (JSON/tools are flaky on the free router):
- * - `google/gemma-4-26b-a4b-it:free` / `google/gemma-4-31b-it:free` / `baidu/ernie-5.5-flash-preview:free`
+ * Stay on free `:free` slugs. Prefer an explicit chat model over `openrouter/free`
+ * for Create JSON (the free router often truncates mid-blob):
+ * - preferred: `baidu/ernie-5.5-flash-preview:free`
+ * - fallbacks: Gemma 4 / Nemotron free, then `openrouter/free`
  * Avoid `scaledown/toolcall:free` (tool-call only; no chat replies).
  */
 export const OPENROUTER_MODEL_ENV_KEY = 'OPENROUTER_MODEL';
 
-/** Recommended free OpenRouter slug for analysis-only Lakupak AI. */
-export const RECOMMENDED_FREE_OPENROUTER_MODEL = 'openrouter/free';
+/** Recommended free OpenRouter slug for Lakupak AI Create + analysis. */
+export const RECOMMENDED_OPENROUTER_MODEL = 'baidu/ernie-5.5-flash-preview:free';
 
-/** Tried in order when the primary free model is overloaded / unavailable. */
+/** Alias kept for older imports. */
+export const RECOMMENDED_FREE_OPENROUTER_MODEL = RECOMMENDED_OPENROUTER_MODEL;
+
+/** Appended when the primary model is already a free slug. */
 export const FREE_OPENROUTER_MODEL_FALLBACKS = [
-  'openrouter/free',
-  'google/gemma-4-26b-a4b-it:free',
-  'google/gemma-4-31b-it:free',
   'baidu/ernie-5.5-flash-preview:free',
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'openrouter/free',
   'liquid/lfm-3-1.7b:free',
 ] as const;
+
+function isFreeOpenRouterModel(model: string): boolean {
+  return model === 'openrouter/free' || model.endsWith(':free');
+}
 
 export const LAKU_AGENT_MODEL_IDS = [
   'gpt',
@@ -66,14 +75,16 @@ export function resolveLakuAgentProviderModel(_selected: unknown): string {
   return model;
 }
 
-/** Primary + distinct fallbacks for transient free-model provider failures. */
+/** Primary + distinct fallbacks. Free-router extras only apply when primary is already free. */
 export function resolveOpenRouterModelCandidates(preferred?: string | null): string[] {
   const primary = (preferred?.trim() || resolveLakuAgentProviderModel(undefined)).trim();
   const extras = (process.env.OPENROUTER_MODEL_FALLBACKS || '')
     .split(',')
     .map((row) => row.trim())
     .filter(Boolean);
-  const ordered = [primary, ...extras, ...FREE_OPENROUTER_MODEL_FALLBACKS];
+  const ordered = isFreeOpenRouterModel(primary)
+    ? [primary, ...extras, ...FREE_OPENROUTER_MODEL_FALLBACKS]
+    : [primary, ...extras];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const model of ordered) {

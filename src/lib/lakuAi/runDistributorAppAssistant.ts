@@ -941,6 +941,14 @@ export async function runDistributorAppAssistant(input: {
         reply = created.reply;
       } else if (resolved?.kind === 'edit-miss') {
         reply = editProductMissReply(locale, resolved.reason, resolved.choices);
+      } else {
+        reply = stripCreateProductJson(reply);
+        if (!reply || /"createProduct"\s*:/.test(reply) || /\{\s*"plan"\s*:/.test(reply)) {
+          reply =
+            locale === 'id'
+              ? 'Saya siap menyiapkan produk itu, tapi detailnya belum lengkap. Sebutkan nama produk dan variannya, lalu saya isi formulirnya.'
+              : 'I can set that product up, but the details did not come through cleanly. Name the product and variants, and I will fill the form.';
+        }
       }
     } else if (offerEdit) {
       input.onStatus?.('form');
@@ -970,8 +978,10 @@ export async function runDistributorAppAssistant(input: {
       }
     }
 
-    reply = stripSalesJson(reply);
-    if (!reply) {
+    reply = stripSalesJson(
+      stripCreateOfferJson(stripCreateProductJson(stripCreateProspectJson(stripPlacesSearchJson(reply)))),
+    );
+    if (!reply || /"(createProduct|createProspect|createOffer|createSalesAgent|createSalesTeam|placesSearch)"\s*:/.test(reply)) {
       reply =
         locale === 'id'
           ? 'Saya tidak mendapat jawaban yang bisa ditampilkan. Coba ulangi permintaan Anda.'

@@ -219,9 +219,13 @@ export function productFillFromJson(value: unknown): ProductFormFill | null {
   const variants = Array.isArray(row.variants)
     ? row.variants.map((item) => {
         const variant = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+        const single =
+          variant.variantName != null || variant.name != null || variant.option != null
+            ? [variant.variantName ?? variant.name ?? variant.option]
+            : [];
         return {
           variantType: clip(variant.variantType ?? variant.type, 40),
-          options: cleanOptions(variant.options),
+          options: cleanOptions(variant.options ?? single),
         };
       })
     : [];

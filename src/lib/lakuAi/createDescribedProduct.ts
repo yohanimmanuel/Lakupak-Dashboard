@@ -9,39 +9,9 @@ import {
   type ProductFormFill,
   type ProductVariantFill,
 } from '@/lib/lakuAi/productFormFill';
+import { jsonObjectEnd, stripAssistantActionJson } from '@/lib/lakuAi/stripAssistantActionJson';
 
 const PRICE_UNITS = new Set(['Pieces', 'Boxes', 'Cartons']);
-
-function jsonObjectEnd(text: string, start: number): number {
-  let depth = 0;
-  let inString = false;
-  let escape = false;
-  for (let i = start; i < text.length; i += 1) {
-    const ch = text[i];
-    if (inString) {
-      if (escape) {
-        escape = false;
-        continue;
-      }
-      if (ch === '\\') {
-        escape = true;
-        continue;
-      }
-      if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      continue;
-    }
-    if (ch === '{') depth += 1;
-    else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) return i + 1;
-    }
-  }
-  return -1;
-}
 
 function unitOrPieces(value: string): string {
   const match = ['Pieces', 'Boxes', 'Cartons'].find((unit) => unit.toLowerCase() === value.trim().toLowerCase());
@@ -101,6 +71,45 @@ function withCombinations(fill: ProductFormFill): ProductFormFill {
   };
 }
 
+function quotedField(text: string, key: string): string {
+  const match = text.match(new RegExp(`"${key}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"`));
+  if (!match?.[1]) return '';
+  return match[1].replace(/\\"/g, '"').replace(/\\n/g, '\n').trim();
+}
+
+function salvageCreateProductFromAssistant(raw: string): ProductFormFill | null {
+  if (!/"createProduct"/.test(raw)) return null;
+  const name = quotedField(raw, 'name');
+  if (!name) return null;
+  const variantNames = Array.from(
+    raw.matchAll(/"variantName"\s*:\s*"((?:\\.|[^"\\])*)"/g),
+    (match) => match[1]?.replace(/\\"/g, '"').trim() ?? '',
+  ).filter((value) => value.length >= 2);
+  const optionLists = Array.from(
+    raw.matchAll(/"options"\s*:\s*\[([^\]]*)\]/g),
+    (match) =>
+      Array.from(match[1].matchAll(/"((?:\\.|[^"\\])*)"/g), (inner) => inner[1]?.replace(/\\"/g, '"').trim() ?? '').filter(
+        Boolean,
+      ),
+  ).flat();
+  const options = Array.from(new Set([...variantNames, ...optionLists].filter(Boolean)));
+  const fill = productFillFromJson({
+    ready: true,
+    name,
+    productType: quotedField(raw, 'productType'),
+    brand: quotedField(raw, 'brand'),
+    supplier: quotedField(raw, 'supplier'),
+    catalogName: quotedField(raw, 'catalogName'),
+    description: quotedField(raw, 'description'),
+    variants: options.length ? [{ variantType: quotedField(raw, 'variantType') || 'Flavor', options }] : [],
+    stockLevels: [],
+    combinations: [],
+    segmentPrices: {},
+    status: 'Draft',
+  });
+  return fill ? withCombinations(fill) : null;
+}
+
 export function parseCreateProductFromAssistant(raw: string): ProductFormFill | null {
   const text = raw.replace(/\u2014|\u2013/g, '-');
   for (let index = 0; index < text.length; index += 1) {
@@ -118,21 +127,11 @@ export function parseCreateProductFromAssistant(raw: string): ProductFormFill | 
     }
     index = end - 1;
   }
-  return null;
+  return salvageCreateProductFromAssistant(text);
 }
 
 export function stripCreateProductJson(reply: string) {
-  let text = reply;
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] !== '{') continue;
-    const end = jsonObjectEnd(text, index);
-    if (end < 0) continue;
-    const slice = text.slice(index, end);
-    if (!/"createProduct"/.test(slice)) continue;
-    text = `${text.slice(0, index)}${text.slice(end)}`;
-    index -= 1;
-  }
-  return text.replace(/\n{3,}/g, '\n\n').trim();
+  return stripAssistantActionJson(reply, ['createProduct', 'plan']);
 }
 
 const PASS_PATTERN =
