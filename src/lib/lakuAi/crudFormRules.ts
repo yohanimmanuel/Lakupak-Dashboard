@@ -31,7 +31,7 @@ export function sharedCrudFormRules(): string {
     'RECORD ACTIONS (Create, Read, Update only — never Delete):',
     'Create: when they ask to add a buyer, supplier, product, offer rate, campaign, order, sales agent, or sales team, prepare Fill form fields only. Do not save. Do not invent an id. Confirm the proposed fields in plain language, then tell them to use Fill form fields and Save.',
     'Read / analysis: answer from the account context. Do not invent buyers, suppliers, products, offers, agents, prices, stock, or revenue.',
-    'Update: when they ask to change an existing record, find that record and prepare Fill form fields with only the fields they want changed plus the identity needed to open it. Do not create a second copy. Do not say it was already saved. Order status changes stay in the Orders UI — do not mutate orders from chat.',
+    'Update: when they ask to change an existing record, find that record and prepare Fill form fields with only the fields they want changed plus the identity needed to open it. Do not create a second copy. Do not say it was already saved. Prefer Fill form fields for order content edits; do not claim status was already changed in chat.',
     'Delete: never delete, remove, soft-delete, or clear a buyer, supplier, product, offer, campaign, sales agent, sales team, prospect, or order. If they ask to delete, refuse and tell them to delete manually in the dashboard.',
     'Follow-ups in the same create or update stay on that form fill. Always keep a Fill form fields button when a form is ready. Do not answer with only a written summary.',
     'Market segment, main channel, and subchannel on a buyer are buyer form fields. They are never a workflow or automation request.',

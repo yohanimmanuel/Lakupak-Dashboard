@@ -1,9 +1,9 @@
 /**
- * Lakupak AI product mode.
- * Create form fills are on (promoted to clients). Update stays off until more reliable.
+ * Lakupak AI product mode — Create, Read/analysis, and Update (Fill form).
+ * Delete stays banned. Nothing is saved until the user clicks Save.
  */
 export const LAKU_AI_CREATE_ENABLED = true;
-export const LAKU_AI_UPDATE_ENABLED = false;
+export const LAKU_AI_UPDATE_ENABLED = true;
 
 /** @deprecated Use LAKU_AI_CREATE_ENABLED / LAKU_AI_UPDATE_ENABLED. */
 export const LAKU_AI_ANALYSIS_ONLY = !LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED;
@@ -61,7 +61,9 @@ export function shouldRefuseUpdate(
     history.some(
       (row) =>
         row.role === 'assistant' &&
-        /already in the catalog|sudah ada di katalog|existing buyer|sudah ada\.|is the existing buyer/i.test(row.content),
+        /already in the catalog|sudah ada di katalog|existing buyer|sudah ada\.|is the existing buyer/i.test(
+          row.content,
+        ),
     )
   ) {
     return true;
@@ -100,7 +102,7 @@ export function isCreateUpdateIntentKind(kind: string): boolean {
   );
 }
 
-/** System rules: Create + Read/analysis on; Update off. */
+/** System rules when Create is on but Update is still blocked. */
 export function createAllowedUpdateBlockedRules(): string {
   return [
     'PRODUCT MODE (Create + Read / analysis; Update off):',
@@ -109,6 +111,21 @@ export function createAllowedUpdateBlockedRules(): string {
     'Update: do not edit existing buyers, products, offers, orders, or other records from chat. If they ask to change an existing record, refuse briefly and tell them to edit in the dashboard (or ask an analysis question).',
     'Read / analysis: answer from the account context. Do not invent buyers, suppliers, products, offers, agents, prices, stock, or revenue.',
     'Delete: never delete or remove records. Tell them to delete manually in the dashboard if needed.',
+    'Places prospecting (list/search outlets) may return Fill form suggestions for new prospects.',
+    'Workflow canvas edits (plan JSON) are allowed only when they are on the automation canvas.',
+  ].join('\n');
+}
+
+/** Full Create + Read + Update mode (current product default). */
+export function fullCrudModeRules(): string {
+  return [
+    'PRODUCT MODE (Create + Read / analysis + Update):',
+    'You help the distributor create and update records via Fill form fields, and analyse THEIR account from context.',
+    'Create: when they ask to add a buyer, supplier, product, offer rate, campaign, order, sales agent, or sales team, prepare Fill form fields only. Do not save. Do not invent an id.',
+    'Update: when they ask to change an existing record, find that record and prepare Fill form fields with the identity needed to open it plus only the fields they want changed. Do not create a second copy. Do not say it was already saved.',
+    'Read / analysis: answer from the account context. Do not invent buyers, suppliers, products, offers, agents, prices, stock, or revenue.',
+    'Delete: never delete or remove records. Tell them to delete manually in the dashboard if needed.',
+    'Same chat may create or update many modules in sequence — follow the latest user request, not only the previous fill.',
     'Places prospecting (list/search outlets) may return Fill form suggestions for new prospects.',
     'Workflow canvas edits (plan JSON) are allowed only when they are on the automation canvas.',
   ].join('\n');

@@ -1,5 +1,9 @@
 import { prisma } from '@/lib/db';
-import { sanitizeCampaignFill, type CampaignFormFill } from '@/lib/lakuAi/campaignFormFill';
+import {
+  embedCampaignFillsInReply,
+  sanitizeCampaignFill,
+  type CampaignFormFill,
+} from '@/lib/lakuAi/campaignFormFill';
 
 function clip(value: unknown, max: number): string {
   return String(value ?? '')
@@ -139,8 +143,7 @@ export async function runCreateOrEditCampaignFromAssistant(
           'Use Fill form fields, then Save. Nothing has been saved.',
         ];
   return {
-    // Keep prose clean — fills travel as campaignFills / packed laku-ai markers, not HTML comments in chat.
-    reply: lines.filter(Boolean).join('\n'),
+    reply: embedCampaignFillsInReply(lines.filter(Boolean).join('\n'), [fill]),
     campaignFill: fill,
     campaignFills: [fill],
   };

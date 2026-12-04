@@ -81,6 +81,7 @@ import {
   LAKU_AI_CREATE_ENABLED,
   LAKU_AI_UPDATE_ENABLED,
   createAllowedUpdateBlockedRules,
+  fullCrudModeRules,
   shouldRefuseUpdate,
   updateDisabledReply,
 } from '@/lib/lakuAi/analysisOnly';
@@ -509,11 +510,11 @@ export async function runDistributorAppAssistant(input: {
   }
 
   const modeRules =
-    LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
-      ? createAllowedUpdateBlockedRules()
-      : LAKU_AI_ANALYSIS_ONLY
+    LAKU_AI_CREATE_ENABLED && LAKU_AI_UPDATE_ENABLED
+      ? `${sharedCrudFormRules()}\n${fullCrudModeRules()}`
+      : LAKU_AI_CREATE_ENABLED
         ? createAllowedUpdateBlockedRules()
-        : sharedCrudFormRules();
+        : createAllowedUpdateBlockedRules();
   const analysisPlaybook = [
     'ANALYSIS (required for finance, trends, performance, buyers, catalog, marketplace, matching, or assortment):',
     '- Use analyticsWindows (7d/30d revenue, order counts, payment/status mix), topProducts30d, marketplace, catalogInsights, buyers, and assortment when present.',
@@ -526,18 +527,18 @@ export async function runDistributorAppAssistant(input: {
     '- Prefer actionable next steps grounded in the numbers already in context. Do not end with a redirect when metrics are already available.',
     !LAKU_AI_UPDATE_ENABLED
       ? '- If they ask to edit or update an existing record, refuse briefly and steer to create-new or analysis.'
-      : '',
+      : '- If they ask to edit an existing record, prepare Fill form fields for that record.',
   ]
     .filter(Boolean)
     .join('\n');
 
   const system = [
     'You are Lakupak AI, the in-dashboard assistant for a logged-in Lakupak distributor.',
-    LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
-      ? 'You support Create (Fill form fields) and Read/analysis. Update of existing records via chat is disabled.'
-      : LAKU_AI_ANALYSIS_ONLY
-        ? 'Your primary job is Read / analysis of THEIR account data. Create and Update via chat are disabled.'
-        : 'Help them use the whole Lakupak Dashboard, analyse THEIR business from account context, and go beyond the UI by using official Lakupak documentation.',
+    LAKU_AI_CREATE_ENABLED && LAKU_AI_UPDATE_ENABLED
+      ? 'You support Create, Read/analysis, and Update via Fill form fields. Delete stays off. Nothing is saved until they click Save.'
+      : LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
+        ? 'You support Create (Fill form fields) and Read/analysis. Update of existing records via chat is disabled.'
+        : 'Your primary job is Read / analysis of THEIR account data. Create and Update via chat are disabled.',
     analysisPlaybook,
     'NAVIGATION (required):',
     '- Never mention, link, suggest, or list any dashboard paths, routes, URLs, or page names as navigation (no /orders, /offers, /products, /analytics, /marketplace, /sales, /automation, /settings, /home, /clients, /logistics, or similar).',
@@ -561,16 +562,16 @@ export async function runDistributorAppAssistant(input: {
     'Do not ask for or expose passwords, API keys, or payment card numbers.',
     'This assistant is for distributors inside Lakupak, not the restricted buyer WhatsApp CS agent.',
     'ONE ASSISTANT:',
-    LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
-      ? 'You are Lakupak AI for creating new records (Fill form fields), analysis, and account readouts. Do not update existing records from chat. Do not tell the user to open a different chatbot.'
-      : LAKU_AI_ANALYSIS_ONLY
-        ? 'You are Lakupak AI for business analysis and account readouts. Do not create or edit records from chat. Do not tell the user to open a different chatbot.'
-        : 'You are the same Lakupak AI everywhere: analysis, order taking, buyer analysis, product creation, offers, sales reminders, and automation drafts. Do not tell the user to open a different chatbot.',
-    LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
-      ? 'Answer the question they asked. For new buyers, products, offers, orders, campaigns, or sales forms, follow the create fill instructions. For numbers, use account context. If they ask to change an existing record, refuse and point them to the dashboard.'
-      : LAKU_AI_ANALYSIS_ONLY
-        ? 'Answer with numbers and insight from the account context. If they want to create or edit a record, refuse and steer to analysis.'
-        : 'Answer the question they asked. If they want numbers, use the account context. If they want to create a buyer, follow the prospect fill instructions. If they want to create a product or an offer, follow those fill-form instructions. Do not say a product or offer was saved.',
+    LAKU_AI_CREATE_ENABLED && LAKU_AI_UPDATE_ENABLED
+      ? 'You are the same Lakupak AI everywhere: analysis, creating and updating buyers, products, offers, campaigns, orders, suppliers, and sales forms via Fill form fields. Do not tell the user to open a different chatbot.'
+      : LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
+        ? 'You are Lakupak AI for creating new records (Fill form fields), analysis, and account readouts. Do not update existing records from chat. Do not tell the user to open a different chatbot.'
+        : 'You are Lakupak AI for business analysis and account readouts. Do not create or edit records from chat. Do not tell the user to open a different chatbot.',
+    LAKU_AI_CREATE_ENABLED && LAKU_AI_UPDATE_ENABLED
+      ? 'Answer the question they asked. For create or update of buyers, products, offers, orders, campaigns, suppliers, or sales forms, follow the Fill form instructions. Same chat may switch modules. For numbers, use account context. Do not say a record was already saved.'
+      : LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
+        ? 'Answer the question they asked. For new buyers, products, offers, orders, campaigns, or sales forms, follow the create fill instructions. For numbers, use account context. If they ask to change an existing record, refuse and point them to the dashboard.'
+        : 'Answer with numbers and insight from the account context. If they want to create or edit a record, refuse and steer to analysis.',
     modeRules,
     'AUTOMATION DRAFTS:',
     'When they ask you to build, edit, name, describe, or fill inputs on a workflow, end with one JSON object: {"plan":[steps] or null, "name": string or null, "description": string or null, "updates":[{"type":"...","config":{}}]}.',
@@ -707,11 +708,11 @@ export async function runDistributorAppAssistant(input: {
     JSON.stringify(documentation),
     '',
     input.canvas?.length ? `Current canvas steps (JSON):\n${JSON.stringify(input.canvas)}` : '',
-    LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
-      ? `Detected intent for this turn: ${intent.kind}. Create + analysis are on; Update is off. Prefer Fill form fields for create intents; refuse editing existing records; prefer numbers from account context for analysis.`
-      : LAKU_AI_ANALYSIS_ONLY
-        ? `Detected intent for this turn: ${intent.kind}. Product mode is analysis/read only — answer with account numbers and insights. Do not emit create* or placesSearch JSON.`
-        : `Detected intent for this turn: ${intent.kind}. Prefer Fill form fields for create/update intents; prefer numbers from account context for analysis.`,
+    LAKU_AI_CREATE_ENABLED && LAKU_AI_UPDATE_ENABLED
+      ? `Detected intent for this turn: ${intent.kind}. Create + Read + Update are on. Prefer Fill form fields for create/update intents; prefer numbers from account context for analysis. Same chat may switch modules.`
+      : LAKU_AI_CREATE_ENABLED && !LAKU_AI_UPDATE_ENABLED
+        ? `Detected intent for this turn: ${intent.kind}. Create + analysis are on; Update is off. Prefer Fill form fields for create intents; refuse editing existing records; prefer numbers from account context for analysis.`
+        : `Detected intent for this turn: ${intent.kind}. Product mode is analysis/read only — answer with account numbers and insights. Do not emit create* or placesSearch JSON.`,
     'User question:',
     message.slice(0, 4000),
   ].join('\n');
