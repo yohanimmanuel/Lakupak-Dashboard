@@ -128,15 +128,18 @@ export default function OfferEditorForm({
       setAiApplying(true);
       await new Promise((resolve) => window.setTimeout(resolve, 700));
       if (seq !== applySeqRef.current) return;
-      setValues((prev) => ({
-        ...prev,
-        title: fill.title || prev.title,
-        subtitle: fill.subtitle || prev.subtitle,
-        discountText: fill.discountText || prev.discountText,
-        endDateText: fill.endDateText || prev.endDateText,
-        detailsBody: fill.detailsBody || prev.detailsBody,
-        isPublished: fill.isPublished || prev.isPublished,
-      }));
+      setValues((prev) => {
+        if (mode === 'edit' && prev.isPublished) return prev;
+        return {
+          ...prev,
+          title: fill.title || prev.title,
+          subtitle: fill.subtitle || prev.subtitle,
+          discountText: fill.discountText || prev.discountText,
+          endDateText: fill.endDateText || prev.endDateText,
+          detailsBody: fill.detailsBody || prev.detailsBody,
+          isPublished: fill.isPublished || prev.isPublished,
+        };
+      });
       setAiApplying(false);
     };
     const applyPending = () => {
@@ -231,6 +234,7 @@ export default function OfferEditorForm({
   };
 
   const save = async (publish: boolean) => {
+    if (mode === 'edit' && values.isPublished) return;
     const errors = collectCampaignErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -307,10 +311,15 @@ export default function OfferEditorForm({
   };
 
   const useCustomHomeBanner = values.customBannerImageUrl.trim().length > 0;
+  const fieldsLocked = mode === 'edit' && values.isPublished;
 
   useEffect(() => {
     if (useCustomHomeBanner) setOpenMenu(null);
   }, [useCustomHomeBanner]);
+
+  useEffect(() => {
+    if (fieldsLocked) setOpenMenu(null);
+  }, [fieldsLocked]);
 
   const iconLabels: Record<string, string> = {
     gift: t('iconGift'),
@@ -390,7 +399,7 @@ export default function OfferEditorForm({
             <h1 className="truncate text-2xl font-bold text-gray-900">{mode === 'create' ? t('newTitle') : t('editTitle')}</h1>
           </div>
         </div>
-        {mode === 'edit' && values.isPublished && (
+        {fieldsLocked && (
           <button
             type="button"
             onClick={() => void handleUnpublish()}
@@ -402,12 +411,16 @@ export default function OfferEditorForm({
           </button>
         )}
       </div>
-      {pageDescription ? (
+      {fieldsLocked ? (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="text-sm text-amber-900">{t('publishedReadOnly')}</p>
+        </div>
+      ) : pageDescription ? (
         <div className="px-4 py-3 bg-gray-50 border-b border-[#e6e6e6]">
           <p className="text-sm text-gray-600">{mode === 'create' ? t('newDescription') : t('editDescription')}</p>
         </div>
       ) : null}
-      <div className="space-y-8 p-4">
+      <fieldset disabled={fieldsLocked} className="min-w-0 space-y-8 border-0 p-4 disabled:opacity-90">
       <section className="space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-gray-900">{t('bannerCopy')}</h2>
@@ -684,38 +697,40 @@ export default function OfferEditorForm({
         </label>
 
       </section>
-      </div>
-      <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
-        <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-          <button
-            type="button"
-            onClick={() => void save(false)}
-            disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#0a61d7] bg-white px-4 py-2 text-sm font-semibold text-[#0a61d7] transition hover:bg-[#f7faff] disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-gray-100 @4xl/main:w-auto"
-          >
-            {saveMode === 'draft' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {saveMode === 'draft' ? t('saving') : t('saveDraft')}
-          </button>
-          <button
-            type="button"
-            onClick={() => void save(true)}
-            disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#084ba6] disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto"
-          >
-            {saveMode === 'publish' ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                Saving…
-              </>
-            ) : (
-              <>
-                <CheckCircle className="w-4 h-4" />
-                {t('savePublish')}
-              </>
-            )}
-          </button>
+      </fieldset>
+      {!fieldsLocked ? (
+        <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
+          <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
+            <button
+              type="button"
+              onClick={() => void save(false)}
+              disabled={saving}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#0a61d7] bg-white px-4 py-2 text-sm font-semibold text-[#0a61d7] transition hover:bg-[#f7faff] disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-gray-100 @4xl/main:w-auto"
+            >
+              {saveMode === 'draft' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {saveMode === 'draft' ? t('saving') : t('saveDraft')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void save(true)}
+              disabled={saving}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#084ba6] disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto"
+            >
+              {saveMode === 'publish' ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-4 h-4" />
+                  {t('savePublish')}
+                </>
+              )}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : null}
       </div>
     </div>
   );

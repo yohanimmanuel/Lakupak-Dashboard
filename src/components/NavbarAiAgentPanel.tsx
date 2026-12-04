@@ -521,10 +521,11 @@ export function NavbarAiAgentPanel({
           if (!saved) return;
 
           if (mountedRef.current) {
-            setError(null);
-            setActivity(null);
-            setMessages(nextMessages);
+            // Clear thinking first so it cannot paint under the new assistant bubble.
             setSending(false);
+            setActivity(null);
+            setError(null);
+            setMessages(nextMessages);
           }
         } catch (e) {
           if (!isAiChatSessionGenerationCurrent(generation)) return;
@@ -573,6 +574,8 @@ export function NavbarAiAgentPanel({
   const bubbleText = expanded ? 'text-sm' : 'text-xs';
   const listPad = expanded ? 'px-5 py-5' : 'px-4 py-4';
   const inputMaxClass = expanded ? 'max-h-[112px]' : 'max-h-[72px]';
+  // Only show the thinking label while waiting on a user turn — never under an assistant reply.
+  const showThinking = Boolean(sending && activityLabel && messages.at(-1)?.role === 'user');
   const panelMotionClass = `transform-gpu transition-[opacity,transform] duration-200 ease-out ${
     visible
       ? 'opacity-100 translate-y-0'
@@ -815,7 +818,7 @@ export function NavbarAiAgentPanel({
                 </div>
               </div>
             ))}
-            {sending && activityLabel ? (
+            {showThinking ? (
               <div className="flex justify-start">
                 <div
                   className={`rounded-2xl rounded-bl-md bg-gray-100 px-3 py-2 ${bubbleText}`}

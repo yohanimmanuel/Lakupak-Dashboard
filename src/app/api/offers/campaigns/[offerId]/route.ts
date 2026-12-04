@@ -105,6 +105,19 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ offerId: 
     });
     if (!existing) return NextResponse.json({ error: 'Offer not found' }, { status: 404, headers });
 
+    // Published campaigns are read-only until unpublished.
+    if (existing.isPublished) {
+      const onlyUnpublish =
+        patch.isPublished === false &&
+        Object.keys(data).every((key) => key === 'isPublished' || key === 'publishedAt');
+      if (!onlyUnpublish) {
+        return NextResponse.json(
+          { error: 'Unpublish this campaign before editing it.' },
+          { status: 409, headers },
+        );
+      }
+    }
+
     if (typeof patch.isPublished === 'boolean' && patch.isPublished !== existing.isPublished) {
       data.publishedAt = patch.isPublished ? new Date() : null;
     }

@@ -611,6 +611,7 @@
     "uploadFailed": "Gagal mengunggah",
     "unpublish": "Batalkan publikasi",
     "unpublishing": "Membatalkan publikasi…",
+    "publishedReadOnly": "Kampanye ini sudah dipublikasikan. Batalkan publikasi untuk mengedit dan menyimpan perubahan.",
     "saving": "Menyimpan…",
     "saveDraft": "Simpan draf",
     "savePublish": "Simpan dan publikasikan",

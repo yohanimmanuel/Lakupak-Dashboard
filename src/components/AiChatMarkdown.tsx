@@ -2,6 +2,7 @@
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { stripLakuEmbedMarkers } from '@/lib/lakuAi/copilotReviewPlan';
 
 /** Compact markdown for Laku AI chat bubbles (headings, bold, lists, tables, links). */
 export function AiChatMarkdown({
@@ -15,6 +16,7 @@ export function AiChatMarkdown({
   const h = size === 'md' ? 'text-base' : 'text-sm';
   const h3 = size === 'md' ? 'text-sm' : 'text-xs';
   const table = size === 'md' ? 'text-xs' : 'text-[11px]';
+  const safeContent = stripLakuEmbedMarkers(content);
 
   return (
     <div className={`ai-chat-md ${body} leading-relaxed text-gray-800 [&_:first-child]:mt-0 [&_:last-child]:mb-0`}>
@@ -95,7 +97,7 @@ export function AiChatMarkdown({
           ),
         }}
       >
-        {content}
+        {safeContent}
       </ReactMarkdown>
     </div>
   );

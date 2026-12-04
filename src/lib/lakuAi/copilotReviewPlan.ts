@@ -46,6 +46,15 @@ const STORAGE_KEY = 'laku-ai-review-plan';
 const AI_MARK = '<!--laku-ai:';
 const MARKER_STRIP = /\n*<!--laku-(?:ai|canvas):[\s\S]*-->\s*$/;
 
+/** Remove complete or truncated `<!--laku-…-->` embeds so they never show in chat. */
+export function stripLakuEmbedMarkers(text: string): string {
+  if (!text) return text;
+  let out = text.replace(/\n*<!--laku-[a-z0-9-]+:[\s\S]*?-->/gi, '');
+  const incomplete = out.search(/<!--laku-[a-z0-9-]+:/i);
+  if (incomplete >= 0) out = out.slice(0, incomplete);
+  return out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function parseStoredEdit(value: unknown): WorkflowCanvasEdit | null {
   if (Array.isArray(value)) {
     const steps = validateWorkflowPlan(value);
@@ -166,7 +175,8 @@ export function packCanvasReply(
   campaignFills?: CampaignFormFill[] | null,
   orderFills?: OrderFormFill[] | null,
 ): string {
-  const visible = text.replace(MARKER_STRIP, '').trim();
+  // Fill payloads live in the packed laku-ai marker / message fields — never leave HTML embeds in visible prose.
+  const visible = stripLakuEmbedMarkers(text.replace(MARKER_STRIP, ''));
   const fills = parseStoredFills(prospectFills ?? []);
   const products = parseStoredProductFills(productFills ?? []);
   const offers = parseStoredOfferFills(offerFills ?? []);
@@ -286,7 +296,7 @@ export function readCanvasReply(content: string): {
   const supplierFills = packedSuppliers.length ? packedSuppliers : fromSuppliers.supplierFills;
   const campaignFills = packedCampaigns.length ? packedCampaigns : fromCampaigns.campaignFills;
   const orderFills = packedOrders.length ? packedOrders : fromOrders.orderFills;
-  const text = fromOrders.text;
+  const text = stripLakuEmbedMarkers(fromOrders.text);
   return {
     text,
     edit: edit ?? editFromWorkflowReply(text),

@@ -611,6 +611,7 @@
     "uploadFailed": "Upload failed",
     "unpublish": "Unpublish",
     "unpublishing": "Unpublishing…",
+    "publishedReadOnly": "This campaign is published. Unpublish it to edit and save changes.",
     "saving": "Saving…",
     "saveDraft": "Save draft",
     "savePublish": "Save and publish",

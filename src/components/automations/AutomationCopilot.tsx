@@ -113,9 +113,7 @@ function summarizeProspectFillsForHistory(fills: ProspectFormFill[]): string {
 }
 
 function visibleAssistantText(text: string): string {
-  const prospects = extractProspectFillsFromReply(text);
-  const products = extractProductFillsFromReply(prospects.text);
-  return extractOfferFillsFromReply(products.text).text;
+  return readCanvasReply(text).text;
 }
 
 function historyContentForModel(line: ChatLine): string {
@@ -799,10 +797,10 @@ export default function AutomationCopilot({
         orderFill,
         orderFills,
       };
-      setLines((current) => [...current, assistantLine]);
-      // End thinking as soon as the reply is on screen — do not wait on history save.
-      setActivity(null);
+      // End thinking before the assistant bubble mounts — avoids the label racing under the reply.
       setSending(false);
+      setActivity(null);
+      setLines((current) => [...current, assistantLine]);
       if (onCanvas && !payload.unavailable && edit) {
         onApplyWorkflowPlanAction?.(edit);
       } else if (onCanvas && !payload.unavailable && recipe?.kind === 'workflow') {
@@ -1713,7 +1711,7 @@ export default function AutomationCopilot({
                   </div>
                 );
               })}
-              {sending && activityLabel ? (
+              {sending && activityLabel && lines.at(-1)?.role === 'user' ? (
                 <p className="laku-ai-thinking-glow text-xs font-medium" aria-live="polite">
                   {activityLabel}…
                 </p>
