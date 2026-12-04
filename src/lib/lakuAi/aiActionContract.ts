@@ -6,7 +6,7 @@ export type AiFormModule = 'buyer' | 'product' | 'offer' | 'sales_agent' | 'sale
 export type AiFormAction = {
   type: 'form_fill';
   module: AiFormModule;
-  operation: 'create' | 'update';
+  operation: 'create' | 'update' | 'review';
   payload: Record<string, unknown>;
 };
 
@@ -39,9 +39,8 @@ export function buildAiFormActions(fills: LegacyFills): AiFormAction[] {
       actions.push({
         type: 'form_fill',
         module: entry.module,
-        // Sales forms do not carry a stable existing-record ID. Never claim
-        // that an action is an update without a verified identity.
-        operation: entry.id && typeof payload[entry.id] === 'string' && String(payload[entry.id]).trim()
+        // Sales forms lack an existing-record ID; leave operation unresolved.
+        operation: !entry.id ? 'review' : typeof payload[entry.id] === 'string' && String(payload[entry.id]).trim()
           ? 'update' : 'create',
         payload,
       });
@@ -57,7 +56,7 @@ export function validateAiFormActions(value: unknown): AiFormAction[] {
     isObject(item) &&
     item.type === 'form_fill' &&
     modules.some((entry) => entry.module === item.module) &&
-    (item.operation === 'create' || item.operation === 'update') &&
+    (item.operation === 'create' || item.operation === 'update' || item.operation === 'review') &&
     isObject(item.payload)
   );
 }
