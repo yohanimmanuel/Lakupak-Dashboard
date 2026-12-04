@@ -1,3 +1,5 @@
+import type { AiFormAction } from '@/lib/lakuAi/aiActionContract';
+
 export type AiChatRole = 'user' | 'assistant';
 
 export type AiChatMessage = {
@@ -6,6 +8,7 @@ export type AiChatMessage = {
   content: string;
   /** Set when this reply drafted a catalog workflow. The canvas link uses it. */
   recipeId?: string | null;
+  actions?: AiFormAction[];
   productFills?: unknown;
   prospectFills?: unknown;
   offerFills?: unknown;
