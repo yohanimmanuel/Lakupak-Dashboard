@@ -108,6 +108,8 @@ export async function chatWithOpenRouter(args: {
   webSearch?: boolean;
   /** When false, the model must answer directly and must not spend the reply on reasoning. */
   reasoning?: boolean;
+  /** Optional for providers with verified JSON schema support. Never forced on free models. */
+  responseFormat?: { type: 'json_schema'; json_schema: { name: string; strict?: boolean; schema: Record<string, unknown> } };
 }): Promise<OpenRouterChatResult> {
   const apiKey = openRouterApiKey();
   if (!apiKey) {
@@ -135,6 +137,7 @@ export async function chatWithOpenRouter(args: {
   if (typeof args.maxTokens === 'number' && args.maxTokens > 0) {
     body.max_tokens = args.maxTokens;
   }
+  if (args.responseFormat) body.response_format = args.responseFormat;
   if (args.webSearch) {
     body.plugins = [{ id: 'web', max_results: 4 }];
   }
@@ -170,6 +173,13 @@ export async function chatWithOpenRouter(args: {
     if (!response.ok) {
       const detail = extractErrorMessage(payload, response.statusText);
       lastError = detail;
+      if (body.response_format && /response.format|json.schema|unsupported.*schema|not support.*schema/i.test(detail)) {
+        // Free providers vary in schema support. Retry once with legacy text
+        // formatting rather than breaking existing assistant workflows.
+        delete body.response_format;
+        if (attempt >= OPENROUTER_MAX_ATTEMPTS - 1) attempt = OPENROUTER_MAX_ATTEMPTS - 2;
+        continue;
+      }
       if (/reasoning is mandatory/i.test(detail) && body.reasoning) {
         delete body.reasoning;
         if (attempt >= OPENROUTER_MAX_ATTEMPTS - 1) {
