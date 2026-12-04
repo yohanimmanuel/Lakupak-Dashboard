@@ -16,9 +16,9 @@ describe('AI module capabilities', () => {
     }
   });
 
-  it('does not claim supplier, order or campaign form integration prematurely', () => {
+  it('does not claim order or unverified update integration prematurely', () => {
+    expect(canAiPrepareForm('orders', 'create')).toBe(false);
     for (const module of ['suppliers', 'orders', 'offer_campaigns'] as const) {
-      expect(canAiPrepareForm(module, 'create')).toBe(false);
       expect(canAiPrepareForm(module, 'update')).toBe(false);
     }
   });
