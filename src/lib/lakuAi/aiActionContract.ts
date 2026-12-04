@@ -44,8 +44,10 @@ export function buildAiFormActions(fills: LegacyFills): AiFormAction[] {
         type: 'form_fill',
         module: entry.module,
         // Sales forms lack an existing-record ID; leave operation unresolved.
-        operation: !entry.id ? 'review' : typeof payload[entry.id] === 'string' && String(payload[entry.id]).trim()
-          ? 'update' : 'create',
+        operation: entry.module === 'supplier' || entry.module === 'campaign'
+          ? 'create'
+          : !entry.id ? 'review' : typeof payload[entry.id] === 'string' && String(payload[entry.id]).trim()
+            ? 'update' : 'create',
         payload,
       });
     }
