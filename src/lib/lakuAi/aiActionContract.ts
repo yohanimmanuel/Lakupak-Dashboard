@@ -22,8 +22,8 @@ const modules: ReadonlyArray<{ key: keyof LegacyFills; module: AiFormModule; id:
   { key: 'prospectFills', module: 'buyer', id: 'buyerId' },
   { key: 'productFills', module: 'product', id: 'existingProductCode' },
   { key: 'offerFills', module: 'offer', id: 'existingOfferId' },
-  { key: 'salesAgentFills', module: 'sales_agent', id: 'existingAgentId' },
-  { key: 'salesTeamFills', module: 'sales_team', id: 'existingTeamId' },
+  { key: 'salesAgentFills', module: 'sales_agent', id: '' },
+  { key: 'salesTeamFills', module: 'sales_team', id: '' },
 ];
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -39,7 +39,9 @@ export function buildAiFormActions(fills: LegacyFills): AiFormAction[] {
       actions.push({
         type: 'form_fill',
         module: entry.module,
-        operation: typeof payload[entry.id] === 'string' && String(payload[entry.id]).trim()
+        // Sales forms do not carry a stable existing-record ID. Never claim
+        // that an action is an update without a verified identity.
+        operation: entry.id && typeof payload[entry.id] === 'string' && String(payload[entry.id]).trim()
           ? 'update' : 'create',
         payload,
       });
