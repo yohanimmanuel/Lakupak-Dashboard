@@ -2,7 +2,7 @@
  * AI-only presentation contract. This layer never executes SaaS mutations.
  * Module-specific form payloads remain authoritative and are only transported.
  */
-export type AiFormModule = 'buyer' | 'product' | 'offer' | 'sales_agent' | 'sales_team';
+export type AiFormModule = 'buyer' | 'product' | 'offer' | 'sales_agent' | 'sales_team' | 'supplier' | 'campaign';
 export type AiFormAction = {
   type: 'form_fill';
   module: AiFormModule;
@@ -16,6 +16,8 @@ type LegacyFills = {
   offerFills?: unknown[];
   salesAgentFills?: unknown[];
   salesTeamFills?: unknown[];
+  supplierFills?: unknown[];
+  campaignFills?: unknown[];
 };
 
 const modules: ReadonlyArray<{ key: keyof LegacyFills; module: AiFormModule; id: string }> = [
@@ -24,6 +26,8 @@ const modules: ReadonlyArray<{ key: keyof LegacyFills; module: AiFormModule; id:
   { key: 'offerFills', module: 'offer', id: 'existingOfferId' },
   { key: 'salesAgentFills', module: 'sales_agent', id: '' },
   { key: 'salesTeamFills', module: 'sales_team', id: '' },
+  { key: 'supplierFills', module: 'supplier', id: '' },
+  { key: 'campaignFills', module: 'campaign', id: '' },
 ];
 
 function isObject(value: unknown): value is Record<string, unknown> {
