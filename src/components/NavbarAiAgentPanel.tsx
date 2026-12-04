@@ -10,6 +10,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useUserStore } from '@/store/userStore';
 import { AiChatMarkdown } from '@/components/AiChatMarkdown';
 import { validateAiFormActions, type AiFormAction } from '@/lib/lakuAi/aiActionContract';
+import { writePendingSupplierFill, type SupplierAiFill } from '@/lib/lakuAi/pendingSupplierFill';
+import { writePendingCampaignFill, type CampaignAiFill } from '@/lib/lakuAi/pendingCampaignFill';
 import { assistantActivityLabel, type AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 import { readAssistantStream } from '@/lib/lakuAi/assistantStream';
 import { writePendingProductFill } from '@/lib/lakuAi/pendingProductFill';
@@ -65,6 +67,8 @@ function NavbarFillActions({
   onOpenOffer,
   onOpenSalesAgent,
   onOpenSalesTeam,
+  onOpenSupplier,
+  onOpenCampaign,
 }: {
   message: ChatMessage;
   label: string;
@@ -73,6 +77,8 @@ function NavbarFillActions({
   onOpenOffer: (fill: OfferFormFill) => void;
   onOpenSalesAgent: (fill: SalesAgentFormFill) => void;
   onOpenSalesTeam: (fill: SalesTeamFormFill) => void;
+  onOpenSupplier: (fill: SupplierAiFill) => void;
+  onOpenCampaign: (fill: CampaignAiFill) => void;
 }) {
   const actions = validateAiFormActions(message.actions);
   const forModule = <T,>(module: AiFormAction['module'], fallback: unknown): T[] =>
@@ -82,6 +88,8 @@ function NavbarFillActions({
   const offers = forModule<OfferFormFill>('offer', message.offerFills);
   const agents = forModule<SalesAgentFormFill>('sales_agent', message.salesAgentFills);
   const teams = forModule<SalesTeamFormFill>('sales_team', message.salesTeamFills);
+  const suppliers = forModule<SupplierAiFill>('supplier', message.supplierFills);
+  const campaigns = forModule<CampaignAiFill>('campaign', message.campaignFills);
   const rows = [
     ...products.map((fill) => ({ key: `product-${fill.name}`, title: fill.name, run: () => onOpenProduct(fill) })),
     ...prospects.map((fill) => ({
@@ -96,6 +104,8 @@ function NavbarFillActions({
     })),
     ...agents.map((fill) => ({ key: `agent-${fill.name}`, title: fill.name, run: () => onOpenSalesAgent(fill) })),
     ...teams.map((fill) => ({ key: `team-${fill.name}`, title: fill.name, run: () => onOpenSalesTeam(fill) })),
+    ...suppliers.map((fill) => ({ key: `supplier-${fill.supplierName}`, title: fill.supplierName, run: () => onOpenSupplier(fill) })),
+    ...campaigns.map((fill) => ({ key: `campaign-${fill.title}`, title: fill.title, run: () => onOpenCampaign(fill) })),
   ].filter((row) => row.title);
   if (!rows.length) return null;
   return (
@@ -425,6 +435,8 @@ export function NavbarAiAgentPanel({
                 salesAgentFill?: SalesAgentFormFill | null;
                 salesTeamFills?: SalesTeamFormFill[] | null;
                 salesTeamFill?: SalesTeamFormFill | null;
+                supplierFills?: SupplierAiFill[] | null;
+                campaignFills?: CampaignAiFill[] | null;
               };
           if (!isAiChatSessionGenerationCurrent(generation)) return;
 
@@ -448,6 +460,8 @@ export function NavbarAiAgentPanel({
             offerFills: listOf(payload?.offerFills, payload?.offerFill),
             salesAgentFills: listOf(payload?.salesAgentFills, payload?.salesAgentFill),
             salesTeamFills: listOf(payload?.salesTeamFills, payload?.salesTeamFill),
+            supplierFills: payload?.supplierFills ?? [],
+            campaignFills: payload?.campaignFills ?? [],
           };
           const latest = loadAiChatSession(userKey);
           const baseMessages = latest?.messages ?? messagesWithUser;
@@ -720,6 +734,16 @@ export function NavbarAiAgentPanel({
                           if (pathname !== '/sales/team/create' && !pathname?.startsWith('/sales/team/edit')) {
                             router.push('/sales/team/create');
                           }
+                        }}
+                        onOpenSupplier={(fill) => {
+                          writePendingSupplierFill(fill);
+                          onCloseAction();
+                          router.push('/clients/suppliers/add');
+                        }}
+                        onOpenCampaign={(fill) => {
+                          writePendingCampaignFill(fill);
+                          onCloseAction();
+                          router.push('/offers/campaign/new');
                         }}
                         onOpenSalesTeam={(fill) => {
                           writePendingSalesTeamFill(fill);
