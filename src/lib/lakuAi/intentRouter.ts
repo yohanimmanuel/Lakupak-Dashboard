@@ -45,6 +45,46 @@ function historyHas(history: AssistantHistoryRow[], pattern: RegExp): boolean {
   return history.some((row) => pattern.test(row.content));
 }
 
+/**
+ * When the user starts a new create/edit for a different module, ignore sticky
+ * history from the previous fill — same chat can create many record types.
+ */
+function explicitModuleCreate(text: string): AiIntent['kind'] | null {
+  if (!CREATE.test(text)) return null;
+  if (
+    /\b(sales\s*team|tim\s+penjualan|tim\s+sales)\b/i.test(text) ||
+    (/\btim\b/i.test(text) && /\b(penjualan|sales|agen)\b/i.test(text))
+  ) {
+    return 'sales_team';
+  }
+  if (/\b(sales\s*agent|agen\s+penjualan|salesman|tenaga\s+penjualan)\b/i.test(text)) {
+    return 'sales_agent';
+  }
+  if (/\b(campaign|kampanye|banner\s+promo|homepage\s+banner)\b/i.test(text)) {
+    return 'campaign_fill';
+  }
+  if (
+    /\b(offer|penawaran|client\s+rate|rate)\b/i.test(text) ||
+    (/\b(diskon|discount|promo)\b/i.test(text) && /\b(buy|beli)\s*\d+/i.test(text))
+  ) {
+    return 'offer_rate_fill';
+  }
+  if (/\b(product|produk|variant|varian)\b/i.test(text) && !/\b(offer|penawaran)\b/i.test(text)) {
+    return 'product_fill';
+  }
+  if (/\b(supplier|pemasok|vendor)\b/i.test(text)) return 'supplier_create';
+  if (/\b(order|pesanan|sales\s+order)\b/i.test(text) && !/\bsales\s*agent|agen\b/i.test(text)) {
+    return 'order_create';
+  }
+  if (
+    /\b(buyer|pembeli|prospect|prospek|client|klien)\b/i.test(text) &&
+    !/\b(find|search|cari|list|daftar|offer|penawaran|rate)\b/i.test(text)
+  ) {
+    return 'buyer_create';
+  }
+  return null;
+}
+
 /** Ranked intent for the current turn. Higher-priority matches win. */
 export function classifyAssistantIntent(
   message: string,
@@ -69,28 +109,17 @@ export function classifyAssistantIntent(
     return { kind: 'workflow' };
   }
 
-  // Sales team before agent (shared "sales" word).
+  // New creates always win over sticky history from an earlier fill in this chat.
+  const created = explicitModuleCreate(text);
+  if (created) return { kind: created };
+
+  // Sales team / agent edits (create already handled above).
   if (
-    CREATE.test(text) &&
-    (/\b(sales\s*team|tim\s+penjualan|tim\s+sales)\b/i.test(text) ||
-      (/\btim\b/i.test(text) && /\b(penjualan|sales|agen)\b/i.test(text)))
+    (/\b(sales\s*agent|agen\s+penjualan|salesman|tenaga\s+penjualan)\b/i.test(text) && EDIT.test(text)) ||
+    (historyHas(history, /Formulir agen penjualan|sales agent form for/i) &&
+      !/\b(produk|product|penawaran|offer|pembeli|buyer|supplier|order|campaign|kampanye|pesanan)\b/i.test(text))
   ) {
-    return { kind: 'sales_team' };
-  }
-  if (
-    (/\b(sales\s*agent|agen\s+penjualan|salesman|tenaga\s+penjualan)\b/i.test(text) &&
-      (CREATE.test(text) || EDIT.test(text))) ||
-    historyHas(history, /Formulir agen penjualan|sales agent form for/i)
-  ) {
-    if (
-      historyHas(history, /Formulir agen penjualan|sales agent form for|sales\s*agent|agen penjualan/i) &&
-      !/\b(produk|product|penawaran|offer|pembeli|buyer|supplier|order|campaign)\b/i.test(text)
-    ) {
-      return { kind: 'sales_agent' };
-    }
-    if (CREATE.test(text) || EDIT.test(text) || /\bsales\b/i.test(text)) {
-      return { kind: 'sales_agent' };
-    }
+    return { kind: 'sales_agent' };
   }
 
   if (EDIT.test(text) && BUYER_NOUN.test(text)) {
@@ -107,7 +136,7 @@ export function classifyAssistantIntent(
   if (
     historyHas(
       history,
-      /existing buyer|sudah ada|Fill form fields|Isi kolom formulir|could not find that buyer|tidak menemukan pembeli|which buyer|pembeli yang mana|sebutkan nama|Focused buyer|<!--laku-prospects:|<!--laku-ai:|punya beberapa subchannel|has several subchannels|Sebutkan yang mana|Which one\?/i,
+      /existing buyer|sudah ada|could not find that buyer|tidak menemukan pembeli|which buyer|pembeli yang mana|Focused buyer|<!--laku-prospects:|punya beberapa subchannel|has several subchannels|Sebutkan yang mana|Which one\?/i,
     ) &&
     (/\b(segment|segmen|subchannel|sub[\s-]?channel|retail|gt|mt|nama|pemilik|owner|store|toko|outlet|ganti|ubah|change|balik|lagi|wholesale|semi)\b/i.test(
       text,
@@ -117,79 +146,49 @@ export function classifyAssistantIntent(
     return { kind: 'buyer_edit' };
   }
 
-  if (
-    CREATE.test(text) &&
-    /\b(supplier|pemasok|vendor)\b/i.test(text)
-  ) {
-    return { kind: 'supplier_create' };
-  }
   if (EDIT.test(text) && /\b(supplier|pemasok|vendor)\b/i.test(text)) {
     return { kind: 'supplier_edit' };
   }
   if (
     historyHas(history, /supplier form|formulir pemasok|supplier fill/i) &&
-    !CREATE.test(text)
+    /\b(phone|telepon|email|address|alamat|status|name|nama)\b/i.test(text)
   ) {
     return { kind: 'supplier_edit' };
   }
 
-  if (
-    CREATE.test(text) &&
-    /\b(campaign|kampanye|banner\s+promo|homepage\s+banner)\b/i.test(text)
-  ) {
-    return { kind: 'campaign_fill' };
-  }
   if (EDIT.test(text) && /\b(campaign|kampanye)\b/i.test(text)) {
     return { kind: 'campaign_fill' };
   }
-  if (historyHas(history, /campaign form|formulir kampanye|<!--laku-campaigns:/i)) {
+  // Sticky campaign follow-ups only — never after the user starts another module.
+  if (
+    historyHas(history, /campaign form|formulir kampanye|<!--laku-campaigns:/i) &&
+    /\b(subtitle|subjudul|judul|title|diskon|discount|banner|deadline|batas|kampanye|campaign)\b/i.test(text)
+  ) {
     return { kind: 'campaign_fill' };
   }
 
-  if (
-    (CREATE.test(text) || EDIT.test(text)) &&
-    /\b(offer|penawaran|diskon|discount|client\s+rate|rate)\b/i.test(text) &&
-    !/\bcampaign|kampanye\b/i.test(text)
-  ) {
+  if (EDIT.test(text) && /\b(offer|penawaran|diskon|discount|client\s+rate|rate)\b/i.test(text)) {
     return { kind: 'offer_rate_fill' };
   }
   if (
-    historyHas(history, /Fill form fields|Isi kolom formulir|<!--laku-offers:/i) &&
-    /\b(discount|diskon|percent|buyer|product|offer|penawaran)\b/i.test(text)
+    historyHas(history, /<!--laku-offers:|Prepared offer form|formulir penawaran|offer form/i) &&
+    /\b(discount|diskon|percent|buyer|product|offer|penawaran|beli|buy)\b/i.test(text)
   ) {
     return { kind: 'offer_rate_fill' };
   }
 
-  if (
-    (CREATE.test(text) || EDIT.test(text)) &&
-    /\b(product|produk|variant|varian)\b/i.test(text)
-  ) {
+  if (EDIT.test(text) && /\b(product|produk|variant|varian)\b/i.test(text)) {
     return { kind: 'product_fill' };
   }
   if (
-    historyHas(history, /<!--laku-products:|already in the catalog|sudah ada di katalog/i) &&
+    historyHas(history, /<!--laku-products:|already in the catalog|sudah ada di katalog|Prepared product form/i) &&
     /\b(price|harga|stock|stok|carton|moq|segment|varian|variant)\b/i.test(text)
   ) {
     return { kind: 'product_fill' };
   }
 
-  if (
-    CREATE.test(text) &&
-    /\b(order|pesanan|sales\s+order)\b/i.test(text) &&
-    !/\bsales\s*agent|agen\b/i.test(text)
-  ) {
-    return { kind: 'order_create' };
-  }
   if (EDIT.test(text) && /\b(order|pesanan)\b/i.test(text)) {
     return { kind: 'order_edit' };
-  }
-
-  if (
-    CREATE.test(text) &&
-    /\b(buyer|pembeli|prospect|prospek|client|klien)\b/i.test(text) &&
-    !/\b(find|search|cari|list|daftar)\b/i.test(text)
-  ) {
-    return { kind: 'buyer_create' };
   }
 
   if (

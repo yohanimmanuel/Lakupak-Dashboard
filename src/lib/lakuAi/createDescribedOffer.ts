@@ -174,20 +174,33 @@ function statedFixedAmount(text: string): string {
 }
 
 function statedProductNames(text: string): string[] {
-  const match = text.match(/\b(?:select only|only select|ganti ke|ubah ke|change to)\s+([^\n.]+)/i);
+  const match =
+    text.match(/\b(?:select only|only select|ganti ke|ubah ke|change to)\s+([^\n.]+)/i) ||
+    text.match(/\b(?:produk(?:nya)?|products?(?:\s+are)?|product\s+names?)\s*[:=]?\s*([^\n]+)/i);
   if (!match) return [];
-  return match[1]
-    .split(/\s*(?:,| and | dan )\s*/i)
-    .map((name) => name.replace(/\b(?:as the product|as the products|product|products)\b/gi, '').trim())
+  const list = match[1]
+    .replace(/\b(?:durasinya|duration|tak terbatas|unlimited|no\s*end).*$/i, '')
+    .trim();
+  return list
+    .split(/\s*(?:,|;|\+| and | dan )\s*/i)
+    .map((name) =>
+      name
+        .replace(/^(?:and|dan)\s+/i, '')
+        .replace(/\b(?:as the product|as the products|product|products|produknya|produk)\b/gi, '')
+        .replace(/[.,;:]+$/g, '')
+        .trim(),
+    )
     .filter((name) => name.length > 1)
     .slice(0, 8);
 }
 
 function statedBuyer(text: string): string {
   const match =
-    text.match(/\b(?:add|select|set|with|pakai|untuk)\s+([A-Za-z][\w'.\- ]{1,40}?)\s+as the (?:client|buyer)\b/i) ||
-    text.match(/\b(?:client|buyer|pembeli|klien)\s*(?:is|to|ke|:)\s*([A-Za-z][\w'.\- ]{1,40})/i);
-  return match?.[1]?.trim() || '';
+    text.match(/\b(?:add|select|set|with|pakai)\s+([A-Za-z][\w'.\- ]{1,40}?)\s+as the (?:client|buyer)\b/i) ||
+    text.match(/\b(?:untuk|for)\s+(?:klien|client|buyer|pembeli)\s+([A-Za-z][\w'.\- ]{1,40}?)(?:\.|,|$|\n)/i) ||
+    text.match(/\b(?:client|buyer|pembeli|klien)\s*(?:is|to|ke|:)\s*([A-Za-z][\w'.\- ]{1,40})/i) ||
+    text.match(/\b(?:klien|client|buyer|pembeli)\s+([A-Za-z][\w'.-]{1,40})\b/i);
+  return match?.[1]?.trim().replace(/[.,;:]+$/, '') || '';
 }
 
 /** The offer name in this sentence, such as "edit the Rp700 Off to add Jane". */
@@ -204,6 +217,25 @@ function referredOfferName(message: string): string {
     .trim()
     .slice(0, 80);
 }
+
+const EMPTY_OFFER_DRAFT: OfferDraft = {
+  productNames: [],
+  variantNames: [],
+  buyerStoreName: '',
+  discountType: '',
+  discountValue: '',
+  buyQuantity: '',
+  freeQuantity: '',
+  promotionApplyMode: 'after_moq',
+  startDate: '',
+  endDate: '',
+  unlimitedEnd: true,
+  status: 'draft',
+  notes: '',
+  offerName: '',
+  existingOfferId: '',
+  existingStatus: '',
+};
 
 /** Pull a percentage and buy-X-get-Y out of the user's words when the model only kept one of them. */
 export function withUserOfferNumbers(draft: OfferDraft, userText: string): OfferDraft {
@@ -225,6 +257,12 @@ export function withUserOfferNumbers(draft: OfferDraft, userText: string): Offer
   } else if (hasPrice && !discountType) discountType = 'percentage';
   const requestedProducts = statedProductNames(instruction);
   const requestedBuyer = statedBuyer(instruction);
+  const unlimited = /\b(tak terbatas|tidak terbatas|tanpa batas|unlimited|no\s*end|no\s*expiry)\b/i.test(instruction);
+  const offerName =
+    draft.offerName ||
+    statedOfferName(userText) ||
+    (hasBxgy ? `Buy ${buyQuantity} Get ${freeQuantity}` : '') ||
+    (hasPrice ? `${discountValue}${percent ? '%' : ''} Discount` : '');
   return {
     ...draft,
     productNames: requestedProducts.length ? requestedProducts : draft.productNames,
@@ -233,8 +271,32 @@ export function withUserOfferNumbers(draft: OfferDraft, userText: string): Offer
     freeQuantity,
     discountValue,
     discountType,
-    offerName: draft.offerName || statedOfferName(userText),
+    offerName,
+    unlimitedEnd: unlimited ? true : draft.unlimitedEnd,
+    endDate: unlimited ? '' : draft.endDate,
   };
+}
+
+/** Deterministic create draft from the user message — works without model JSON in the same chat. */
+export function offerDraftFromUserMessage(message: string): OfferDraft | null {
+  const text = String(message ?? '').trim();
+  if (!text) return null;
+  const creating =
+    /\b(buat(?:kan)?|bikin|tambah(?:kan)?|create|add|new)\b/i.test(text) ||
+    /\b(offer|penawaran|diskon|discount|buy\s*\d+|beli\s*\d+)\b/i.test(text);
+  if (!creating) return null;
+  const draft = withUserOfferNumbers({ ...EMPTY_OFFER_DRAFT }, text);
+  if (
+    !draft.productNames.length &&
+    !draft.buyQuantity &&
+    !draft.freeQuantity &&
+    !draft.discountValue &&
+    !draft.buyerStoreName &&
+    !draft.offerName
+  ) {
+    return null;
+  }
+  return draft;
 }
 
 function norm(value: string): string {

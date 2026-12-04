@@ -44,6 +44,7 @@ import {
   editProductMissReply,
 } from '@/lib/lakuAi/createDescribedProduct';
 import {
+  offerDraftFromUserMessage,
   offerFillNeedsFollowUp,
   offerFollowUpReply,
   parseCreateOfferFromAssistant,
@@ -399,6 +400,28 @@ export async function runDistributorAppAssistant(input: {
       campaignFill: campaign.campaignFill,
       campaignFills: campaign.campaignFills,
     });
+  }
+
+  // Same-chat offer creates — do not wait on model JSON after another module was filled.
+  if (
+    LAKU_AI_CREATE_ENABLED &&
+    !input.onCanvas &&
+    intent.kind === 'offer_rate_fill' &&
+    !shouldRefuseUpdate('offer_rate_fill', message, salesHistory)
+  ) {
+    const draft = offerDraftFromUserMessage(message);
+    if (draft) {
+      if (offerFillNeedsFollowUp(message, salesHistory)) {
+        await holdThinkingStatus(input.onStatus, 'form');
+        return formOnlyResult(offerFollowUpReply(locale));
+      }
+      await holdThinkingStatus(input.onStatus, 'form');
+      const created = await runCreateOfferFromAssistant(input.userId, locale, draft, message);
+      return formOnlyResult(created.reply, {
+        offerFill: created.offerFill,
+        offerFills: created.offerFills,
+      });
+    }
   }
 
   if (

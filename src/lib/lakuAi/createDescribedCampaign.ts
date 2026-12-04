@@ -43,8 +43,18 @@ export function messageEditsCampaign(
   if (/\b(edit|ubah|update|perbarui|change|ganti)\b/i.test(message) && /\b(campaign|kampanye)\b/i.test(message)) {
     return true;
   }
-  return history.some(
-    (row) => row.role === 'assistant' && /campaign form|formulir kampanye|<!--laku-campaigns:/i.test(row.content),
+  // Starting another module in the same chat is not a campaign edit.
+  if (
+    /\b(buat(?:kan)?|bikin|tambah(?:kan)?|create|add|new)\b/i.test(message) &&
+    /\b(offer|penawaran|product|produk|buyer|pembeli|supplier|pemasok|order|pesanan|agen|tim)\b/i.test(message) &&
+    !/\b(campaign|kampanye)\b/i.test(message)
+  ) {
+    return false;
+  }
+  return (
+    history.some(
+      (row) => row.role === 'assistant' && /campaign form|formulir kampanye|<!--laku-campaigns:/i.test(row.content),
+    ) && /\b(subtitle|subjudul|judul|title|diskon|discount|banner|deadline|batas|kampanye|campaign)\b/i.test(message)
   );
 }
 
