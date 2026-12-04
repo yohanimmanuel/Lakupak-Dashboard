@@ -19,6 +19,7 @@
     "ci:check": "npm run validate:env && prisma generate && prisma validate && npm run lint && npm run typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "ws": "tsx src/server/websocket.ts",
     "dev:all": "concurrently \"npm run dev\" \"npm run ws\"",
     "meili:reindex:marketplace": "npx --yes tsx src/scripts/meiliReindexMarketplaceProducts.ts",
