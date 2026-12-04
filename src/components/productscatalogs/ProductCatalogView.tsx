@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import {
   DollarSign, Tag, Upload, Plus, X, Loader2, CheckCircle, Info, ArrowLeft,
   Package, Gift, RefreshCw, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Download, Search,
+  GripVertical,
 } from 'lucide-react';
 import Link from 'next/link';
 import VariationListImport from '@/components/productscatalogs/VariationListImport';
@@ -19,7 +20,7 @@ import { segmentPriceKey } from '@/utils/priceAnchorUtils';
 import { getVisiblePageNumbers } from '@/utils/tablePagination';
 import type { useProductCatalogController } from './useProductCatalogController';
 
-const PRICING_VARIANT_PAGE_SIZE = 5;
+const PRICING_VARIANT_PAGE_SIZE = 10;
 
 function CategoryTypeGlyph({ value, color }: { value: string; color?: string }) {
   const imageSrc = getCategoryImageSrc(value);
@@ -43,14 +44,11 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
   const {
     CATALOG_COMPLETION_OPTIONS,
     PRODUCT_REQUIRED_TEXT,
-    VARIATION_COL_WEIGHTS,
-    VARIATION_ROW_MIN,
     activeStockLevels,
     addStockLevel,
     addVariant,
     addVariantOption,
     availableCategories,
-    beginVariationColResize,
     catalogCategoryRef,
     clearAllImages,
     combinations,
@@ -109,7 +107,6 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     setVariantGuardModal,
     setVariants,
     setVariationRefreshTick,
-    setVariationRowHeights,
     showCatalogCategoryDropdown,
     showGeneralCategoryDropdown,
     showSuccessModal,
@@ -122,7 +119,6 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     supplierSearch,
     tCatalog,
     tShared,
-    trackVariationSizeDrag,
     translateCategory,
     translateFieldName,
     translateStatus,
@@ -139,11 +135,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     variantDrafts,
     variantGuardModal,
     variants,
-    variationColStyle,
     variationImportColumns,
-    variationRowHeight,
-    variationTablePixelWidth,
-    variationTableRef,
   } = props;
 
   const [enabledSegments, setEnabledSegments] = useState<string[]>([]);
@@ -156,6 +148,9 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
   const [pricingPage, setPricingPage] = useState(1);
   const pricingTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [pricingIndicator, setPricingIndicator] = useState({ left: 0, width: 0 });
+  const [draggedCombinationIndex, setDraggedCombinationIndex] = useState<number | null>(null);
+  const [dragOverCombinationIndex, setDragOverCombinationIndex] = useState<number | null>(null);
+  const [variationListRefreshing, setVariationListRefreshing] = useState(false);
   const isDefaultPricingTab = pricingTab === 'default';
   const activeSegmentKey = isDefaultPricingTab ? '' : segmentPriceKey(pricingTab);
 
@@ -186,7 +181,12 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
 
   useEffect(() => {
     setPricingPage(1);
-  }, [pricingTab, combinations.length]);
+  }, [pricingTab]);
+
+  useEffect(() => {
+    const pages = Math.max(1, Math.ceil(combinations.length / PRICING_VARIANT_PAGE_SIZE));
+    setPricingPage((page) => Math.min(page, pages));
+  }, [combinations.length]);
 
   const pricingTotalPages = Math.max(1, Math.ceil(combinations.length / PRICING_VARIANT_PAGE_SIZE));
   const safePricingPage = Math.min(pricingPage, pricingTotalPages);
@@ -196,6 +196,22 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE,
     safePricingPage * PRICING_VARIANT_PAGE_SIZE,
   );
+  const moveCombination = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    setCombinations((current) => {
+      if (fromIndex >= current.length || toIndex >= current.length) return current;
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  };
+  const refreshVariationList = () => {
+    setVariationListRefreshing(true);
+    setPricingPage(1);
+    setVariationRefreshTick((tick) => tick + 1);
+    window.setTimeout(() => setVariationListRefreshing(false), 700);
+  };
 
   useLayoutEffect(() => {
     const idx = Math.max(0, pricingTabs.findIndex((tab) => tab === pricingTab));
@@ -1276,11 +1292,11 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                       <button
                         type="button"
                         disabled={isOfferConnected}
-                        onClick={() => setVariationRefreshTick((v) => v + 1)}
+                        onClick={refreshVariationList}
                         className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         title={tCatalog('variants.refreshTableTitle')}
                       >
-                        <RefreshCw className="w-4 h-4" />
+                        <RefreshCw className={`w-4 h-4 ${variationListRefreshing ? 'animate-spin' : ''}`} />
                         {tCatalog('variants.refresh')}
                       </button>
                     </div>
@@ -1410,22 +1426,22 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
             </div>
 
             {!isDefaultPricingTab ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-collapse border border-gray-300">
-                  <thead className="bg-gray-50">
-                    <tr>
+              <div className="overflow-x-auto rounded-lg">
+                <table className="min-w-full text-left text-xs">
+                  <thead>
+                    <tr className="whitespace-nowrap bg-gray-100 text-gray-500">
                       {variants.map((variant, index) => (
                         <th
                           key={variant.id}
-                          className="border-b border-r border-gray-300 px-2 py-1.5 text-left text-xs font-semibold text-gray-700"
+                          className="px-4 py-3 text-left text-xs font-medium uppercase"
                         >
                           {variant.variantType || tCatalog('variants.varFallback', { index: index + 1 })}
                         </th>
                       ))}
-                      <th className="border-b border-r border-gray-300 px-2 py-1.5 text-left text-xs font-semibold text-gray-700">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase">
                         {tCatalog('variants.sku')}
                       </th>
-                      <th className="border-b border-gray-300 px-2 py-1.5 text-left text-xs font-semibold text-gray-700">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase">
                         {`${tCatalog('variants.sellingPrice')} / ${formData.sellingPriceUnit || 'Pieces'} · ${pricingTab}`}
                       </th>
                     </tr>
@@ -1436,20 +1452,20 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                         combination.segmentPrices?.[activeSegmentKey] ?? '',
                       );
                       return (
-                        <tr key={combination.id}>
+                        <tr key={combination.id} className="border-b border-[#e6e6e6] transition hover:bg-gray-50">
                           {variants.map((variant) => (
                             <td
                               key={variant.id}
-                              className="border-b border-r border-gray-300 px-2 py-1.5 align-middle text-xs text-black"
+                              className="whitespace-nowrap px-4 py-3 align-middle text-xs font-medium text-gray-900"
                             >
                               {combination[`variant_${variant.id}` as keyof typeof combination]?.toString() ||
                                 tCatalog('variants.none')}
                             </td>
                           ))}
-                          <td className="border-b border-r border-gray-300 px-2 py-1.5 align-middle text-xs text-black">
+                          <td className="whitespace-nowrap px-4 py-3 align-middle text-xs text-gray-700">
                             {combination.sku || '—'}
                           </td>
-                          <td className="border-b border-gray-300 px-2 py-1.5 align-middle">
+                          <td className="min-w-[10rem] px-4 py-3 align-middle">
                             <div className="flex flex-col">
                               <div className="relative">
                                 <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-gray-500">
@@ -1519,184 +1535,91 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                 </table>
               </div>
             ) : (
-                <div className="overflow-x-auto">
-                  <table
-                    ref={variationTableRef}
-                    className={`${variationTablePixelWidth == null ? 'w-full ' : ''}border-collapse border border-gray-300`}
-                    style={{
-                      tableLayout: 'fixed',
-                      width: variationTablePixelWidth != null ? variationTablePixelWidth : '100%',
-                      ...(variationTablePixelWidth == null ? { minWidth: `max(100%, ${(variants.length + 6 + displayStockLevels.length + (!legacyStockUnit ? displayStockLevels.filter(level => level.name !== 'Pieces').length : 0)) * 110}px)` } : {}),
-                    }}
-                  >
-                    <thead className="bg-gray-50">
-                      <tr>
-                        {variants.map((variant, index) => {
-                          const colKey = `v:${variant.id}`;
-                          const label =
-                            variant.variantType || tCatalog('variants.varFallback', { index: index + 1 });
-                          return (
-                            <th
-                              key={variant.id}
-                              data-col-key={colKey}
-                              className="relative text-xs font-semibold text-gray-700 px-2 py-1.5 text-left border-b border-r border-gray-300"
-                              style={variationColStyle(colKey, VARIATION_COL_WEIGHTS.variant)}
-                            >
-                              {label}
-                              <span
-                                role="separator"
-                                aria-orientation="vertical"
-                                aria-label={label}
-                                onPointerDown={(event) => beginVariationColResize(colKey, event)}
-                                className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#0a61d7]/35"
-                              />
-                            </th>
-                          );
-                        })}
+                <div className="overflow-x-auto rounded-lg">
+                  <table className="min-w-full text-left text-xs">
+                    <thead>
+                      <tr className="whitespace-nowrap bg-gray-100 text-gray-500">
+                        {variants.map((variant, index) => (
+                          <th
+                            key={variant.id}
+                            className="px-4 py-3 text-left text-xs font-medium uppercase"
+                          >
+                            {variant.variantType || tCatalog('variants.varFallback', { index: index + 1 })}
+                          </th>
+                        ))}
                         {([
-                          ['sku', VARIATION_COL_WEIGHTS.sku, tCatalog('variants.sku')] as const,
-                          ['sellingPrice', VARIATION_COL_WEIGHTS.sellingPrice, `${tCatalog('variants.sellingPrice')} / ${formData.sellingPriceUnit || 'Pieces'}`] as const,
-                          ['purchasePrice', VARIATION_COL_WEIGHTS.purchasePrice, `${tCatalog('variants.purchasePrice')} / ${formData.purchasePriceUnit || 'Pieces'}`] as const,
-                          ['moq', VARIATION_COL_WEIGHTS.moq, tCatalog('variants.moq')] as const,
-                        ]).map(([colKey, weight, label]) => (
+                          ['sku', tCatalog('variants.sku')] as const,
+                          ['sellingPrice', `${tCatalog('variants.sellingPrice')} / ${formData.sellingPriceUnit || 'Pieces'}`] as const,
+                          ['purchasePrice', `${tCatalog('variants.purchasePrice')} / ${formData.purchasePriceUnit || 'Pieces'}`] as const,
+                          ['moq', tCatalog('variants.moq')] as const,
+                        ]).map(([colKey, label]) => (
                           <th
                             key={colKey}
-                            data-col-key={colKey}
-                            className="relative text-xs font-semibold text-gray-700 px-2 py-1.5 text-left border-b border-r border-gray-300"
-                            style={variationColStyle(colKey, weight)}
+                            className="px-4 py-3 text-left text-xs font-medium uppercase"
                           >
                             {label}
-                            <span
-                              role="separator"
-                              aria-orientation="vertical"
-                              aria-label={label}
-                              onPointerDown={(event) => beginVariationColResize(colKey, event)}
-                              className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#0a61d7]/35"
-                            />
                           </th>
                         ))}
                         {displayStockLevels.map((level, levelIndex) => {
                           const colKey = `stock:${level.name.toLowerCase() || levelIndex}`;
-                          const moqKey = `moq:${level.name.toLowerCase() || levelIndex}`;
                           return (
                             <React.Fragment key={colKey}>
                               {!legacyStockUnit && level.name !== 'Pieces' && (
-                                <th
-                                  data-col-key={moqKey}
-                                  className="relative px-2 py-1.5 text-left text-xs font-semibold text-gray-700 border-b border-r border-gray-300"
-                                  style={variationColStyle(moqKey, VARIATION_COL_WEIGHTS.moq)}
-                                >
+                                <th className="px-4 py-3 text-left text-xs font-medium uppercase">
                                   MOQ ({level.name})
-                                  <span
-                                    role="separator"
-                                    aria-orientation="vertical"
-                                    aria-label={`MOQ (${level.name})`}
-                                    onPointerDown={(event) => beginVariationColResize(moqKey, event)}
-                                    className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#0a61d7]/35"
-                                  />
                                 </th>
                               )}
-                              <th
-                                data-col-key={colKey}
-                                className="relative text-xs font-semibold text-gray-700 px-2 py-1.5 text-left border-b border-r border-gray-300"
-                                style={variationColStyle(colKey, VARIATION_COL_WEIGHTS.stock / Math.max(1, activeStockLevels.length))}
-                              >
-                                <div className="flex flex-col pr-1">
+                              <th className="px-4 py-3 text-left text-xs font-medium uppercase">
+                                <div className="flex flex-col">
                                   <span>{level.name}</span>
                                   {!legacyStockUnit && level.name !== 'Pieces' && (
-                                    <span className="text-[10px] font-normal text-gray-500">{tCatalog('variants.piecesPerUnitShort', { count: level.piecesPerUnit })}</span>
+                                    <span className="text-[10px] font-normal normal-case text-gray-500">{tCatalog('variants.piecesPerUnitShort', { count: level.piecesPerUnit })}</span>
                                   )}
                                 </div>
-                                <span
-                                  role="separator"
-                                  aria-orientation="vertical"
-                                  aria-label={level.name}
-                                  onPointerDown={(event) => beginVariationColResize(colKey, event)}
-                                  className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#0a61d7]/35"
-                                />
                               </th>
                             </React.Fragment>
                           );
                         })}
-                        {([
-                          ['lowThreshold', VARIATION_COL_WEIGHTS.lowThreshold, `${tCatalog('variants.lowThreshold')} (${tCatalog(`variants.stockUnits.${legacyStockUnit || 'Pieces'}`)})`] as const,
-                          ['status', VARIATION_COL_WEIGHTS.status, tCatalog('variants.status')] as const,
-                        ]).map(([colKey, weight, label]) => (
-                          <th
-                            key={colKey}
-                            data-col-key={colKey}
-                            className="relative text-xs font-semibold text-gray-700 px-2 py-1.5 text-left border-b border-r border-gray-300"
-                            style={variationColStyle(colKey, weight)}
-                          >
-                            {label}
-                            <span
-                              role="separator"
-                              aria-orientation="vertical"
-                              aria-label={label}
-                              onPointerDown={(event) => beginVariationColResize(colKey, event)}
-                              className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#0a61d7]/35"
-                            />
-                          </th>
-                        ))}
-                        {!isViewMode && (
-                          <th
-                            data-col-key="actions"
-                            className="relative text-xs font-semibold text-gray-700 px-2 py-1.5 text-center border-b border-gray-300"
-                            style={variationColStyle('actions', VARIATION_COL_WEIGHTS.actions)}
-                          >
-                            {tCatalog('variants.actions')}
-                            <span
-                              role="separator"
-                              aria-orientation="vertical"
-                              aria-label={tCatalog('variants.actions')}
-                              onPointerDown={(event) => beginVariationColResize('actions', event)}
-                              className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#0a61d7]/35"
-                            />
-                          </th>
-                        )}
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">
+                          {`${tCatalog('variants.lowThreshold')} (${tCatalog(`variants.stockUnits.${legacyStockUnit || 'Pieces'}`)})`}
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">
+                          {tCatalog('variants.status')}
+                        </th>
+                        <th className="px-4 py-3 text-center text-xs font-medium uppercase">
+                          {tCatalog('variants.actions')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                        {pagedCombinations.map((combination, pageIndex) => {
                          const index = (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE + pageIndex;
-                         const rowHeight = variationRowHeight(combination.id);
                          return (
-                         <tr key={combination.id} style={{ height: rowHeight }}>
-                           {variants.map((variant, variantIndex) => (
+                         <tr
+                           key={combination.id}
+                           onDragOver={(event) => {
+                             if (draggedCombinationIndex == null || isOfferConnected) return;
+                             event.preventDefault();
+                             if (dragOverCombinationIndex !== index) setDragOverCombinationIndex(index);
+                           }}
+                           onDrop={(event) => {
+                             event.preventDefault();
+                             if (draggedCombinationIndex == null || isOfferConnected) return;
+                             moveCombination(draggedCombinationIndex, index);
+                             setDraggedCombinationIndex(null);
+                             setDragOverCombinationIndex(null);
+                           }}
+                           className={`border-b border-[#e6e6e6] transition ${dragOverCombinationIndex === index ? 'bg-[#0a61d7]/5' : 'hover:bg-gray-50'}`}
+                         >
+                           {variants.map((variant) => (
                              <td
                                key={variant.id}
-                               className="relative px-2 py-1.5 border-r border-b border-gray-300 align-middle"
-                               style={{ height: rowHeight }}
+                               className="whitespace-nowrap px-4 py-3 align-middle text-xs font-medium text-gray-900"
                              >
-                               <span className="text-xs text-black">
-                                 {combination[`variant_${variant.id}` as keyof typeof combination]?.toString() || tCatalog('variants.none')}
-                               </span>
-                               {variantIndex === 0 ? (
-                                 <span
-                                   role="separator"
-                                   aria-orientation="horizontal"
-                                   aria-label={tCatalog('variants.variationLists')}
-                                   onPointerDown={(event) => {
-                                     event.preventDefault();
-                                     event.stopPropagation();
-                                     trackVariationSizeDrag({
-                                       axis: 'y',
-                                       startClient: event.clientY,
-                                       startSize: rowHeight,
-                                       min: VARIATION_ROW_MIN,
-                                       applySize: (next: number) =>
-                                        setVariationRowHeights((prev) => ({
-                                          ...prev,
-                                          [combination.id]: next,
-                                        })),
-                                     });
-                                   }}
-                                   className="absolute bottom-0 left-0 z-10 h-1.5 w-full cursor-row-resize touch-none hover:bg-[#0a61d7]/35"
-                                 />
-                               ) : null}
+                               {combination[`variant_${variant.id}` as keyof typeof combination]?.toString() || tCatalog('variants.none')}
                              </td>
                            ))}
-                          <td className="relative px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                          <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                                 <input
                               type="text"
                               value={String(combination.sku)}
@@ -1705,31 +1628,8 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                                   className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent disabled:bg-gray-50 text-black"
                               placeholder={tCatalog('variants.skuPlaceholder')}
                             />
-                            {variants.length === 0 ? (
-                              <span
-                                role="separator"
-                                aria-orientation="horizontal"
-                                aria-label={tCatalog('variants.variationLists')}
-                                onPointerDown={(event) => {
-                                  event.preventDefault();
-                                  event.stopPropagation();
-                                  trackVariationSizeDrag({
-                                    axis: 'y',
-                                    startClient: event.clientY,
-                                    startSize: rowHeight,
-                                    min: VARIATION_ROW_MIN,
-                                    applySize: (next: number) =>
-                                      setVariationRowHeights((prev) => ({
-                                        ...prev,
-                                        [combination.id]: next,
-                                      })),
-                                  });
-                                }}
-                                className="absolute bottom-0 left-0 z-10 h-1.5 w-full cursor-row-resize touch-none hover:bg-[#0a61d7]/35"
-                              />
-                            ) : null}
                           </td>
-                          <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                          <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                             <div className="flex flex-col">
                             <div className="relative">
                               <div className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs text-gray-500 pointer-events-none">
@@ -1775,7 +1675,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               })()}
                             </div>
                           </td>
-                          <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                          <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                             <div className="relative">
                               <div className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs text-gray-500 pointer-events-none">
                                 {currencySymbol}
@@ -1803,7 +1703,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               return <div className="mt-1 truncate text-[10px] text-gray-500" title={`Per Piece: ${currencySymbol} ${(raw / anchorPieces).toFixed(2)}`}>{tCatalog('variants.pricePerPiece')}: {currencySymbol} {formatCurrencyAmount(raw / anchorPieces, userCurrency)}</div>;
                             })()}
                           </td>
-                          <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                          <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                             <input
                               type="number"
                               value={combination.moq || ''}
@@ -1825,7 +1725,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                             return (
                               <React.Fragment key={`${combination.id}-${level.name}-${levelIndex}`}>
                               {!legacyStockUnit && level.name !== 'Pieces' && (
-                                <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                                <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                                   <input
                                     type="number"
                                     min="0"
@@ -1846,7 +1746,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                                   />
                                 </td>
                               )}
-                              <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                              <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                                 <div className="flex min-w-0 items-center gap-1">
                                   <input
                                     type="number"
@@ -1872,7 +1772,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               </React.Fragment>
                             );
                           })}
-                          <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                          <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                             <input
                               type="number"
                               value={
@@ -1895,61 +1795,48 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               step="1"
                             />
                           </td>
-                          <td className="px-2 py-1.5 border-r border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
+                          <td className="whitespace-nowrap px-4 py-3 align-middle">
                             {(() => {
                               const rowStatus = getVariantStockStatus(
                                 combination.stockQuantity,
                                 combination.lowStockThreshold,
                               );
                               return (
-                            <span className={`text-xs font-medium ${
+                            <span className={`inline-block rounded-full px-2 py-1 text-xs font-medium ${
                               rowStatus === 'Out of Stock' 
-                                ? 'text-red-600'
+                                ? 'bg-red-100 text-red-600'
                                 : rowStatus === 'Low Stock'
-                                ? 'text-yellow-600'
-                                : 'text-green-600'
+                                ? 'bg-orange-100 text-orange-600'
+                                : 'bg-green-100 text-green-600'
                             }`}>
                               {translateStockStatus(rowStatus)}
                             </span>
                               );
                             })()}
                           </td>
-                          {!isViewMode && (
-                            <td className="px-2 py-1.5 text-center border-b border-gray-300 align-middle" style={{ height: rowHeight }}>
-                              <div className="flex items-center justify-center gap-1">
+                          <td className="px-4 py-3 text-center align-middle">
+                              <div className="flex items-center justify-center">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    if (index > 0) {
-                                      const newCombinations = [...combinations];
-                                      [newCombinations[index - 1], newCombinations[index]] = [newCombinations[index], newCombinations[index - 1]];
-                                      setCombinations(newCombinations);
-                                    }
+                                  draggable={!isOfferConnected}
+                                  disabled={isOfferConnected}
+                                  onDragStart={(event) => {
+                                    event.dataTransfer.effectAllowed = 'move';
+                                    event.dataTransfer.setData('text/plain', combination.id);
+                                    setDraggedCombinationIndex(index);
                                   }}
-                                  disabled={index === 0}
-                                  className="text-blue-500 hover:text-blue-700 p-1 disabled:text-gray-300"
-                                  title={tCatalog('variants.moveUp')}
-                                >
-                                  <ChevronUp className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (index < combinations.length - 1) {
-                                      const newCombinations = [...combinations];
-                                      [newCombinations[index], newCombinations[index + 1]] = [newCombinations[index + 1], newCombinations[index]];
-                                      setCombinations(newCombinations);
-                                    }
+                                  onDragEnd={() => {
+                                    setDraggedCombinationIndex(null);
+                                    setDragOverCombinationIndex(null);
                                   }}
-                                  disabled={index === combinations.length - 1}
-                                  className="text-blue-500 hover:text-blue-700 p-1 disabled:text-gray-300"
-                                  title={tCatalog('variants.moveDown')}
+                                  className="inline-flex cursor-grab items-center justify-center rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 focus:outline-none active:cursor-grabbing disabled:cursor-not-allowed disabled:text-gray-300"
+                                  title={tCatalog('variants.dragToReorder')}
+                                  aria-label={tCatalog('variants.dragToReorder')}
                                 >
-                                  <ChevronDown className="w-4 h-4" />
+                                  <GripVertical className="w-4 h-4" />
                                 </button>
-                            </div>
+                              </div>
                             </td>
-                          )}
                         </tr>
                        );
                        })}
@@ -1958,8 +1845,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                           </div>
             )}
 
-            {combinations.length > PRICING_VARIANT_PAGE_SIZE ? (
-              <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 shrink text-sm text-gray-500">
                   {tCatalog('variants.pricingShowing', {
                     from: pricingFrom,
@@ -1973,6 +1859,19 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                     onClick={() => setPricingPage(Math.max(1, safePricingPage - 1))}
                     disabled={safePricingPage <= 1}
                     aria-label={tCatalog('variants.pricingPreviousPage')}
+                    onDragOver={(event) => {
+                      if (draggedCombinationIndex == null || safePricingPage <= 1) return;
+                      event.preventDefault();
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (draggedCombinationIndex == null || safePricingPage <= 1) return;
+                      const target = (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE - 1;
+                      moveCombination(draggedCombinationIndex, target);
+                      setPricingPage(safePricingPage - 1);
+                      setDraggedCombinationIndex(null);
+                      setDragOverCombinationIndex(null);
+                    }}
                     className="shrink-0 px-3 py-1 text-sm text-gray-500 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -1998,18 +1897,52 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                     onClick={() => setPricingPage(Math.min(pricingTotalPages, safePricingPage + 1))}
                     disabled={safePricingPage >= pricingTotalPages}
                     aria-label={tCatalog('variants.pricingNextPage')}
+                    onDragOver={(event) => {
+                      if (draggedCombinationIndex == null || safePricingPage >= pricingTotalPages) return;
+                      event.preventDefault();
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (draggedCombinationIndex == null || safePricingPage >= pricingTotalPages) return;
+                      const target = safePricingPage * PRICING_VARIANT_PAGE_SIZE;
+                      moveCombination(draggedCombinationIndex, Math.min(target, combinations.length - 1));
+                      setPricingPage(safePricingPage + 1);
+                      setDraggedCombinationIndex(null);
+                      setDragOverCombinationIndex(null);
+                    }}
                     className="shrink-0 px-3 py-1 text-sm text-gray-500 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-            ) : null}
             </div>
             </div>
           </div>
         </div>
       </form>
+      {currentMode === 'view' && currentProductStatus === 'Published' && (
+        <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
+          <button
+            type="button"
+            onClick={() => handleSubmitWithStatus('Published')}
+            disabled={saving}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#0851b8] disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto"
+          >
+            {saving ? (
+              <>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                {tCatalog('header.saving')}
+              </>
+            ) : (
+              <>
+                <CheckCircle className="h-5 w-5" />
+                {tCatalog('header.saveAndPublish')}
+              </>
+            )}
+          </button>
+        </div>
+      )}
       {currentMode !== 'view' && (
         <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
           <div className="flex w-full flex-col gap-2 @4xl/main:w-auto @4xl/main:flex-row @4xl/main:items-center">

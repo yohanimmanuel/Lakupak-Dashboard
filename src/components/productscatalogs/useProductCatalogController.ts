@@ -1167,7 +1167,10 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       if (status === 'Draft' && shouldPreserveDraftCombinations(validVariants, combinations)) {
         return combinations.filter(combinationHasDraftData);
       }
-      return rebuildCombinationsFromVariants(validVariants, combinations);
+      const rebuilt = rebuildCombinationsFromVariants(validVariants, combinations);
+      // A complete list keeps the row order from the table, including a drag reorder.
+      if (variationMatrixCoversOptions(validVariants, combinations)) return combinations;
+      return rebuilt;
     }
     // No named axes. Draft keeps populated default rows and still clears truly empty ones.
     // Publish must not treat that default row as a valid variation matrix.
@@ -1477,7 +1480,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         }
         const data = await fetchGraphQL<{ createProduct: Product }>(CREATE_PRODUCT_MUTATION, createVariables);
         savedProduct = data.createProduct;
-      } else if (currentMode === 'edit' && (finalData.id || finalData.productId)) {
+      } else if ((currentMode === 'edit' || currentMode === 'view') && (finalData.id || finalData.productId)) {
         // Only include variantDefinitions and variantOptions if they exist and are not empty
         // Sending empty arrays would delete all variants
         // Include all fields from payload - GraphQL client will filter out null/undefined
@@ -1585,7 +1588,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
             }
           }
         }
-        if (currentMode === 'edit' || (currentMode === 'add' && status === 'Published')) {
+        if (currentMode === 'edit' || currentMode === 'view' || (currentMode === 'add' && status === 'Published')) {
           const nextFormData: ProductFormData = {
             ...formData,
             ...finalData,

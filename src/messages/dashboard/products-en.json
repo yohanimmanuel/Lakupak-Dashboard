@@ -519,6 +519,7 @@
       "addVariantType": "Add Variant Type",
       "moveUp": "Move up",
       "moveDown": "Move down",
+      "dragToReorder": "Drag to reorder",
       "removeVariant": "Remove variant",
       "variationLists": "Variation Lists",
       "variationListsAriaLabel": "Variation lists information",

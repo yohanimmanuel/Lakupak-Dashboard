@@ -519,6 +519,7 @@
       "addVariantType": "Tambah Jenis Varian",
       "moveUp": "Pindah ke atas",
       "moveDown": "Pindah ke bawah",
+      "dragToReorder": "Seret untuk mengurutkan",
       "removeVariant": "Hapus varian",
       "variationLists": "Daftar Variasi",
       "variationListsAriaLabel": "Informasi daftar variasi",
