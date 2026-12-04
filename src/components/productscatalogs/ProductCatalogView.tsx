@@ -1921,28 +1921,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
           </div>
         </div>
       </form>
-      {currentMode === 'view' && currentProductStatus === 'Published' && (
-        <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
-          <button
-            type="button"
-            onClick={() => handleSubmitWithStatus('Published')}
-            disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#0851b8] disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto"
-          >
-            {saving ? (
-              <>
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                {tCatalog('header.saving')}
-              </>
-            ) : (
-              <>
-                <CheckCircle className="h-5 w-5" />
-                {tCatalog('header.saveAndPublish')}
-              </>
-            )}
-          </button>
-        </div>
-      )}
+      {/* Published = view-only: Unpublish in the header only — no Save / Save and Publish footer. */}
       {currentMode !== 'view' && (
         <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
           <div className="flex w-full flex-col gap-2 @4xl/main:w-auto @4xl/main:flex-row @4xl/main:items-center">
