@@ -46,6 +46,8 @@ async function runChat(
     salesAgentFills: result.salesAgentFills,
     salesTeamFill: result.salesTeamFill,
     salesTeamFills: result.salesTeamFills,
+    supplierFills: result.supplierFills,
+    campaignFills: result.campaignFills,
     actions: buildAiFormActions(result),
   };
 }
