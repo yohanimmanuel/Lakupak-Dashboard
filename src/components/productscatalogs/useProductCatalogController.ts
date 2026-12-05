@@ -132,18 +132,22 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   const [combinations, setCombinations] = useState<Combination[]>([]);
   // Coalesce rapid drag operations: keep the UI instant and serialize the latest order.
   const queuedVariationOrderRef = useRef<string[] | null>(null);
+  const latestVariationOrderRef = useRef<string[] | null>(null);
+  const productSaveInFlightRef = useRef(false);
   const variationReorderRunningRef = useRef(false);
   const persistVariationRowOrder = (orderedIds: string[]): void => {
     const productId = formData.productId?.trim();
     const optionIds = orderedIds.map((id) => /^combination-([1-9]\d*)$/.exec(id)?.[1]).map((id) => id ? Number(id) : NaN);
     // New/imported rows are saved through the normal product Save flow.
     if (!productId || !user?.id || optionIds.some((id) => !Number.isSafeInteger(id))) return;
+    latestVariationOrderRef.current = orderedIds;
     queuedVariationOrderRef.current = orderedIds;
-    if (variationReorderRunningRef.current) return;
+    // Full product saves can overwrite positions; flush the latest order after they finish.
+    if (productSaveInFlightRef.current || variationReorderRunningRef.current) return;
     variationReorderRunningRef.current = true;
     void (async () => {
       try {
-        while (queuedVariationOrderRef.current) {
+        while (queuedVariationOrderRef.current && !productSaveInFlightRef.current) {
           const next = queuedVariationOrderRef.current;
           queuedVariationOrderRef.current = null;
           const ids = next.map((id) => Number(id.slice('combination-'.length)));
@@ -164,6 +168,26 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     })();
   };
   const combinationsRef = useRef<Combination[]>([]);
+  const reorderCombinations = (fromIndex: number, toIndex: number) => {
+    const current = combinationsRef.current;
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 ||
+        fromIndex >= current.length || toIndex >= current.length) return;
+    const next = [...current];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    combinationsRef.current = next;
+    setCombinations(next);
+    persistVariationRowOrder(next.map((row) => row.id));
+  };
+  const keepLatestVariationOrder = (rows: Combination[]): Combination[] => {
+    const ids = latestVariationOrderRef.current;
+    if (!ids) return rows;
+    const positions = new Map(ids.map((id, index) => [id, index]));
+    return [...rows].sort((a, b) =>
+      (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+      (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+  };
+
   const skipBeforeUnloadRef = useRef(false);
   const [variationRefreshTick, setVariationRefreshTick] = useState(0);
   const [showVariationImport, setShowVariationImport] = useState(false);
@@ -1266,6 +1290,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       return;
     }
     setFieldErrors({});
+    productSaveInFlightRef.current = true;
     setSaving(true);
     try {
       // First-time publish: persist the form as Draft, then go live only via
@@ -1646,7 +1671,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           );
           setCombinations(
             combinationsForPayload.length > 0
-              ? combinationsForPayload
+              ? keepLatestVariationOrder(combinationsRef.current.length > 0 ? combinationsRef.current : combinationsForPayload)
               : [
                   {
                     id: 'combination-1',
@@ -1672,7 +1697,12 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     } catch (error) {
       alert(error instanceof Error ? error.message : tCatalog('alerts.saveError'));
     } finally {
+      productSaveInFlightRef.current = false;
       setSaving(false);
+      // A full product Save may have committed an earlier row order.
+      // Reapply the latest drag order independently after the save finishes.
+      const latest = latestVariationOrderRef.current;
+      if (latest) persistVariationRowOrder(latest);
     }
   };
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1785,7 +1815,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     catalogCategoryRef,
     clearAllImages,
     combinations,
-    persistVariationRowOrder,
+    reorderCombinations,
     commitStockLevelRatioDraft,
     commitVariantOptionRename,
     commitVariantTypeRename,
