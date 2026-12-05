@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import path from "path";
 
 const withNextIntl = require('next-intl/plugin')({
-  defaultLocale: 'id',
+  defaultLocale: 'en',
   locales: ['en', 'id']
 });
 
@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/',
-        destination: '/id/landing',
+        destination: '/en/landing',
         permanent: false
       },
       {
