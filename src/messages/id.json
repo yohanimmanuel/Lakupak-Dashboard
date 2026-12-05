@@ -794,6 +794,8 @@
       "products": "{count} SKU",
       "productsPausedMarketplace": "{count} SKU marketplace",
       "productsCustom": "Kapasitas SKU kustom",
+      "activeOffers": "{count} penawaran aktif",
+      "activeOffersCustom": "Kapasitas penawaran aktif kustom",
       "productsCustomPausedMarketplace": "Kapasitas SKU marketplace kustom",
       "salesAgents": "{count} sales agent",
       "salesAgentsCustom": "Kapasitas sales agent kustom",
