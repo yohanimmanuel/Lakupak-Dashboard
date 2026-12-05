@@ -157,8 +157,11 @@ export const PLAN_QUOTA_COMPARISON_KEYS = [
   'marketplaceProducts',
   'ordersPerMonth',
   'salesAgents',
+  // 'drivers', // Unreleased: restore when Drivers launches.
   'activeOffers',
   'mediaStorageGb',
+  // 'automationRules', // Unreleased: restore when Automation launches.
+  // Messages: add a plan quota/comparison row when the module launches.
   'support',
 ] as const;
 
@@ -234,6 +237,7 @@ export type PlanQuotaHighlightKey =
   | 'retailers'
   | 'products'
   | 'salesAgents'
+  // | 'drivers' // Unreleased: restore when Drivers launches.
   | 'orders'
   | 'support';
 
@@ -258,6 +262,13 @@ export function getPlanQuotaHighlights(plan: SubscriptionPlan): Array<{
   } else {
     highlights.push({ key: 'salesAgents', params: { count: 'custom' } });
   }
+
+  // Drivers plan-card highlight is intentionally disabled until the module launches.
+  // if (q.drivers != null) {
+  //   highlights.push({ key: 'drivers', params: { count: q.drivers } });
+  // } else {
+  //   highlights.push({ key: 'drivers', params: { count: 'custom' } });
+  // }
 
   if (plan.id === 'enterprise') {
     highlights.push({ key: 'support' });
