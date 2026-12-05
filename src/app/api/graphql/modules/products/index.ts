@@ -445,6 +445,7 @@ export const productsTypeDefs = /* GraphQL */ `
     bulkDeleteProducts(userId: Int!, productIds: [String!]!): BulkProductOperationResult!
 
     deleteProduct(userId: Int!, id: String!): DeleteProductResult!
+    reorderProductVariations(userId: Int!, productId: String!, variantOptionIds: [Int!]!): Boolean!
 
     resetOriginalPrices(userId: Int!): ActionResult!
 
@@ -2051,6 +2052,37 @@ export const updateProduct = async (args: {
   return mapProductWithOffers(updatedProduct);
 };
 
+export const reorderProductVariations = async (args: {
+  userId: number;
+  productId: string;
+  variantOptionIds: number[];
+}): Promise<boolean> => {
+  const { userId, productId, variantOptionIds } = args;
+  if (!variantOptionIds.length || new Set(variantOptionIds).size !== variantOptionIds.length ||
+      variantOptionIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new Error('Invalid variation row order');
+  }
+  await prisma.$transaction(async (tx) => {
+    const product = await tx.product.findFirst({
+      where: { productId, userId },
+      select: { id: true },
+    });
+    if (!product) throw new Error('Product not found');
+    const existing = await tx.variantOption.findMany({
+      where: { productId: product.id },
+      select: { id: true },
+    });
+    if (existing.length !== variantOptionIds.length ||
+        existing.some(({ id }) => !variantOptionIds.includes(id))) {
+      throw new Error('Variation list has changed; reload before reordering');
+    }
+    for (const [position, id] of variantOptionIds.entries()) {
+      await tx.variantOption.update({ where: { id }, data: { position } });
+    }
+  });
+  return true;
+};
+
 export const deleteProduct = async (args: { userId: number; id: string }) => {
   const { userId, id } = args;
 
@@ -2581,6 +2613,12 @@ export const productsResolvers = {
     ) => fetchMarketplaceProductsConnection({ ...args, ownerUserId: requireDashboardUser(ctx) }),
   },
   Mutation: {
+    reorderProductVariations: async (_: unknown, args: Parameters<typeof reorderProductVariations>[0], ctx: unknown) => {
+      requireDashboardUser(ctx, args.userId);
+      const result = await reorderProductVariations(args);
+      auditCatalog({ action: 'product.update', actorId: args.userId, resourceType: 'Product', resourceId: args.productId });
+      return result;
+    },
     createProduct: async (_: unknown, args: Parameters<typeof createProduct>[0], ctx: unknown) => {
       requireDashboardUser(ctx, args.userId);
       const result = await createProduct(args);

@@ -52,6 +52,8 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     catalogCategoryRef,
     clearAllImages,
     combinations,
+    persistVariationRowOrder,
+    variationReorderSaving,
     commitStockLevelRatioDraft,
     commitVariantOptionRename,
     commitVariantTypeRename,
@@ -196,15 +198,17 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE,
     safePricingPage * PRICING_VARIANT_PAGE_SIZE,
   );
-  const moveCombination = (fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
-    setCombinations((current) => {
-      if (fromIndex >= current.length || toIndex >= current.length) return current;
-      const next = [...current];
-      const [moved] = next.splice(fromIndex, 1);
-      next.splice(toIndex, 0, moved);
-      return next;
-    });
+  const moveCombination = async (fromIndex: number, toIndex: number) => {
+    if (variationReorderSaving || fromIndex === toIndex || fromIndex < 0 || toIndex < 0 ||
+        fromIndex >= combinations.length || toIndex >= combinations.length) return;
+    const previous = [...combinations];
+    const next = [...previous];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setCombinations(next);
+    if (!(await persistVariationRowOrder(next.map((row) => row.id)))) {
+      setCombinations(previous);
+    }
   };
   const refreshVariationList = () => {
     setVariationListRefreshing(true);
@@ -1598,13 +1602,13 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                          <tr
                            key={combination.id}
                            onDragOver={(event) => {
-                             if (draggedCombinationIndex == null || isOfferConnected) return;
+                             if (draggedCombinationIndex == null || isOfferConnected || variationReorderSaving) return;
                              event.preventDefault();
                              if (dragOverCombinationIndex !== index) setDragOverCombinationIndex(index);
                            }}
                            onDrop={(event) => {
                              event.preventDefault();
-                             if (draggedCombinationIndex == null || isOfferConnected) return;
+                             if (draggedCombinationIndex == null || isOfferConnected || variationReorderSaving) return;
                              moveCombination(draggedCombinationIndex, index);
                              setDraggedCombinationIndex(null);
                              setDragOverCombinationIndex(null);
@@ -1818,8 +1822,8 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               <div className="flex items-center justify-center">
                                 <button
                                   type="button"
-                                  draggable={!isOfferConnected}
-                                  disabled={isOfferConnected}
+                                  draggable={!isOfferConnected && !variationReorderSaving}
+                                  disabled={isOfferConnected || variationReorderSaving}
                                   onDragStart={(event) => {
                                     event.dataTransfer.effectAllowed = 'move';
                                     event.dataTransfer.setData('text/plain', combination.id);
