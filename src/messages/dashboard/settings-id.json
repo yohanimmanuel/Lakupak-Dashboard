@@ -438,8 +438,8 @@
       "quotaBullets": {
         "allFeatures": "Semua fitur tersedia",
         "retailers": "Hingga {band} retailer aktif",
-        "products": "{count} produk marketplace",
-        "productsCustom": "Kapasitas produk marketplace kustom",
+        "products": "{count} SKU marketplace",
+        "productsCustom": "Kapasitas SKU marketplace kustom",
         "salesAgents": "{count} sales agent",
         "salesAgentsCustom": "Kapasitas sales agent kustom",
         "drivers": "{count} driver",

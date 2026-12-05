@@ -438,8 +438,8 @@
       "quotaBullets": {
         "allFeatures": "All features included",
         "retailers": "Up to {band} active retailers",
-        "products": "{count} marketplace products",
-        "productsCustom": "Custom marketplace product capacity",
+        "products": "{count} marketplace SKUs",
+        "productsCustom": "Custom marketplace SKU capacity",
         "salesAgents": "{count} sales agents",
         "salesAgentsCustom": "Custom sales agent capacity",
         "drivers": "{count} drivers",
