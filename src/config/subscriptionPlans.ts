@@ -239,6 +239,7 @@ export type PlanQuotaHighlightKey =
   | 'salesAgents'
   // | 'drivers' // Unreleased: restore when Drivers launches.
   | 'orders'
+  | 'activeOffers'
   | 'support';
 
 export function getPlanQuotaHighlights(plan: SubscriptionPlan): Array<{
