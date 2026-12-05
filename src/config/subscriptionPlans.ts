@@ -157,10 +157,8 @@ export const PLAN_QUOTA_COMPARISON_KEYS = [
   'marketplaceProducts',
   'ordersPerMonth',
   'salesAgents',
-  'drivers',
   'activeOffers',
   'mediaStorageGb',
-  'automationRules',
   'support',
 ] as const;
 
@@ -236,7 +234,6 @@ export type PlanQuotaHighlightKey =
   | 'retailers'
   | 'products'
   | 'salesAgents'
-  | 'drivers'
   | 'orders'
   | 'support';
 
@@ -260,12 +257,6 @@ export function getPlanQuotaHighlights(plan: SubscriptionPlan): Array<{
     highlights.push({ key: 'salesAgents', params: { count: q.salesAgents } });
   } else {
     highlights.push({ key: 'salesAgents', params: { count: 'custom' } });
-  }
-
-  if (q.drivers != null) {
-    highlights.push({ key: 'drivers', params: { count: q.drivers } });
-  } else {
-    highlights.push({ key: 'drivers', params: { count: 'custom' } });
   }
 
   if (plan.id === 'enterprise') {
