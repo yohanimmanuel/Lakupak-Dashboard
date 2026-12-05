@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db';
-import { updateProduct, fetchProductsConnection } from '@/app/api/graphql/modules/products';
+import { updateProduct, fetchSingleProduct } from '@/app/api/graphql/modules/products';
 import { resetDb } from './helpers';
 import { createPublishedProductWithColorVariants, createTestDistributor } from './helpers/productFixtures';
 
@@ -46,8 +46,7 @@ describe('variation list display order persistence', () => {
     expect(persisted.map((option) => option.id)).toEqual(reordered.map((option) => option.id));
     expect(persisted.map((option) => option.position)).toEqual(reordered.map((_, index) => index));
 
-    const listing = await fetchProductsConnection({ userId: distributor.id, page: 1, limit: 20 });
-    const product = listing.nodes.find((row) => row.productId === productId);
+    const product = await fetchSingleProduct({ userId: distributor.id, id: productId });
     expect(product?.variantOptions.map((option) => option.id)).toEqual(reordered.map((option) => option.id));
   });
 });
