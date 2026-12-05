@@ -130,32 +130,38 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   const [variantDrafts, setVariantDrafts] = useState<typeof variants>([]);
   // Final combinations table (manual entry)
   const [combinations, setCombinations] = useState<Combination[]>([]);
-  const [variationReorderSaving, setVariationReorderSaving] = useState(false);
-  const variationReorderSavingRef = useRef(false);
-  const persistVariationRowOrder = async (orderedIds: string[]): Promise<boolean> => {
-    if (variationReorderSavingRef.current) return false;
+  // Coalesce rapid drag operations: keep the UI instant and serialize the latest order.
+  const queuedVariationOrderRef = useRef<string[] | null>(null);
+  const variationReorderRunningRef = useRef(false);
+  const persistVariationRowOrder = (orderedIds: string[]): void => {
     const productId = formData.productId?.trim();
     const optionIds = orderedIds.map((id) => /^combination-([1-9]\d*)$/.exec(id)?.[1]).map((id) => id ? Number(id) : NaN);
-    // New/imported variations have no stable DB IDs yet; their order persists on product Save.
-    if (!productId || optionIds.some((id) => !Number.isSafeInteger(id))) return true;
-    variationReorderSavingRef.current = true;
-    setVariationReorderSaving(true);
-    try {
-      const result = await fetchGraphQL<{ reorderProductVariations: boolean }>(
-        `mutation ReorderProductVariations($userId: Int!, $productId: String!, $variantOptionIds: [Int!]!) {
-          reorderProductVariations(userId: $userId, productId: $productId, variantOptionIds: $variantOptionIds)
-        }`,
-        { userId: user?.id, productId, variantOptionIds: optionIds },
-      );
-      if (!result.reorderProductVariations) throw new Error('Variation reorder was not saved');
-      return true;
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'Failed to save variation order');
-      return false;
-    } finally {
-      variationReorderSavingRef.current = false;
-      setVariationReorderSaving(false);
-    }
+    // New/imported rows are saved through the normal product Save flow.
+    if (!productId || !user?.id || optionIds.some((id) => !Number.isSafeInteger(id))) return;
+    queuedVariationOrderRef.current = orderedIds;
+    if (variationReorderRunningRef.current) return;
+    variationReorderRunningRef.current = true;
+    void (async () => {
+      try {
+        while (queuedVariationOrderRef.current) {
+          const next = queuedVariationOrderRef.current;
+          queuedVariationOrderRef.current = null;
+          const ids = next.map((id) => Number(id.slice('combination-'.length)));
+          const result = await fetchGraphQL<{ reorderProductVariations: boolean }>(
+            `mutation ReorderProductVariations($userId: Int!, $productId: String!, $variantOptionIds: [Int!]!) {
+              reorderProductVariations(userId: $userId, productId: $productId, variantOptionIds: $variantOptionIds)
+            }`,
+            { userId: user.id, productId, variantOptionIds: ids },
+          );
+          if (!result.reorderProductVariations) throw new Error('Variation reorder was not saved');
+        }
+      } catch (error) {
+        queuedVariationOrderRef.current = null;
+        alert(error instanceof Error ? error.message : 'Failed to save variation order. Please retry.');
+      } finally {
+        variationReorderRunningRef.current = false;
+      }
+    })();
   };
   const combinationsRef = useRef<Combination[]>([]);
   const skipBeforeUnloadRef = useRef(false);
@@ -1780,7 +1786,6 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     clearAllImages,
     combinations,
     persistVariationRowOrder,
-    variationReorderSaving,
     commitStockLevelRatioDraft,
     commitVariantOptionRename,
     commitVariantTypeRename,
