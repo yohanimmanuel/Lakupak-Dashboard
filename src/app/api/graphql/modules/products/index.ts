@@ -468,6 +468,7 @@ export const variantOptionSelect = {
   id: true,
   variantName: true,
   sku: true,
+  position: true,
   purchasePrice: true,
   sellingPrice: true,
   originalSellingPrice: true,
@@ -615,7 +616,7 @@ export const mapProduct = (
   soldCountMap?: Map<string, string>,
 ) => {
   const variantOptionRows = product.variantOptions ?? [];
-  const variants = variantOptionRows.map(mapVariantOption);
+  const variants = [...variantOptionRows].sort((a, b) => a.position - b.position || a.id - b.id).map(mapVariantOption);
   const offerPresence = offerMap.get(product.productId);
   const clientCount = offerPresence?.clientCount ?? 0;
 
@@ -1103,7 +1104,7 @@ const createVariantOptionsPayload = (
   }>,
   currency?: string | null,
 ): VariantOptionWritePayload[] =>
-  variantOptions.map((option) => {
+  variantOptions.map((option, position) => {
     const purchasePriceNum = parseNumberByCurrency(option.purchasePrice || '', currency ?? undefined);
     const sellingPriceNum = parseNumberByCurrency(option.sellingPrice || '', currency ?? undefined);
 
@@ -1112,6 +1113,7 @@ const createVariantOptionsPayload = (
         variantName: normalizeVariantName(option.variantName),
         attributes: option.attributes as Prisma.InputJsonValue,
         sku: option.sku || null,
+        position,
         // Piece-normalized catalog prices — keep 6 decimals for clean package round-trips.
         purchasePrice: clampVariantPieceDecimal(purchasePriceNum),
         sellingPrice: clampVariantPieceDecimal(sellingPriceNum),
