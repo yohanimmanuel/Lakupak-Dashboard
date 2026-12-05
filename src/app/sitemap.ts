@@ -13,7 +13,7 @@ const pages = [
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
-  for (const locale of ["id", "en"] as const) {
+  for (const locale of ["en", "id"] as const) {
     for (const page of pages) {
       const path = `/${locale}/${page}`;
       entries.push({
@@ -22,8 +22,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
         priority: page === "landing" ? 1 : page === "docs" ? 0.8 : 0.7,
         alternates: {
           languages: {
-            id: `${BASE}/id/${page}`,
             en: `${BASE}/en/${page}`,
+            id: `${BASE}/id/${page}`,
           },
         },
       });
@@ -36,8 +36,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
         priority: 0.6,
         alternates: {
           languages: {
-            id: `${BASE}/id/docs/${suffix}`,
             en: `${BASE}/en/docs/${suffix}`,
+            id: `${BASE}/id/docs/${suffix}`,
           },
         },
       });
