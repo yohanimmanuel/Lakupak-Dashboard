@@ -164,6 +164,10 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         alert(error instanceof Error ? error.message : 'Failed to save variation order. Please retry.');
       } finally {
         variationReorderRunningRef.current = false;
+        if (queuedVariationOrderRef.current && !productSaveInFlightRef.current) {
+          const pending = queuedVariationOrderRef.current;
+          persistVariationRowOrder(pending);
+        }
       }
     })();
   };
@@ -1671,7 +1675,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           );
           setCombinations(
             combinationsForPayload.length > 0
-              ? keepLatestVariationOrder(combinationsRef.current.length > 0 ? combinationsRef.current : combinationsForPayload)
+              ? keepLatestVariationOrder(combinationsForPayload)
               : [
                   {
                     id: 'combination-1',
