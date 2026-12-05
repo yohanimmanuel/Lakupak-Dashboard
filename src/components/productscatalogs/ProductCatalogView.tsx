@@ -52,7 +52,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     catalogCategoryRef,
     clearAllImages,
     combinations,
-    persistVariationRowOrder,
+    reorderCombinations,
     commitStockLevelRatioDraft,
     commitVariantOptionRename,
     commitVariantTypeRename,
@@ -197,15 +197,6 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE,
     safePricingPage * PRICING_VARIANT_PAGE_SIZE,
   );
-  const moveCombination = (fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 ||
-        fromIndex >= combinations.length || toIndex >= combinations.length) return;
-    const next = [...combinations];
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
-    setCombinations(next);
-    persistVariationRowOrder(next.map((row) => row.id));
-  };
   const refreshVariationList = () => {
     setVariationListRefreshing(true);
     setPricingPage(1);
@@ -1607,6 +1598,25 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                              }
                              event.dataTransfer.effectAllowed = 'move';
                              event.dataTransfer.setData('text/plain', combination.id);
+                             // Replace the browser's dark native drag ghost with a soft blue row preview.
+                             const row = event.currentTarget;
+                             const preview = row.cloneNode(true) as HTMLTableRowElement;
+                             preview.style.backgroundColor = 'rgba(10, 97, 215, 0.12)';
+                             preview.style.color = '#0a61d7';
+                             preview.style.opacity = '0.8';
+                             preview.style.boxShadow = 'none';
+                             preview.style.position = 'fixed';
+                             preview.style.top = '-10000px';
+                             preview.style.left = '0';
+                             preview.style.width = `${row.getBoundingClientRect().width}px`;
+                             preview.style.pointerEvents = 'none';
+                             const table = document.createElement('table');
+                             table.style.borderCollapse = 'collapse';
+                             table.style.boxShadow = 'none';
+                             table.appendChild(preview);
+                             document.body.appendChild(table);
+                             event.dataTransfer.setDragImage(table, 24, 18);
+                             requestAnimationFrame(() => table.remove());
                              setDraggedCombinationIndex(index);
                            }}
                            onDragEnd={() => {
@@ -1621,11 +1631,11 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                            onDrop={(event) => {
                              event.preventDefault();
                              if (draggedCombinationIndex == null || isOfferConnected) return;
-                             moveCombination(draggedCombinationIndex, index);
+                             reorderCombinations(draggedCombinationIndex, index);
                              setDraggedCombinationIndex(null);
                              setDragOverCombinationIndex(null);
                            }}
-                           className={`border-b border-[#e6e6e6] transition ${dragOverCombinationIndex === index ? 'bg-[#0a61d7]/5' : 'hover:bg-gray-50'}`}
+                           className={`border-b border-[#e6e6e6] transition-colors ${draggedCombinationIndex === index ? 'bg-[#0a61d7]/10' : dragOverCombinationIndex === index ? 'bg-[#0a61d7]/5' : 'hover:bg-gray-50'}`}
                          >
                            {variants.map((variant) => (
                              <td
@@ -1873,7 +1883,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                       event.preventDefault();
                       if (draggedCombinationIndex == null || safePricingPage <= 1) return;
                       const target = (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE - 1;
-                      moveCombination(draggedCombinationIndex, target);
+                      reorderCombinations(draggedCombinationIndex, target);
                       setPricingPage(safePricingPage - 1);
                       setDraggedCombinationIndex(null);
                       setDragOverCombinationIndex(null);
@@ -1911,7 +1921,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                       event.preventDefault();
                       if (draggedCombinationIndex == null || safePricingPage >= pricingTotalPages) return;
                       const target = safePricingPage * PRICING_VARIANT_PAGE_SIZE;
-                      moveCombination(draggedCombinationIndex, Math.min(target, combinations.length - 1));
+                      reorderCombinations(draggedCombinationIndex, Math.min(target, combinations.length - 1));
                       setPricingPage(safePricingPage + 1);
                       setDraggedCombinationIndex(null);
                       setDragOverCombinationIndex(null);
