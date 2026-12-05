@@ -5,7 +5,7 @@ import {
   Building2,
   Layers,
   // Briefcase,
-  // Megaphone,
+  Megaphone,
   // Activity,
   Target,
 } from 'lucide-react';
@@ -30,12 +30,12 @@ export interface WidgetDefinition {
 }
 
 export const WIDGET_LIBRARY: WidgetDefinition[] = [
-  // MVP pause: sales / analytics entry widgets
-  // {
-  //   id: 'conversion',
-  //   defaultActive: true,
-  //   icon: Target,
-  // },
+  {
+    id: 'conversion',
+    defaultActive: true,
+    icon: Target,
+  },
+  // MVP pause: analytics entry widget
   // {
   //   id: 'analytics',
   //   defaultActive: true,
@@ -76,11 +76,11 @@ export const WIDGET_LIBRARY: WidgetDefinition[] = [
   //   defaultActive: false,
   //   icon: Briefcase,
   // },
-  // {
-  //   id: 'sales',
-  //   defaultActive: false,
-  //   icon: Megaphone,
-  // },
+  {
+     id: 'sales',
+     defaultActive: false,
+     icon: Megaphone,
+  },
 ];
 
 export const DEFAULT_WIDGET_ORDER: WidgetId[] = WIDGET_LIBRARY.filter(

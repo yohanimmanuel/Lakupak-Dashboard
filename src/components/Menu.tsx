@@ -101,16 +101,6 @@ const mainMenuItems = [
       { icon: <ListIcon className="w-5 h-5" />, label: 'Campaign', href: '/offers/campaign' },
     ],
   },
-  {
-    label: 'Sales',
-    href: '/sales',
-    icon: <BadgeDollarSign className="w-5 h-5" />,
-    submenu: [
-      { icon: <ListIcon className="w-5 h-5" />, label: 'Team', href: '/sales/team' },
-      // MVP pause: sales jobs
-      // { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
-    ],
-  },
   // MVP pause: analytics nav
   // {
   //   label: 'Analytics',
@@ -135,6 +125,16 @@ const secondaryMenuItems = [
      label: 'Marketplace',
      icon: <StoreIcon className="w-5 h-5" />,
      href: '/marketplace',
+  },
+  {
+    label: 'Sales',
+    href: '/sales',
+    icon: <BadgeDollarSign className="w-5 h-5" />,
+    submenu: [
+      { icon: <ListIcon className="w-5 h-5" />, label: 'Team', href: '/sales/team' },
+      // MVP pause: sales jobs
+      // { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
+    ],
   },
   { label: 'Settings', href: '/settings', icon: <SettingsIcon className="w-5 h-5" /> },
 ];
