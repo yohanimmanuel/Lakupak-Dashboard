@@ -233,32 +233,59 @@ export default function AdminDistributorReportsBell() {
     }
   };
 
+  /** Same pattern as dashboard Navbar `handleClearAllNotifications`. */
   const handleClearAll = async () => {
     try {
       const r = await fetch('/api/platform-admin/reports/distributor/clear-all', { method: 'POST' });
       if (!r.ok) {
         const j = (await r.json().catch(() => ({}))) as { error?: string };
-        console.warn('[AdminDistributorReportsBell] clear-all failed', r.status, j.error ?? r.statusText);
+        console.error('[AdminDistributorReportsBell] Error clearing notifications:', j.error ?? r.statusText);
         return;
       }
       setItems([]);
       setAllItems([]);
       setUnreadCount(0);
     } catch (e) {
-      console.warn('[AdminDistributorReportsBell] clear-all request failed', e);
+      console.error('[AdminDistributorReportsBell] Error clearing notifications:', e);
     }
   };
 
-  const handleDeleteReport = async (id: number, e: React.MouseEvent) => {
+  const sameInboxItem = (a: ReportItem, b: ReportItem) =>
+    a.id === b.id &&
+    (a.source ?? a.kind) === (b.source ?? b.kind) &&
+    (a.userId ?? a.reportedDashboardUserId) === (b.userId ?? b.reportedDashboardUserId);
+
+  /** Same pattern as dashboard Navbar `handleDeleteNotification`: await delete, then drop from local lists. */
+  const handleDeleteReport = async (row: ReportItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (id < 1) return;
     try {
-      const r = await fetch(`/api/platform-admin/reports/distributor/${id}`, { method: 'DELETE' });
-      if (!r.ok) return;
-      void fetchReports({ silent: true });
-      if (showAllModalRef.current) void fetchAllReports();
-    } catch {
-      /* ignore */
+      let r: Response;
+      if (isRegistrationItem(row)) {
+        const source = row.source === 'marketplace' ? 'marketplace' : 'dashboard';
+        const userId = row.userId || row.reportedDashboardUserId;
+        if (!userId || userId < 1) return;
+        r = await fetch(
+          `/api/platform-admin/reports/distributor/registration?source=${encodeURIComponent(source)}&userId=${userId}`,
+          { method: 'DELETE' },
+        );
+      } else {
+        if (row.id < 1) return;
+        r = await fetch(`/api/platform-admin/reports/distributor/${row.id}`, { method: 'DELETE' });
+      }
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        console.error('[AdminDistributorReportsBell] Error deleting notification:', j.error ?? r.statusText);
+        return;
+      }
+      const deleted =
+        items.find((x) => sameInboxItem(x, row)) ?? allItems.find((x) => sameInboxItem(x, row));
+      setItems((prev) => prev.filter((x) => !sameInboxItem(x, row)));
+      setAllItems((prev) => prev.filter((x) => !sameInboxItem(x, row)));
+      if (deleted?.isUnread) {
+        setUnreadCount((c) => Math.max(0, c - 1));
+      }
+    } catch (err) {
+      console.error('[AdminDistributorReportsBell] Error deleting notification:', err);
     }
   };
 
@@ -363,16 +390,14 @@ export default function AdminDistributorReportsBell() {
                       <p className="text-[10px] text-gray-400 mt-1">{reportSubtitle(row)}</p>
                     </div>
                   </div>
-                  {isRegistrationItem(row) ? null : (
-                    <button
-                      type="button"
-                      onClick={(e) => void handleDeleteReport(row.id, e)}
-                      className="absolute top-2 right-2 p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-600 z-10"
-                      title="Delete notification"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => void handleDeleteReport(row, e)}
+                    className="absolute top-2 right-2 p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-600 z-10"
+                    title="Delete notification"
+                  >
+                    <X size={14} />
+                  </button>
                 </div>
               ))
             )}
@@ -488,16 +513,14 @@ export default function AdminDistributorReportsBell() {
                           <p className="text-[10px] text-gray-400 mt-1">{reportSubtitle(row)}</p>
                         </div>
                       </div>
-                      {isRegistrationItem(row) ? null : (
-                        <button
-                          type="button"
-                          onClick={(e) => void handleDeleteReport(row.id, e)}
-                          className="absolute top-3 right-3 p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-600 z-10"
-                          title="Delete notification"
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => void handleDeleteReport(row, e)}
+                        className="absolute top-3 right-3 p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-600 z-10"
+                        title="Delete notification"
+                      >
+                        <X size={14} />
+                      </button>
                     </div>
                   ))
                 )}

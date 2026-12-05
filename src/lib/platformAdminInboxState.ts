@@ -133,3 +133,21 @@ export async function dismissRegistrationInboxAll(
     tx,
   );
 }
+
+/** Dismiss one registration notification from the admin bell for this admin only. */
+export async function dismissRegistrationInboxOne(
+  adminId: number,
+  key: RegistrationKey,
+  db: Pick<Prisma.TransactionClient, 'platformAdminInboxState'> = prisma,
+): Promise<boolean> {
+  if (!Number.isFinite(key.userId) || key.userId < 1) return false;
+  if (key.source !== 'dashboard' && key.source !== 'marketplace') return false;
+  const now = new Date();
+  const updated = await upsertRegistrationStates(
+    adminId,
+    [key],
+    { readAt: now, dismissedAt: now },
+    db,
+  );
+  return updated > 0;
+}

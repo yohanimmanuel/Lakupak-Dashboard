@@ -820,12 +820,9 @@ export function NavbarAiAgentPanel({
             ))}
             {showThinking ? (
               <div className="flex justify-start">
-                <div
-                  className={`rounded-2xl rounded-bl-md bg-gray-100 px-3 py-2 ${bubbleText}`}
-                  aria-live="polite"
-                >
-                  <span className="laku-ai-thinking-glow font-medium">{activityLabel}…</span>
-                </div>
+                <p className={`laku-ai-thinking-glow ${bubbleText} font-medium`} aria-live="polite">
+                  {activityLabel}…
+                </p>
               </div>
             ) : null}
             {error && !sending && (
