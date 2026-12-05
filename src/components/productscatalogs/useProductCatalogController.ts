@@ -135,7 +135,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   const variationReorderRunningRef = useRef(false);
   const persistVariationRowOrder = (orderedIds: string[]): void => {
     const productId = formData.productId?.trim();
-    const optionIds = orderedIds.map((id) => /^combination-([1-9]\\d*)$/.exec(id)?.[1]).map((id) => id ? Number(id) : NaN);
+    const optionIds = orderedIds.map((id) => /^combination-([1-9]\d*)$/.exec(id)?.[1]).map((id) => id ? Number(id) : NaN);
     // New/imported rows are saved through the normal product Save flow.
     if (!productId || !user?.id || optionIds.some((id) => !Number.isSafeInteger(id))) return;
     queuedVariationOrderRef.current = orderedIds;
