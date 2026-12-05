@@ -60,9 +60,6 @@ export default function PricingPage() {
       if (item.key === 'salesAgents' && count === 'custom') {
         return t('quotaBullets.salesAgentsCustom');
       }
-      if (item.key === 'drivers' && count === 'custom') {
-        return t('quotaBullets.driversCustom');
-      }
       return t(`quotaBullets.${item.key}` as `quotaBullets.${PlanQuotaHighlightKey}`, item.params ?? {});
     });
     return {
