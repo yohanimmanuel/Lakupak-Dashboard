@@ -53,7 +53,6 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     clearAllImages,
     combinations,
     persistVariationRowOrder,
-    variationReorderSaving,
     commitStockLevelRatioDraft,
     commitVariantOptionRename,
     commitVariantTypeRename,
@@ -198,17 +197,14 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     (safePricingPage - 1) * PRICING_VARIANT_PAGE_SIZE,
     safePricingPage * PRICING_VARIANT_PAGE_SIZE,
   );
-  const moveCombination = async (fromIndex: number, toIndex: number) => {
-    if (variationReorderSaving || fromIndex === toIndex || fromIndex < 0 || toIndex < 0 ||
+  const moveCombination = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 ||
         fromIndex >= combinations.length || toIndex >= combinations.length) return;
-    const previous = [...combinations];
-    const next = [...previous];
+    const next = [...combinations];
     const [moved] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, moved);
     setCombinations(next);
-    if (!(await persistVariationRowOrder(next.map((row) => row.id)))) {
-      setCombinations(previous);
-    }
+    persistVariationRowOrder(next.map((row) => row.id));
   };
   const refreshVariationList = () => {
     setVariationListRefreshing(true);
@@ -1601,14 +1597,30 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                          return (
                          <tr
                            key={combination.id}
+                           draggable={!isOfferConnected}
+                           onDragStart={(event) => {
+                             // Inputs remain editable; drag from row labels, cells, or the grip.
+                             const target = event.target as HTMLElement;
+                             if (target.closest('input, textarea, select, [contenteditable="true"]')) {
+                               event.preventDefault();
+                               return;
+                             }
+                             event.dataTransfer.effectAllowed = 'move';
+                             event.dataTransfer.setData('text/plain', combination.id);
+                             setDraggedCombinationIndex(index);
+                           }}
+                           onDragEnd={() => {
+                             setDraggedCombinationIndex(null);
+                             setDragOverCombinationIndex(null);
+                           }}
                            onDragOver={(event) => {
-                             if (draggedCombinationIndex == null || isOfferConnected || variationReorderSaving) return;
+                             if (draggedCombinationIndex == null || isOfferConnected) return;
                              event.preventDefault();
                              if (dragOverCombinationIndex !== index) setDragOverCombinationIndex(index);
                            }}
                            onDrop={(event) => {
                              event.preventDefault();
-                             if (draggedCombinationIndex == null || isOfferConnected || variationReorderSaving) return;
+                             if (draggedCombinationIndex == null || isOfferConnected) return;
                              moveCombination(draggedCombinationIndex, index);
                              setDraggedCombinationIndex(null);
                              setDragOverCombinationIndex(null);
@@ -1822,17 +1834,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               <div className="flex items-center justify-center">
                                 <button
                                   type="button"
-                                  draggable={!isOfferConnected && !variationReorderSaving}
-                                  disabled={isOfferConnected || variationReorderSaving}
-                                  onDragStart={(event) => {
-                                    event.dataTransfer.effectAllowed = 'move';
-                                    event.dataTransfer.setData('text/plain', combination.id);
-                                    setDraggedCombinationIndex(index);
-                                  }}
-                                  onDragEnd={() => {
-                                    setDraggedCombinationIndex(null);
-                                    setDragOverCombinationIndex(null);
-                                  }}
+                                  disabled={isOfferConnected}
                                   className="inline-flex cursor-grab items-center justify-center rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 focus:outline-none active:cursor-grabbing disabled:cursor-not-allowed disabled:text-gray-300"
                                   title={tCatalog('variants.dragToReorder')}
                                   aria-label={tCatalog('variants.dragToReorder')}
