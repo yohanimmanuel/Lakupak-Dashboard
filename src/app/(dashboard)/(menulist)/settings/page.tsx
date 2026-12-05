@@ -1,7 +1,7 @@
 'use client';
 
 import { SkeletonSettingsPage } from '@/components/skeleton/SkeletonSettingsPage';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User, Shield, Globe, CreditCard, Users, Building2, Sparkles } from 'lucide-react';
 import { useUserStore } from '@/store/userStore';
 import { useAuthHydration } from '@/hooks/useAuthHydration';
@@ -21,6 +21,28 @@ export default function SettingsPage() {
   const { user } = useUserStore();
   const { isHydrated } = useAuthHydration();
   const { tPage } = useSettingsTranslations();
+  const storageKey = user?.id != null ? `lakupak:settings:tab:${user.id}` : null;
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved = window.sessionStorage.getItem(storageKey);
+      const valid: SettingsTab[] = ['general', 'security', 'language', 'billing', 'team', 'profile', 'tours'];
+      setActiveTab(saved && valid.includes(saved as SettingsTab) ? saved as SettingsTab : 'general');
+    } catch {
+      setActiveTab('general');
+    }
+  }, [storageKey]);
+
+  const selectTab = (tab: SettingsTab) => {
+    setActiveTab(tab);
+    if (!storageKey) return;
+    try {
+      window.sessionStorage.setItem(storageKey, tab);
+    } catch {
+      // Storage may be disabled by browser privacy settings.
+    }
+  };
 
   const settingsTabs: { id: SettingsTab; tabKey: SettingsTab | 'profile'; icon: React.ReactNode }[] = [
     { id: 'general', tabKey: 'general', icon: <User className="w-4 h-4" /> },
@@ -70,7 +92,7 @@ export default function SettingsPage() {
               {settingsTabs.map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                     activeTab === tab.id
                       ? 'bg-[#0a61d7] text-white'
