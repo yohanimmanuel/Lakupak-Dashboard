@@ -130,6 +130,33 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   const [variantDrafts, setVariantDrafts] = useState<typeof variants>([]);
   // Final combinations table (manual entry)
   const [combinations, setCombinations] = useState<Combination[]>([]);
+  const [variationReorderSaving, setVariationReorderSaving] = useState(false);
+  const variationReorderSavingRef = useRef(false);
+  const persistVariationRowOrder = async (orderedIds: string[]): Promise<boolean> => {
+    if (variationReorderSavingRef.current) return false;
+    const productId = formData.productId?.trim();
+    const optionIds = orderedIds.map((id) => /^combination-([1-9]\\d*)$/.exec(id)?.[1]).map((id) => id ? Number(id) : NaN);
+    // New/imported variations have no stable DB IDs yet; their order persists on product Save.
+    if (!productId || optionIds.some((id) => !Number.isSafeInteger(id))) return true;
+    variationReorderSavingRef.current = true;
+    setVariationReorderSaving(true);
+    try {
+      const result = await fetchGraphQL<{ reorderProductVariations: boolean }>(
+        `mutation ReorderProductVariations($userId: Int!, $productId: String!, $variantOptionIds: [Int!]!) {
+          reorderProductVariations(userId: $userId, productId: $productId, variantOptionIds: $variantOptionIds)
+        }`,
+        { userId: user?.id, productId, variantOptionIds: optionIds },
+      );
+      if (!result.reorderProductVariations) throw new Error('Variation reorder was not saved');
+      return true;
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to save variation order');
+      return false;
+    } finally {
+      variationReorderSavingRef.current = false;
+      setVariationReorderSaving(false);
+    }
+  };
   const combinationsRef = useRef<Combination[]>([]);
   const skipBeforeUnloadRef = useRef(false);
   const [variationRefreshTick, setVariationRefreshTick] = useState(0);
@@ -1752,6 +1779,8 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     catalogCategoryRef,
     clearAllImages,
     combinations,
+    persistVariationRowOrder,
+    variationReorderSaving,
     commitStockLevelRatioDraft,
     commitVariantOptionRename,
     commitVariantTypeRename,
