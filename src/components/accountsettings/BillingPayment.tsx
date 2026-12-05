@@ -1015,6 +1015,10 @@ export default function BillingPayment() {
                     if (item.key === 'salesAgents' && count === 'custom') {
                       return tBilling('subscription.quotaBullets.salesAgentsCustom');
                     }
+                    // Drivers are unreleased; retain the billing copy for reactivation.
+                    // if (item.key === 'drivers' && count === 'custom') {
+                    //   return tBilling('subscription.quotaBullets.driversCustom');
+                    // }
                     return tBilling(
                       `subscription.quotaBullets.${item.key}` as `subscription.quotaBullets.${PlanQuotaHighlightKey}`,
                       item.params ?? {},
