@@ -52,8 +52,22 @@ export default function PricingPage() {
   const periodLabel = isAnnual ? t('card.perYear') : t('card.perMonth');
 
   const pricingTiers = PAID_SUBSCRIPTION_PLANS.map((plan) => {
-    const features = getPlanQuotaHighlights(plan).map((item) => {
+    // Landing pricing cards only: show the active-offer allowance without changing
+    // shared plan highlights used by Settings > Billing.
+    const cardHighlights = getPlanQuotaHighlights(plan);
+    const offersIndex = cardHighlights.findIndex((item) => item.key === 'orders');
+    const activeOffersHighlight = {
+      key: 'activeOffers' as const,
+      params: { count: plan.quotas.activeOffers ?? 'custom' },
+    };
+    cardHighlights.splice(offersIndex >= 0 ? offersIndex : cardHighlights.length, 0, activeOffersHighlight);
+    const features = cardHighlights.map((item) => {
       const count = item.params?.count;
+      if (item.key === 'activeOffers') {
+        return count === 'custom'
+          ? t('quotaBullets.activeOffersCustom')
+          : t('quotaBullets.activeOffers', { count: Number(count) });
+      }
       if (item.key === 'products' && count === 'custom') {
         return t('quotaBullets.productsCustom');
       }

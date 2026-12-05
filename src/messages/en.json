@@ -794,6 +794,8 @@
       "products": "{count} SKUs",
       "productsPausedMarketplace": "{count} marketplace SKUs",
       "productsCustom": "Custom SKU capacity",
+      "activeOffers": "{count} active offers",
+      "activeOffersCustom": "Custom active offer capacity",
       "productsCustomPausedMarketplace": "Custom marketplace SKU capacity",
       "salesAgents": "{count} sales agents",
       "salesAgentsCustom": "Custom sales agent capacity",
