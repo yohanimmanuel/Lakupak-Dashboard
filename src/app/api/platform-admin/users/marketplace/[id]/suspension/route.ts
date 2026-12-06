@@ -39,6 +39,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
           isSuspended,
           suspendedAt: isSuspended ? new Date() : null,
           suspensionReason: isSuspended ? reason : null,
+          ...(isSuspended ? { tokenVersion: { increment: 1 } } : {}),
         },
         select: { id: true, isSuspended: true, suspendedAt: true, suspensionReason: true },
       });

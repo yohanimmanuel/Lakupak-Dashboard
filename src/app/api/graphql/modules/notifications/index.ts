@@ -1,5 +1,6 @@
 import { prisma } from '../common/prisma';
 import { sanitizePagination, buildPaginationInfo } from '../common/utils';
+import { requireDashboardUser } from '../common/auth';
 import { broadcastDashboardNotification } from '@/utils/websocketBroadcast';
 import { dispatchStockBelowAutomations } from '@/lib/automations/engine';
 import { enqueueSideEffect } from '@/lib/sideEffectQueue';
@@ -8,10 +9,8 @@ function emitDashboardNewNotification(userId: number): void {
   broadcastDashboardNotification(userId).catch(() => { /* best-effort */ });
 }
 
-function getAuthUserId(context: { user?: { id: number } } | null | undefined): number {
-  const id = context?.user?.id;
-  if (id == null) throw new Error('Authentication required');
-  return id;
+function getAuthUserId(context: unknown): number {
+  return requireDashboardUser(context);
 }
 
 export const notificationsTypeDefs = /* GraphQL */ `

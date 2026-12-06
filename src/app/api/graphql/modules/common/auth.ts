@@ -102,22 +102,31 @@ export function withMarketplaceAuth<TArgs extends { userId: number }, TResult>(
   };
 }
 
-export async function resolveDashboardGraphQLUser(userId: number): Promise<number | null> {
+export async function resolveDashboardGraphQLUser(
+  userId: number,
+  /** When set (including 0), JWT tokenVersion must match. Omit for cookie sessions. */
+  tokenVersion?: number,
+): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, isSuspended: true, accountStatus: true },
+    select: { id: true, isSuspended: true, accountStatus: true, tokenVersion: true },
   });
   if (!user || user.isSuspended) return null;
   if ((user.accountStatus ?? 'active') === 'pending') return null;
+  if (tokenVersion !== undefined && tokenVersion !== (user.tokenVersion ?? 0)) return null;
   return user.id;
 }
 
-export async function resolveMarketplaceGraphQLUser(userId: number): Promise<number | null> {
+export async function resolveMarketplaceGraphQLUser(
+  userId: number,
+  /** When set (including 0), JWT tokenVersion must match. */
+  tokenVersion?: number,
+): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   const user = await prisma.marketplaceUser.findUnique({
     where: { id: userId },
-    select: { id: true, isSuspended: true, suspensionReason: true },
+    select: { id: true, isSuspended: true, suspensionReason: true, tokenVersion: true },
   });
   if (!user) return null;
   if (user.isSuspended) {
@@ -125,6 +134,7 @@ export async function resolveMarketplaceGraphQLUser(userId: number): Promise<num
       extensions: { code: 'ACCOUNT_SUSPENDED', reason: user.suspensionReason ?? null },
     });
   }
+  if (tokenVersion !== undefined && tokenVersion !== (user.tokenVersion ?? 0)) return null;
   return user.id;
 }
 
@@ -210,11 +220,11 @@ export async function resolveGraphQLUserFromAccessToken(
   if (!namespace) return null;
 
   if (namespace === 'dashboard') {
-    const id = await resolveDashboardGraphQLUser(payload.sub);
+    const id = await resolveDashboardGraphQLUser(payload.sub, payload.tv ?? 0);
     return id ? { id, type: 'dashboard' } : null;
   }
 
-  const id = await resolveMarketplaceGraphQLUser(payload.sub);
+  const id = await resolveMarketplaceGraphQLUser(payload.sub, payload.tv ?? 0);
   if (!id) return null;
   return {
     id,

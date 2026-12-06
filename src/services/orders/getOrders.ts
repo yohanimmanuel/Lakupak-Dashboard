@@ -1,26 +1,172 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import type { Prisma } from '@/lib/db';
+import { getAuthenticatedUserId, getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
+import { parseMarketplaceUserIdFromBuyerId } from '@/utils/buyerSync';
 import { getOrderSecurityHeaders } from '@/utils/order-security';
 import { orderQueryRateLimiter } from '@/utils/rateLimiter';
 import { decimalToNumber, isPricingNotifyAllowed, isReturnPricingNotifyAllowed } from './utils';
 import { loadPendingOrderPricePreviews, syncOrderItemPricingFromCatalog } from './resolvePendingOrderItemPricing';
 
+type OrdersGetActor =
+  | { kind: 'dashboard'; userId: number }
+  | { kind: 'marketplace'; userId: number };
+
+async function resolveOrdersGetActor(request: NextRequest): Promise<OrdersGetActor | null> {
+  const dashboardId = await getAuthenticatedUserId(request);
+  if (dashboardId) return { kind: 'dashboard', userId: dashboardId };
+
+  const marketplace = await getAuthenticatedMarketplaceUserId(request);
+  if (marketplace.ok) return { kind: 'marketplace', userId: marketplace.userId };
+
+  return null;
+}
+
 export async function getOrdersHandler(request: NextRequest) {
   const headers = getOrderSecurityHeaders();
 
   try {
+    const actor = await resolveOrdersGetActor(request);
+    if (!actor) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
+    }
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const archivedFlag = searchParams.get('archived');
-    const userId = searchParams.get('userId');
     const checkExists = searchParams.get('checkExists');
     const orderIds = searchParams.get('orderIds');
 
-    if (userId && !isNaN(Number(userId))) {
-      const rateLimitResponse = await orderQueryRateLimiter(request, Number(userId));
-      if (rateLimitResponse) return rateLimitResponse;
+    const rateLimitResponse = await orderQueryRateLimiter(request, actor.userId);
+    if (rateLimitResponse) return rateLimitResponse;
+
+    // Marketplace buyers: single-order read only, ownership required, no catalog price sync.
+    if (actor.kind === 'marketplace') {
+      if (!id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers });
+      }
+      const includeDeleted = searchParams.get('includeDeleted') === 'true';
+      const order = await prisma.order.findFirst({
+        where: {
+          orderId: id,
+          ...(includeDeleted ? {} : { isDeleted: false }),
+        },
+        include: {
+          buyer: true,
+          user: { include: { company: true } },
+          orderItemsRel: { include: { product: true } },
+          orderFailedReasons: {
+            orderBy: { createdAt: 'asc' },
+            select: { id: true, reason: true, detail: true, imageUrls: true, createdAt: true },
+          },
+          returnRequests: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              reason: true,
+              reasonDetail: true,
+              status: true,
+              imageUrls: true,
+              creditAmount: true,
+              createdAt: true,
+              items: {
+                orderBy: { id: 'asc' },
+                select: {
+                  id: true,
+                  orderItemId: true,
+                  productId: true,
+                  productNameSnapshot: true,
+                  variantNameSnapshot: true,
+                  productSkuSnapshot: true,
+                  packageType: true,
+                  piecesPerPackage: true,
+                  quantityReturned: true,
+                  unitPriceSnapshot: true,
+                  lineCreditAmount: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!order) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
+      }
+      const buyerMarketplaceId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
+      if (buyerMarketplaceId !== actor.userId) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
+      }
+
+      const enrichedOrderItems = (order.orderItemsRel || []).map((oi) => ({
+        id: oi.id,
+        productId: oi.productId ?? null,
+        subtotal: decimalToNumber(oi.subtotal),
+        packageType: oi.packageType,
+        piecesPerPackage: oi.piecesPerPackage,
+        packageQuantity: oi.packageQuantity,
+        pricePerPackage: oi.pricePerPackage ? decimalToNumber(oi.pricePerPackage) : null,
+        productName: oi.product?.name || oi.productNameSnapshot || 'Unknown Product',
+        category: oi.product?.productType || oi.productTypeSnapshot || 'Uncategorized',
+        brand: oi.product?.brand || 'Unknown Brand',
+        description: oi.product?.description || '',
+        images: oi.product?.images?.length
+          ? oi.product.images
+          : oi.productImageSnapshot
+            ? [oi.productImageSnapshot]
+            : [],
+        productDeleted: !oi.product,
+        productNameSnapshot: oi.productNameSnapshot || null,
+        productSkuSnapshot: oi.productSkuSnapshot || null,
+        productTypeSnapshot: oi.productTypeSnapshot || null,
+        variantNameSnapshot: oi.variantNameSnapshot || null,
+        variantId: oi.variantId || null,
+        variantOptionId: oi.variantOptionId || null,
+        offerApplied: oi.offerApplied || false,
+        offerBadgeSnapshot: oi.offerBadgeSnapshot || null,
+        offerNameSnapshot: oi.offerNameSnapshot || null,
+        originalPriceSnapshot: oi.originalPriceSnapshot
+          ? typeof oi.originalPriceSnapshot === 'number'
+            ? oi.originalPriceSnapshot
+            : Number(oi.originalPriceSnapshot)
+          : null,
+        discountPercentage: oi.discountPercentage ? decimalToNumber(oi.discountPercentage) : null,
+        discountAmount: oi.discountAmount ? decimalToNumber(oi.discountAmount) : null,
+        promotionDetailsSnapshot: oi.promotionDetailsSnapshot || null,
+        moqSnapshot: oi.moqSnapshot ?? null,
+      }));
+
+      const mappedReturnRequests = (order.returnRequests ?? []).map((rr) => ({
+        ...rr,
+        creditAmount: rr.creditAmount == null ? null : decimalToNumber(rr.creditAmount),
+        items: (rr.items ?? []).map((item) => ({
+          ...item,
+          unitPriceSnapshot: decimalToNumber(item.unitPriceSnapshot),
+          lineCreditAmount: decimalToNumber(item.lineCreditAmount),
+        })),
+      }));
+
+      return NextResponse.json(
+        {
+          ...order,
+          sellerUserId: order.userId,
+          distributorUserId: order.userId,
+          subtotal: decimalToNumber(order.subtotal),
+          discounts: decimalToNumber(order.discounts),
+          shippingFee: decimalToNumber(order.shippingFee),
+          totalAmount: decimalToNumber(order.totalAmount),
+          amountPaid: order.amountPaid == null ? null : decimalToNumber(order.amountPaid),
+          returnCreditAmount:
+            order.returnCreditAmount == null ? null : decimalToNumber(order.returnCreditAmount),
+          returnRequests: mappedReturnRequests,
+          orderItems: enrichedOrderItems,
+          pricingNotifyAllowed: false,
+        },
+        { headers },
+      );
     }
+
+    // Dashboard distributor: tenant scope always from authenticated principal.
+    const ownerUserId = actor.userId;
 
     if (checkExists === 'true' && orderIds) {
       try {
@@ -29,7 +175,7 @@ export async function getOrdersHandler(request: NextRequest) {
           return NextResponse.json({ error: 'Invalid orderIds format' }, { status: 400, headers });
         }
         const existingOrders = await prisma.order.findMany({
-          where: { orderId: { in: orderIdArray }, isDeleted: false },
+          where: { orderId: { in: orderIdArray }, isDeleted: false, userId: ownerUserId },
           select: { orderId: true },
         });
         const existingOrderIds = existingOrders.map((order: { orderId: string }) => order.orderId);
@@ -39,8 +185,7 @@ export async function getOrdersHandler(request: NextRequest) {
       }
     }
 
-    const userWhere: Prisma.OrderWhereInput =
-      userId && !isNaN(Number(userId)) ? { userId: Number(userId) } : {};
+    const userWhere: Prisma.OrderWhereInput = { userId: ownerUserId };
 
     const orderDetailInclude = {
       buyer: true,

@@ -27,6 +27,8 @@ export type AppJwtPayload = {
   distributorId?: number
   /** Buyer.buyerId the salesman is ordering for. Sales tokens only. */
   buyerId?: string
+  /** tokenVersion at issue time; missing on legacy tokens (treated as 0). */
+  tv?: number
   /** Standard JWT iss claim when present (legacy tokens may omit). */
   iss?: string
   aud?: string | string[]
@@ -76,6 +78,13 @@ export function verifyAccessToken(token: string): AppJwtPayload {
   const buyerId = typeof rawBuyerId === 'string' && rawBuyerId.trim().length > 0 && rawBuyerId.length <= 80
     ? rawBuyerId.trim()
     : undefined
+  const rawTv = (decoded as { tv?: unknown }).tv
+  const tv =
+    typeof rawTv === 'number' && Number.isInteger(rawTv) && rawTv >= 0
+      ? rawTv
+      : typeof rawTv === 'string' && /^\d+$/.test(rawTv)
+        ? Number(rawTv)
+        : undefined
 
   return {
     sub: subValue,
@@ -83,6 +92,7 @@ export function verifyAccessToken(token: string): AppJwtPayload {
     type,
     distributorId,
     buyerId,
+    tv,
     iss,
     aud,
   }

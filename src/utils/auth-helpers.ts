@@ -3,14 +3,21 @@ import { verifyAccessToken } from '../lib/jwt';
 import { prisma } from '@/lib/db';
 import { activeStorefrontDistributorId } from '@/lib/marketplace/access';
 
-async function resolveDashboardUserId(userId: number): Promise<number | null> {
+async function resolveDashboardUserId(
+  userId: number,
+  opts?: { tokenVersion?: number; enforceTokenVersion?: boolean },
+): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, isSuspended: true, accountStatus: true },
+    select: { id: true, isSuspended: true, accountStatus: true, tokenVersion: true },
   });
   if (!user || user.isSuspended) return null;
   if ((user.accountStatus ?? 'active') === 'pending') return null;
+  if (opts?.enforceTokenVersion) {
+    const claimed = opts.tokenVersion ?? 0;
+    if (claimed !== (user.tokenVersion ?? 0)) return null;
+  }
   return user.id;
 }
 
@@ -28,7 +35,10 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
       if (payload.type === 'marketplace' || payload.type === 'driver' || payload.type === 'sales') {
         return null;
       }
-      return await resolveDashboardUserId(payload.sub);
+      return await resolveDashboardUserId(payload.sub, {
+        tokenVersion: payload.tv,
+        enforceTokenVersion: true,
+      });
     } catch {
       // Invalid JWT — fall through to NextAuth
     }
@@ -47,6 +57,7 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
             ? parseInt(raw, 10)
             : NaN;
       if (!Number.isNaN(userId)) {
+        // Cookie session is authoritative; JWT tokenVersion does not apply.
         return await resolveDashboardUserId(userId);
       }
     }
@@ -72,6 +83,7 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
 
   let userId: number;
   let claimedDistributorId: number | undefined;
+  let claimedTv = 0;
   try {
     const payload = verifyAccessToken(authHeader.replace('Bearer ', ''));
     if (payload.type === 'dashboard' || payload.type === 'driver' || payload.type === 'sales') {
@@ -79,6 +91,7 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     }
     userId = payload.sub;
     claimedDistributorId = payload.distributorId;
+    claimedTv = payload.tv ?? 0;
   } catch {
     return { ok: false, reason: 'invalid_token' };
   }
@@ -86,9 +99,13 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
   if (!Number.isInteger(userId) || userId <= 0) return { ok: false, reason: 'invalid_token' };
 
   try {
-    const u = await prisma.marketplaceUser.findUnique({ where: { id: userId }, select: { isSuspended: true } });
+    const u = await prisma.marketplaceUser.findUnique({
+      where: { id: userId },
+      select: { isSuspended: true, tokenVersion: true },
+    });
     if (!u) return { ok: false, reason: 'invalid_token' };
     if (u.isSuspended) return { ok: false, reason: 'suspended' };
+    if (claimedTv !== (u.tokenVersion ?? 0)) return { ok: false, reason: 'invalid_token' };
   } catch {
     // If DB check fails, prefer denying rather than allowing expensive access.
     return { ok: false, reason: 'invalid_token' };

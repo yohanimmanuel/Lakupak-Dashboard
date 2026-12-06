@@ -284,6 +284,7 @@ export async function POST(req: NextRequest) {
       phone: user.phone || undefined,
       type: 'marketplace',
       distributorId: invitingDistributor.id,
+      tv: user.tokenVersion ?? 0,
     }, '30d');
 
     return NextResponse.json({

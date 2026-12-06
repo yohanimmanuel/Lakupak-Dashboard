@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
 
       await tx.marketplaceUser.update({
         where: { id: user.id },
-        data: { password: hashedPassword },
+        data: { password: hashedPassword, tokenVersion: { increment: 1 } },
       });
       await tx.marketplacePasswordResetToken.deleteMany({
         where: { marketplaceUserId: user.id },

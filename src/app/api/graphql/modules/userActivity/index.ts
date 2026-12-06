@@ -1,5 +1,6 @@
 import { prisma } from '../common/prisma';
 import { sanitizePagination } from '../common/utils';
+import { requireMarketplaceActor } from '../common/auth';
 
 export const userActivityTypeDefs = /* GraphQL */ `
   enum ActivityType {
@@ -57,8 +58,14 @@ const fetchUserActivities = async (args: {
 
 export const userActivityResolvers = {
   Query: {
-    userActivities: (_: unknown, args: Parameters<typeof fetchUserActivities>[0]) =>
-      fetchUserActivities(args),
+    userActivities: (
+      _: unknown,
+      args: Parameters<typeof fetchUserActivities>[0],
+      ctx: unknown,
+    ) => {
+      requireMarketplaceActor(ctx, args.userId);
+      return fetchUserActivities(args);
+    },
   },
 };
 

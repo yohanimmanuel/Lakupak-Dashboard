@@ -40,6 +40,8 @@ model User {
   accountStatus String     @default("active")
   /// Code retailers enter to join this distributor's closed marketplace storefront. Stored uppercase.
   marketplaceReferralCode String? @unique
+  /// Bumped on password change / suspend / logout to invalidate issued access JWTs.
+  tokenVersion  Int        @default(0)
   accounts      Account[]
   buyers        Buyer[]
   orders        Order[]
@@ -482,6 +484,8 @@ model MarketplaceUser {
   chosenAddress  String?
   image          String?
   bannerImage    String?
+  /// Bumped on password change / suspend / logout to invalidate issued access JWTs.
+  tokenVersion   Int            @default(0)
   addresses              Address[]
   userActivities         UserActivity[]
   searchHistory          SearchHistory[]

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { signAccessToken } from '@/lib/jwt';
+import { prisma } from '@/lib/db';
 import { tokenIssueRateLimiter } from '@/utils/rateLimiter';
 
 /**
@@ -24,7 +25,17 @@ export async function GET(req: NextRequest) {
   if (rateLimitResponse) return rateLimitResponse;
 
   try {
-    const token = signAccessToken({ sub: userId, type: 'dashboard' }, '1h');
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { tokenVersion: true, isSuspended: true, accountStatus: true },
+    });
+    if (!user || user.isSuspended || (user.accountStatus ?? 'active') === 'pending') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const token = signAccessToken(
+      { sub: userId, type: 'dashboard', tv: user.tokenVersion ?? 0 },
+      '1h',
+    );
     return NextResponse.json({ token });
   } catch (e) {
     return NextResponse.json({ error: 'Failed to issue token' }, { status: 500 });

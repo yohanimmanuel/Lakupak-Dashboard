@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../common/prisma';
 import { sanitizePagination, buildPaginationInfo, parseMoney } from '../common/utils';
+import { withDashboardAuth } from '../common/auth';
 import { linePieces, stockLevelsFromLines } from '@/lib/sales/orderPieces';
 import { calculateOrderItemPromotion } from '@/utils/promotionUtils';
 
@@ -1486,71 +1487,50 @@ const deleteSalesTeam = async (args: { userId: number; id: string }) => {
 
 export const salesResolvers = {
   Query: {
-    salesAgents: async (_: unknown, args: {
-      userId: number;
-      page?: number;
-      limit?: number;
-      search?: string | null;
-      role?: string | null;
-      status?: string | null;
-      teamId?: string | null;
-    }) => {
-      return fetchSalesAgentsConnection(args);
-    },
-    salesAgent: async (_: unknown, args: { userId: number; id: string }) => {
-      return fetchSingleSalesAgent(args);
-    },
-    salesAgentOrders: async (_: unknown, args: {
-      userId: number;
-      agentId: string;
-      page?: number;
-      limit?: number;
-    }) => {
-      return fetchSalesAgentOrders(args);
-    },
-    salesTeams: async (_: unknown, args: {
-      userId: number;
-      page?: number;
-      limit?: number;
-      search?: string | null;
-    }) => {
-      return fetchSalesTeamsConnection(args);
-    },
-    salesTeam: async (_: unknown, args: { userId: number; id: string }) => {
-      return fetchSingleSalesTeam(args);
-    },
+    salesAgents: withDashboardAuth(
+      (args: {
+        userId: number;
+        page?: number;
+        limit?: number;
+        search?: string | null;
+        role?: string | null;
+        status?: string | null;
+        teamId?: string | null;
+      }) => fetchSalesAgentsConnection(args),
+    ),
+    salesAgent: withDashboardAuth((args: { userId: number; id: string }) => fetchSingleSalesAgent(args)),
+    salesAgentOrders: withDashboardAuth(
+      (args: { userId: number; agentId: string; page?: number; limit?: number }) =>
+        fetchSalesAgentOrders(args),
+    ),
+    salesTeams: withDashboardAuth(
+      (args: { userId: number; page?: number; limit?: number; search?: string | null }) =>
+        fetchSalesTeamsConnection(args),
+    ),
+    salesTeam: withDashboardAuth((args: { userId: number; id: string }) => fetchSingleSalesTeam(args)),
   },
   Mutation: {
-    createSalesAgent: async (_: unknown, args: Parameters<typeof createSalesAgent>[0]) => {
-      return createSalesAgent(args);
-    },
-    updateSalesAgent: async (_: unknown, args: Parameters<typeof updateSalesAgent>[0]) => {
-      return updateSalesAgent(args);
-    },
-    deleteSalesAgent: async (_: unknown, args: { userId: number; id: string }) => {
-      return deleteSalesAgent(args);
-    },
-    createSalesTeam: async (_: unknown, args: {
-      userId: number;
-      input: {
-        name: string;
-        memberIds: string[];
-      };
-    }) => {
-      return createSalesTeam(args);
-    },
-    updateSalesTeam: async (_: unknown, args: {
-      userId: number;
-      input: {
-        id: string;
-        name?: string | null;
-        memberIds?: string[] | null;
-      };
-    }) => {
-      return updateSalesTeam(args);
-    },
-    deleteSalesTeam: async (_: unknown, args: { userId: number; id: string }) => {
-      return deleteSalesTeam(args);
-    },
+    createSalesAgent: withDashboardAuth((args: Parameters<typeof createSalesAgent>[0]) =>
+      createSalesAgent(args),
+    ),
+    updateSalesAgent: withDashboardAuth((args: Parameters<typeof updateSalesAgent>[0]) =>
+      updateSalesAgent(args),
+    ),
+    deleteSalesAgent: withDashboardAuth((args: { userId: number; id: string }) =>
+      deleteSalesAgent(args),
+    ),
+    createSalesTeam: withDashboardAuth(
+      (args: { userId: number; input: { name: string; memberIds: string[] } }) =>
+        createSalesTeam(args),
+    ),
+    updateSalesTeam: withDashboardAuth(
+      (args: {
+        userId: number;
+        input: { id: string; name?: string | null; memberIds?: string[] | null };
+      }) => updateSalesTeam(args),
+    ),
+    deleteSalesTeam: withDashboardAuth((args: { userId: number; id: string }) =>
+      deleteSalesTeam(args),
+    ),
   },
 };

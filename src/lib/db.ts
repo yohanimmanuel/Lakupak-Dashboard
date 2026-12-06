@@ -102,7 +102,13 @@ const pool = new Pool({
   // Supabase uses valid certs; the issue is the runtime's CA bundle. Allow connection unless explicitly strict.
   ssl: process.env.DATABASE_URL?.includes('supabase')
     ? {
-        rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true',
+        // Production defaults to verifying the peer cert. Set DB_SSL_REJECT_UNAUTHORIZED=false
+        // only when the runtime CA bundle cannot validate Supabase (escape hatch).
+        rejectUnauthorized:
+          process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
+            ? false
+            : process.env.NODE_ENV === 'production' ||
+              process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true',
       }
     : undefined,
 })
@@ -189,6 +195,10 @@ export const prisma = basePrisma.$extends({
         
         // Log database access errors for audit (if context available)
         if (context) {
+          const safeCode =
+            typeof error === 'object' && error && 'code' in error
+              ? String((error as { code?: unknown }).code ?? 'UNKNOWN')
+              : 'UNKNOWN';
           logDatabaseAccess({
             userId: context.userId,
             ip: context.ip,
@@ -196,15 +206,24 @@ export const prisma = basePrisma.$extends({
             table: model || undefined,
             duration,
             success: false,
-            error: errorMessage,
+            error:
+              process.env.NODE_ENV === 'production'
+                ? `query_failed:${safeCode}`
+                : errorMessage,
           });
         }
         
-        // Log query errors (full message for debugging connection/schema issues)
+        // Production: opaque server log only (no SQL / connection strings / Prisma meta to clients).
         if (process.env.NODE_ENV === 'production') {
-          const fullError = error instanceof Error ? (error.stack || error.message) : String(error);
+          const safeCode =
+            typeof error === 'object' && error && 'code' in error
+              ? String((error as { code?: unknown }).code ?? 'UNKNOWN')
+              : 'UNKNOWN';
+          console.error(
+            `[DB_QUERY_ERROR] ${model || 'unknown'}.${operation} failed after ${duration}ms code=${safeCode}`,
+          );
+        } else {
           console.error(`[DB_QUERY_ERROR] ${model || 'unknown'}.${operation} failed after ${duration}ms:`, errorMessage);
-          console.error(`[DB_QUERY_ERROR_FULL]`, fullError);
         }
         
         throw error;

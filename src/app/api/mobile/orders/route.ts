@@ -108,8 +108,9 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error) {
+    console.error('[mobile/orders] POST error', error);
     return NextResponse.json(
-      { error: 'Failed to create order', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Failed to create order' },
       { status: 500, headers }
     );
   }

@@ -2,6 +2,7 @@ import { fetchOrdersConnection } from '../orders';
 import { fetchProductsConnection } from '../products';
 import { fetchBuyersConnection, fetchSuppliersConnection } from '../contacts';
 import { sanitizePagination } from '../common/utils';
+import { withDashboardAuth } from '../common/auth';
 import { prisma } from '../common/prisma';
 import { calculateOrderTotalAmount } from '@/utils/orderCalculations';
 import type { Order } from '@/types/order';
@@ -338,17 +339,15 @@ const buildDashboardSnapshot = async (args: {
 
 export const dashboardResolvers = {
   Query: {
-    dashboardSnapshot: (
-      _: unknown,
-      args: { userId: number; ordersLimit?: number; productsLimit?: number; contactsLimit?: number },
-    ) => {
-      return buildDashboardSnapshot({
-        userId: args.userId,
-        ordersLimit: sanitizePagination(1, args.ordersLimit ?? 10, 200).limit,
-        productsLimit: sanitizePagination(1, args.productsLimit ?? 10, 100).limit,
-        contactsLimit: sanitizePagination(1, args.contactsLimit ?? 10, 100).limit,
-      });
-    },
+    dashboardSnapshot: withDashboardAuth(
+      (args: { userId: number; ordersLimit?: number; productsLimit?: number; contactsLimit?: number }) =>
+        buildDashboardSnapshot({
+          userId: args.userId,
+          ordersLimit: sanitizePagination(1, args.ordersLimit ?? 10, 200).limit,
+          productsLimit: sanitizePagination(1, args.productsLimit ?? 10, 100).limit,
+          contactsLimit: sanitizePagination(1, args.contactsLimit ?? 10, 100).limit,
+        }),
+    ),
   },
 };
 

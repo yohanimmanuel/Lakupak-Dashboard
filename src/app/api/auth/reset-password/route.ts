@@ -108,10 +108,10 @@ export async function POST(req: NextRequest) {
     // Hash new password with 12 rounds (production strength)
     const hashedPassword = await hash(password, 12);
     
-    // Update password and consume the token so it cannot be replayed.
-    await prisma.user.update({ 
-      where: { id: user.id }, 
-      data: { password: hashedPassword } 
+    // Update password, revoke prior JWTs, and consume the token so it cannot be replayed.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword, tokenVersion: { increment: 1 } },
     });
     await prisma.passwordResetToken.deleteMany({
       where: { userId: user.id },
