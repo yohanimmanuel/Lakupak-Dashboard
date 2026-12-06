@@ -1,17 +1,21 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { getDbTlsStatus, prisma } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const tls = getDbTlsStatus();
   const payload: {
     ok: boolean;
     db: 'up' | 'down';
     ts: string;
+    /** Present for Supabase URLs: true when CA is loaded and peer verify is on. */
+    dbTlsPeerVerify?: boolean;
   } = {
     ok: false,
     db: 'down',
     ts: new Date().toISOString(),
+    ...(tls.supabase ? { dbTlsPeerVerify: tls.peerVerify } : {}),
   };
 
   try {

@@ -99,6 +99,19 @@ const supabaseSsl = isSupabaseDb
       }
   : undefined;
 
+/** Ops/health: whether Supabase peer cert verification is active (CA loaded). */
+export function getDbTlsStatus(): {
+  supabase: boolean;
+  peerVerify: boolean;
+  caConfigured: boolean;
+} {
+  return {
+    supabase: isSupabaseDb,
+    caConfigured: Boolean(supabaseCa),
+    peerVerify: Boolean(supabaseSsl && supabaseSsl.rejectUnauthorized === true),
+  };
+}
+
 if (
   isSupabaseDb &&
   process.env.NODE_ENV === 'production' &&

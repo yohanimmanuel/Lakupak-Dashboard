@@ -56,7 +56,9 @@ CREATE POLICY "laku_app_order_tenant" ON "Order"
             WHERE b."buyerId" = "Order"."buyerId"
               AND b."userId" = "Order"."userId"
               AND lower(b.status) = 'active'
-              AND b."buyerId" LIKE ('LKB-' || NULLIF(current_setting('app.user_id', true), '') || '-%')
+              AND b."buyerId" LIKE (
+                'LKB-' || lpad(NULLIF(current_setting('app.user_id', true), ''), 8, '0') || '-%'
+              )
           )
         )
       )
@@ -80,7 +82,9 @@ CREATE POLICY "laku_app_order_tenant" ON "Order"
             WHERE b."buyerId" = "Order"."buyerId"
               AND b."userId" = "Order"."userId"
               AND lower(b.status) = 'active'
-              AND b."buyerId" LIKE ('LKB-' || NULLIF(current_setting('app.user_id', true), '') || '-%')
+              AND b."buyerId" LIKE (
+                'LKB-' || lpad(NULLIF(current_setting('app.user_id', true), ''), 8, '0') || '-%'
+              )
           )
         )
       )
@@ -142,7 +146,9 @@ CREATE POLICY "laku_app_buyer_tenant" ON "Buyer"
         OR (
           -- Retailer may see their own membership client rows (needed for Order/Offer policy EXISTS).
           current_setting('app.principal_type', true) = 'marketplace'
-          AND "buyerId" LIKE ('LKB-' || NULLIF(current_setting('app.user_id', true), '') || '-%')
+          AND "buyerId" LIKE (
+            'LKB-' || lpad(NULLIF(current_setting('app.user_id', true), ''), 8, '0') || '-%'
+          )
         )
       )
     )
@@ -179,7 +185,9 @@ CREATE POLICY "laku_app_offer_tenant" ON "Offer"
             FROM "Buyer" b
             WHERE b."userId" = "Offer"."userId"
               AND lower(b.status) = 'active'
-              AND b."buyerId" LIKE ('LKB-' || NULLIF(current_setting('app.user_id', true), '') || '-%')
+              AND b."buyerId" LIKE (
+                'LKB-' || lpad(NULLIF(current_setting('app.user_id', true), ''), 8, '0') || '-%'
+              )
               AND (
                 "Offer"."buyerId" IS NULL
                 OR "Offer"."buyerId" = b."buyerId"
