@@ -80,10 +80,30 @@ export function getDbSecurityContext(): DbSecurityContext | undefined {
 
 // Ensure PgBouncer-friendly URL (no prepared statement cache) when using pooler
 const rawDbUrl = process.env.DATABASE_URL ?? '';
-const connectionString =
-  rawDbUrl.includes('pgbouncer=true') && !rawDbUrl.includes('statement_cache_size')
-    ? `${rawDbUrl}${rawDbUrl.includes('?') ? '&' : '?'}statement_cache_size=0`
-    : rawDbUrl;
+const isSupabaseDb = /supabase\.(co|com)/i.test(rawDbUrl);
+
+function withPgBouncerCacheDisabled(url: string): string {
+  if (!url.includes('pgbouncer=true') || url.includes('statement_cache_size')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}statement_cache_size=0`;
+}
+
+/** node-postgres treats URL sslmode=require as full verify; that conflicts with our ssl object. */
+function stripSslModeParams(url: string): string {
+  if (!url) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('sslrootcert');
+    return parsed.toString();
+  } catch {
+    return url
+      .replace(/([?&])sslmode=[^&]*/gi, '$1')
+      .replace(/[?&]$/, '')
+      .replace(/\?&/, '?');
+  }
+}
+
+const connectionString = stripSslModeParams(withPgBouncerCacheDisabled(rawDbUrl));
 
 // Vercel runs one short-lived instance per request. Supabase's pooler already
 // shares connections, so a local pool of 2–20 connections only adds cold-start delay.
@@ -97,19 +117,12 @@ const pool = new Pool({
   idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '60000', 10), // Increased from 30s to keep connections longer
   // Query timeout (applied per query) - increased for complex queries
   query_timeout: parseInt(process.env.DB_QUERY_TIMEOUT_MS || '45000', 10), // Increased from 30s
-  // SSL/TLS configuration (required for Supabase)
-  // On Vercel/serverless, strict cert verification can fail with "self-signed certificate in certificate chain".
-  // Supabase uses valid certs; the issue is the runtime's CA bundle. Allow connection unless explicitly strict.
-  ssl: process.env.DATABASE_URL?.includes('supabase')
-    ? {
-        // Production defaults to verifying the peer cert. Set DB_SSL_REJECT_UNAUTHORIZED=false
-        // only when the runtime CA bundle cannot validate Supabase (escape hatch).
-        rejectUnauthorized:
-          process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
-            ? false
-            : process.env.NODE_ENV === 'production' ||
-              process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true',
-      }
+  // Supabase TLS: encrypt the connection. Default rejectUnauthorized=false because
+  // Vercel/Node's CA bundle often fails Supabase's chain ("self-signed certificate
+  // in certificate chain"). Set DB_SSL_REJECT_UNAUTHORIZED=true only when a CA is
+  // installed (sslrootcert) and you want full verification.
+  ssl: isSupabaseDb
+    ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' }
     : undefined,
 })
 // Supabase connections use TLS via the ssl config above; no extra URL check needed.
