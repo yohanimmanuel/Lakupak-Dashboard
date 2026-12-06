@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev -H 0.0.0.0",
     "dev:turbo": "next dev --turbopack -H 0.0.0.0",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && next build --webpack",
     "start": "tsx server.ts",
     "start:next": "next start",
     "lint": "eslint .",
@@ -36,6 +36,7 @@
     "@prisma/adapter-pg": "^6.19.0",
     "@prisma/client": "^7.3.0",
     "@prisma/extension-accelerate": "^2.0.2",
+    "@tailwindcss/postcss": "^4",
     "@tailwindcss/typography": "^0.5.19",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/luxon": "^3.7.1",
@@ -75,14 +76,15 @@
     "sqlite": "^5.1.1",
     "sqlite3": "^5.1.7",
     "swr": "^2.3.6",
+    "tailwindcss": "^4",
     "twilio": "^5.9.0",
+    "tsx": "^4.20.5",
     "unified": "^11.0.5",
     "winston": "^3.19.0",
     "ws": "^8.18.0",
     "xlsx": "^0.18.5",
     "zod": "^4.1.5",
-    "zustand": "^5.0.7",
-    "tsx": "^4.20.5"
+    "zustand": "^5.0.7"
   },
   "overrides": {
     "lodash": "4.17.23",
@@ -92,7 +94,6 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4",
     "@types/mapbox-gl": "^3.4.1",
     "@types/node": "^20",
     "@types/pg": "^8.15.6",
@@ -105,8 +106,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "prisma": "^7.3.0",
-    "tailwindcss": "^4",
-    "tsx": "^4.20.5",
     "typescript": "^5",
     "vitest": "^4.1.5"
   }

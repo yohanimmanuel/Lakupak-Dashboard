@@ -64,7 +64,9 @@ jobs:
       NEXTAUTH_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       RESEND_API_KEY: re_ci_dummy_key_for_build
-      NODE_ENV: production
+      # Do not set NODE_ENV=production at job scope — that makes `npm ci` omit
+      # Tailwind/PostCSS (devDependencies) and CSS transforms fail. `next build`
+      # sets production mode itself.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,9 +75,11 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm install -g npm@10.8.2
-      - run: npm ci
+      - run: npm ci --include=dev
       - run: npx prisma generate
       - run: npm run build
+        env:
+          NODE_ENV: production
 
   integration:
     name: Integration tests + health smoke
