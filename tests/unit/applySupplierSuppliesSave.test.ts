@@ -172,8 +172,8 @@ describe('computeSupplyStockEffects (Update Current Stock checkbox)', () => {
   });
 
   it('applies qty delta edits while checked, including decreases', () => {
-    const previous = [history({ totalSupplied: '120', updateCurrentStock: true })];
-    const incoming = [history({ totalSupplied: '100', updateCurrentStock: true })];
+    const previous = [history({ totalSupplied: '120', updateCurrentStock: true, stockApplied: true })];
+    const incoming = [history({ totalSupplied: '100', updateCurrentStock: true, stockApplied: true })];
     const effects = computeSupplyStockEffects(previous, incoming);
     expect(effects).toHaveLength(1);
     expect(effects[0].reason).toBe('edit');

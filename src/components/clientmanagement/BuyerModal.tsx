@@ -1427,7 +1427,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
     setId(isEditMode ? (initialData.buyerId || generateSecureBuyerId()) : generateSecureBuyerId());
     // Marketplace orders are expanded from immutable OrderItem snapshots by the
     // dedicated hydration effect. Do not overwrite those line-level rows with the
-    // consolidated one-row-per-order BuyerRecord summary here.
+    // one-row-per-line BuyerRecord rows (or legacy consolidated summaries) here.
     if (!initialData.orderLineDetails) {
       setOrderRows(
         orderDetails.length > 0 ? orderDetails.map((row: OrderDetail) => ({

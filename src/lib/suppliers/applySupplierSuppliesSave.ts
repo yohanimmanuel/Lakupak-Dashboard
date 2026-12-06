@@ -284,12 +284,14 @@ export function computeSupplyStockEffects(
           String(prev.productId || '').trim() !== String(row.productId || '').trim() ||
           String(prev.variantName || '').trim() !== String(row.variantName || '').trim();
     const previouslyApplied = prev.stockApplied === true;
+    const previouslyChecked = shouldUpdateCurrentStock(prev);
     const previousMovementVariantId =
       prev.stockAppliedVariantOptionId ?? prev.variantOptionId ?? null;
 
     // The persisted flag is the authoritative record of a real inventory movement.
-    // Checkbox intent alone must never cause a reversal of stock that was not applied.
-    if (previouslyApplied && (!checked || identityChanged)) {
+    // Only reverse when the checkbox transitions off, or the live identity changes —
+    // not on every re-save of an already-unchecked applied receipt (e.g. suppliesno regen).
+    if (previouslyApplied && ((previouslyChecked && !checked) || identityChanged)) {
       if (previousQuantity > 0) {
         addEffect(
           prev,

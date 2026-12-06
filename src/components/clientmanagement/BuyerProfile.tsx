@@ -191,6 +191,57 @@ type BuyerOrderLine = {
   freePieces?: number | null;
 };
 
+/** True when the BuyerRecord already identifies a single product/variant line. */
+function isLineLevelBuyerOrder(order: OrderDetail): boolean {
+  const sku = String(order.sku || '').trim();
+  if (sku && !sku.includes(',')) return true;
+  if (order.variantOptionId != null && String(order.variantOptionId).trim() !== '') return true;
+  const product = String(order.product || '').trim();
+  const productId = String(order.productId || '').trim();
+  return Boolean(productId && product && !product.includes(','));
+}
+
+/** Prefer the order-line that matches this BuyerRecord; avoid collapsing the whole cart. */
+function matchBuyerOrderLine(order: OrderDetail, items: BuyerOrderLine[]): BuyerOrderLine | undefined {
+  if (!items.length) return undefined;
+
+  if (order.variantOptionId != null && String(order.variantOptionId).trim() !== '') {
+    const byVariant = items.find(
+      (item) => String(item.variantOptionId ?? item.variantId ?? '') === String(order.variantOptionId),
+    );
+    if (byVariant) return byVariant;
+  }
+
+  const sku = String(order.sku || '').trim().toLowerCase();
+  if (sku && !sku.includes(',')) {
+    const bySku = items.filter(
+      (item) => String(item.productSkuSnapshot || '').trim().toLowerCase() === sku,
+    );
+    if (bySku.length === 1) return bySku[0];
+    const productId = String(order.productId || '').trim();
+    if (productId) {
+      const hit = bySku.find((item) => String(item.productId || '') === productId);
+      if (hit) return hit;
+    }
+  }
+
+  const productId = String(order.productId || '').trim();
+  if (productId) {
+    const byProduct = items.filter((item) => String(item.productId || '') === productId);
+    if (byProduct.length === 1) return byProduct[0];
+    const productName = String(order.product || '').trim().toLowerCase();
+    if (productName && !productName.includes(',')) {
+      const hit = byProduct.find(
+        (item) => String(item.productName || '').trim().toLowerCase() === productName,
+      );
+      if (hit) return hit;
+    }
+  }
+
+  if (items.length === 1) return items[0];
+  return undefined;
+}
+
 function lineFreePieces(item: BuyerOrderLine): number {
   if (item.freePieces != null) return Math.max(0, Number(item.freePieces) || 0);
   return Math.max(
@@ -1156,32 +1207,51 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                                 <span className="shrink-0">Product:</span>
                                 <span className="min-w-0 truncate font-medium text-gray-900" title={dedupeProductNames(order.product) || undefined}>{dedupeProductNames(order.product) || '—'}</span>
                               </div>
-                              {isLiveBuyerOrder(order) && order.orderNo && hoverOrderLoading === order.orderNo && !hoverOrderDetails[order.orderNo] ? (
-                                <div className="text-gray-500">Loading ordered items…</div>
-                              ) : isLiveBuyerOrder(order) && hoverOrderDetails[order.orderNo]?.orderItems?.length ? (
-                                <div className="space-y-1">
-                                  {hoverOrderDetails[order.orderNo].orderItems.slice(0, 2).map((item) => (
-                                    <div key={item.id} className="rounded-md bg-gray-50 px-2 py-1.5">
-                                      <div className="truncate font-medium text-gray-900" title={item.productName}>{item.productName}</div>
-                                      <div className="break-words">Variant: <span className="font-medium text-gray-900">{item.variantNameSnapshot || ((item.variantOptionId ?? item.variantId) != null ? `Variant #${item.variantOptionId ?? item.variantId}` : '—')}</span></div>
-                                      <div className="break-words">Ordered: <span className="font-medium text-gray-900">{formatBuyerOrderQuantityDisplay(item.packageQuantity)} {item.packageType || 'Pieces'}<FreePiecesMark count={lineFreePieces(item)} text={tBuyersProfile('freePieces', { count: String(lineFreePieces(item)) })} /></span></div>
-                                      <div className="break-words text-gray-500">({item.piecesPerPackage || 1} pieces per package)</div>
+                              {(() => {
+                                const liveItems = hoverOrderDetails[order.orderNo]?.orderItems || [];
+                                const matchedLine = matchBuyerOrderLine(order, liveItems);
+                                const lineLevel = isLineLevelBuyerOrder(order);
+                                if (isLiveBuyerOrder(order) && order.orderNo && hoverOrderLoading === order.orderNo && !hoverOrderDetails[order.orderNo] && !lineLevel) {
+                                  return <div className="text-gray-500">Loading ordered items…</div>;
+                                }
+                                if (matchedLine) {
+                                  return (
+                                    <div className="rounded-md bg-gray-50 px-2 py-1.5">
+                                      <div className="truncate font-medium text-gray-900" title={matchedLine.productName}>{matchedLine.productName}</div>
+                                      <div className="break-words">Variant: <span className="font-medium text-gray-900">{matchedLine.variantNameSnapshot || ((matchedLine.variantOptionId ?? matchedLine.variantId) != null ? `Variant #${matchedLine.variantOptionId ?? matchedLine.variantId}` : '—')}</span></div>
+                                      <div className="break-words">Ordered: <span className="font-medium text-gray-900">{formatBuyerOrderQuantityDisplay(matchedLine.packageQuantity)} {matchedLine.packageType || 'Pieces'}<FreePiecesMark count={lineFreePieces(matchedLine)} text={tBuyersProfile('freePieces', { count: String(lineFreePieces(matchedLine)) })} /></span></div>
+                                      <div className="break-words text-gray-500">({matchedLine.piecesPerPackage || 1} pieces per package)</div>
                                     </div>
-                                  ))}
-                                  {hoverOrderDetails[order.orderNo].orderItems.length > 2 ? (
-                                    <div className="px-2 pt-1 text-[11px] font-medium text-gray-500">
-                                      + {hoverOrderDetails[order.orderNo].orderItems.length - 2} more...
+                                  );
+                                }
+                                if (lineLevel || !liveItems.length) {
+                                  return (
+                                    <div className="rounded-md bg-gray-50 px-2 py-1.5">
+                                      <div className="truncate font-medium text-gray-900" title={dedupeProductNames(order.product) || undefined}>{dedupeProductNames(order.product) || '—'}</div>
+                                      <div className="break-words">Variant: <span className="font-medium text-gray-900">{order.variantName || '—'}</span></div>
+                                      <div className="break-words">Ordered: <span className="font-medium text-gray-900">{order.totalOrders ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces') : '—'}<FreePiecesMark count={order.freeItems} text={tBuyersProfile('freePieces', { count: String(order.freeItems || 0) })} /></span></div>
+                                      <div className="break-words text-gray-500">({Math.max(1, Number(order.piecesPerPackage) || 1)} pieces per package)</div>
                                     </div>
-                                  ) : null}
-                                </div>
-                              ) : (
-                                <div className="rounded-md bg-gray-50 px-2 py-1.5">
-                                  <div className="truncate font-medium text-gray-900" title={dedupeProductNames(order.product) || undefined}>{dedupeProductNames(order.product) || '—'}</div>
-                                  <div className="break-words">Variant: <span className="font-medium text-gray-900">{order.variantName || '—'}</span></div>
-                                  <div className="break-words">Ordered: <span className="font-medium text-gray-900">{order.totalOrders ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces') : '—'}<FreePiecesMark count={order.freeItems} text={tBuyersProfile('freePieces', { count: String(order.freeItems || 0) })} /></span></div>
-                                  <div className="break-words text-gray-500">({Math.max(1, Number(order.piecesPerPackage) || 1)} pieces per package)</div>
-                                </div>
-                              )}
+                                  );
+                                }
+                                return (
+                                  <div className="space-y-1">
+                                    {liveItems.slice(0, 2).map((item) => (
+                                      <div key={item.id} className="rounded-md bg-gray-50 px-2 py-1.5">
+                                        <div className="truncate font-medium text-gray-900" title={item.productName}>{item.productName}</div>
+                                        <div className="break-words">Variant: <span className="font-medium text-gray-900">{item.variantNameSnapshot || ((item.variantOptionId ?? item.variantId) != null ? `Variant #${item.variantOptionId ?? item.variantId}` : '—')}</span></div>
+                                        <div className="break-words">Ordered: <span className="font-medium text-gray-900">{formatBuyerOrderQuantityDisplay(item.packageQuantity)} {item.packageType || 'Pieces'}<FreePiecesMark count={lineFreePieces(item)} text={tBuyersProfile('freePieces', { count: String(lineFreePieces(item)) })} /></span></div>
+                                        <div className="break-words text-gray-500">({item.piecesPerPackage || 1} pieces per package)</div>
+                                      </div>
+                                    ))}
+                                    {liveItems.length > 2 ? (
+                                      <div className="px-2 pt-1 text-[11px] font-medium text-gray-500">
+                                        + {liveItems.length - 2} more...
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              })()}
                               <div className="break-words">Last order: <span className="font-medium text-gray-900">{order.lastOrderDate || '—'}</span></div>
                               <div className="break-words">Total spend: <span className="font-semibold text-[#0a61d7]">{formatCurrency(parseNumberByCurrency(String(order.totalSpend || '0'), userCurrency), userCurrency)}</span></div>
                             </div>
@@ -1194,24 +1264,14 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   </td>
                   <td className="py-4 px-4 text-black">
                     {(() => {
-                      const detail = hoverOrderDetails[order.orderNo];
-                      const fromRecord = String(order.sku || '').split(',').map((v) => v.trim());
-                      if (detail?.orderItems?.length) {
-                        const fromItems = detail.orderItems.map((item) => item.productSkuSnapshot);
-                        // Live OrderItem snapshots can be blank after merge; keep the CRM/edit SKU.
-                        if (fromItems.some((value) => String(value || '').trim())) {
-                          return compactOrderValues(fromItems);
-                        }
+                      const liveItems = hoverOrderDetails[order.orderNo]?.orderItems || [];
+                      const matched = matchBuyerOrderLine(order, liveItems);
+                      if (matched?.productSkuSnapshot || (isLineLevelBuyerOrder(order) && order.sku)) {
+                        return String(matched?.productSkuSnapshot || order.sku || '').trim() || '—';
                       }
-                      return compactOrderValues(fromRecord);
-                    })()}
-                  </td>
-                  <td className="py-4 px-4 text-black">
-                    {(() => {
-                      const detail = hoverOrderDetails[order.orderNo];
-                      const fromRecord = String(order.variantName || '').split(',').map((v) => v.trim());
-                      if (detail?.orderItems?.length) {
-                        const fromItems = detail.orderItems.map((item) => item.variantNameSnapshot);
+                      const fromRecord = String(order.sku || '').split(',').map((v) => v.trim());
+                      if (liveItems.length) {
+                        const fromItems = liveItems.map((item) => item.productSkuSnapshot);
                         if (fromItems.some((value) => String(value || '').trim())) {
                           return compactOrderValues(fromItems);
                         }
@@ -1222,21 +1282,47 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   <td className="py-4 px-4 text-black">
                     {(() => {
                       const liveItems = hoverOrderDetails[order.orderNo]?.orderItems || [];
+                      const matched = matchBuyerOrderLine(order, liveItems);
+                      if (matched?.variantNameSnapshot || (isLineLevelBuyerOrder(order) && order.variantName)) {
+                        return String(matched?.variantNameSnapshot || order.variantName || '').trim() || '—';
+                      }
+                      const fromRecord = String(order.variantName || '').split(',').map((v) => v.trim());
                       if (liveItems.length) {
-                        const free = liveItems.reduce((sum, item) => sum + lineFreePieces(item), 0);
+                        const fromItems = liveItems.map((item) => item.variantNameSnapshot);
+                        if (fromItems.some((value) => String(value || '').trim())) {
+                          return compactOrderValues(fromItems);
+                        }
+                      }
+                      return compactOrderValues(fromRecord);
+                    })()}
+                  </td>
+                  <td className="py-4 px-4 text-black">
+                    {(() => {
+                      const liveItems = hoverOrderDetails[order.orderNo]?.orderItems || [];
+                      const matched = matchBuyerOrderLine(order, liveItems);
+                      if (matched) {
                         return (
                           <>
-                            {paidUnitSummary(liveItems)}
-                            <FreePiecesMark count={free} text={tBuyersProfile('freePieces', { count: String(free) })} />
+                            {formatBuyerOrderQuantityDisplay(matched.packageQuantity)} {matched.packageType || 'Pieces'}
+                            <FreePiecesMark count={lineFreePieces(matched)} text={tBuyersProfile('freePieces', { count: String(lineFreePieces(matched)) })} />
                           </>
                         );
                       }
+                      if (isLineLevelBuyerOrder(order) || !liveItems.length) {
+                        return (
+                          <>
+                            {order.totalOrders
+                              ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces')
+                              : order.totalOrders}
+                            <FreePiecesMark count={order.freeItems} text={tBuyersProfile('freePieces', { count: String(order.freeItems || 0) })} />
+                          </>
+                        );
+                      }
+                      const free = liveItems.reduce((sum, item) => sum + lineFreePieces(item), 0);
                       return (
                         <>
-                          {order.totalOrders
-                            ? normalizeBuyerOrderTotal(order.totalOrders, order.stockType || 'Pieces')
-                            : order.totalOrders}
-                          <FreePiecesMark count={order.freeItems} text={tBuyersProfile('freePieces', { count: String(order.freeItems || 0) })} />
+                          {paidUnitSummary(liveItems)}
+                          <FreePiecesMark count={free} text={tBuyersProfile('freePieces', { count: String(free) })} />
                         </>
                       );
                     })()}

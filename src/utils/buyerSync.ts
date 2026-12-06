@@ -303,88 +303,135 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
       orderCount: data.orders
     }));
 
-    // Process orders into orderDetails format for the buyer profile
-    const orderDetails = orders.map(order => {
-      // Combine items that share the same product (different variants) into a
-      // single product name so the same product isn't listed multiple times.
-      const seenProductKeys = new Set<string>();
-      const productNames = order.orderItemsRel
-        .filter(item => {
-          const key = item.productId || item.productNameSnapshot || 'Unknown Product';
-          if (seenProductKeys.has(key)) return false;
-          seenProductKeys.add(key);
-          return true;
-        })
-        .map(item => item.productNameSnapshot || 'Unknown Product')
-        .join(', ');
-      
-      // Preserve the package type attached to each order item. A single order may
-      // contain products using different stock units, so keep a combined breakdown.
-      const totalsByUnit = new Map<string, number>();
-      let freeItems = 0;
-      for (const item of order.orderItemsRel as Array<{
+    // One BuyerRecord per order line so profile/modal stay consistent (no
+    // multi-variant consolidation that the modal later expands on save).
+    const orderDetails = orders.flatMap((order) => {
+      const items = order.orderItemsRel as Array<{
+        productId?: string | null;
+        productNameSnapshot?: string | null;
+        productSkuSnapshot?: string | null;
+        variantNameSnapshot?: string | null;
+        variantOptionId?: number | null;
         packageQuantity: number | null;
         packageType?: string | null;
         piecesPerPackage: number | null;
         promotionDetailsSnapshot: string | null;
         moqSnapshot: number | null;
-      }>) {
-        const paidPackages = item.packageQuantity ?? 1;
-        const piecesPerPackage = item.piecesPerPackage ?? 1;
-        if (item.promotionDetailsSnapshot) {
-          const promotionGift = calculateOrderItemPromotion(
-            item.promotionDetailsSnapshot,
-            paidPackages,
-            piecesPerPackage,
-            item.moqSnapshot ?? null,
-          );
-          freeItems += promotionGift?.freeQty || 0;
-        }
-        const unit = String(item.packageType || 'Pieces').trim() || 'Pieces';
-        totalsByUnit.set(unit, (totalsByUnit.get(unit) || 0) + paidPackages);
-      }
-      const totalOrders = Array.from(totalsByUnit.entries())
-        .map(([unit, quantity]) => String(Number(quantity.toFixed(2))) + ' ' + unit)
-        .join(' + ');
-      // Convert Decimal values to numbers for calculations
-      const lineSpend = order.orderItemsRel.reduce((sum: number, item: { subtotal: unknown }) => {
-        return sum + parseMoney(item.subtotal as string | number | { toNumber?: () => number; toString?: () => string } | null | undefined);
+        subtotal: unknown;
+      }>;
+      const shippingFee = parseMoney(
+        (order as { shippingFee?: unknown }).shippingFee as
+          | string
+          | number
+          | { toNumber?: () => number; toString?: () => string }
+          | null
+          | undefined,
+      );
+      const lineSpend = items.reduce((sum, item) => {
+        return (
+          sum +
+          parseMoney(
+            item.subtotal as
+              | string
+              | number
+              | { toNumber?: () => number; toString?: () => string }
+              | null
+              | undefined,
+          )
+        );
       }, 0);
-      const shippingFee = parseMoney((order as { shippingFee?: unknown }).shippingFee as string | number | { toNumber?: () => number; toString?: () => string } | null | undefined);
-      const headerTotal = parseMoney((order as { totalAmount?: unknown }).totalAmount as string | number | { toNumber?: () => number; toString?: () => string } | null | undefined);
+      const headerTotal = parseMoney(
+        (order as { totalAmount?: unknown }).totalAmount as
+          | string
+          | number
+          | { toNumber?: () => number; toString?: () => string }
+          | null
+          | undefined,
+      );
       const orderTotal = headerTotal > 0 ? headerTotal : lineSpend + shippingFee;
       const orderOutstanding = unpaidOrderAmount(orderTotal, order);
-      
-      // Persist immutable SKU/variant snapshots on BuyerRecord so buyer views
-      // can display order identity immediately without fetching the live catalog.
-      const skuSnapshots = [...new Set(order.orderItemsRel
-        .map((item) => String(item.productSkuSnapshot || '').trim())
-        .filter(Boolean))];
-      const variantSnapshots = [...new Set(order.orderItemsRel
-        .map((item) => String(item.variantNameSnapshot || '').trim())
-        .filter(Boolean))];
-      const distinctProductIds = [...new Set(order.orderItemsRel
-        .map((item) => String(item.productId || '').trim())
-        .filter(Boolean))];
-      const distinctVariantIds = [...new Set(order.orderItemsRel
-        .map((item) => item.variantOptionId)
-        .filter((value): value is number => value != null))];
+      const lastOrderDate = order.createdAt.toISOString().split('T')[0];
 
-      return {
-        orderNo: order.orderId,
-        product: productNames,
-        productId: distinctProductIds.length === 1 ? distinctProductIds[0] : undefined,
-        variantOptionId: distinctVariantIds.length === 1 ? distinctVariantIds[0] : undefined,
-        sku: skuSnapshots.length ? skuSnapshots.join(', ') : undefined,
-        variantName: variantSnapshots.length ? variantSnapshots.join(', ') : undefined,
-        totalOrders,
-        freeItems: freeItems > 0 ? freeItems : undefined,
-        totalSpend: orderTotal.toString(), // Prefer priced order total after send-pricing
-        shippingFee: shippingFee.toString(),
-        lastOrderDate: order.createdAt.toISOString().split('T')[0],
-        outstanding: orderOutstanding.toString(),
-        syncedFromOrders: true,
-      };
+      if (!items.length) {
+        return [
+          {
+            orderNo: order.orderId,
+            product: '',
+            totalOrders: '0 Pieces',
+            totalSpend: orderTotal.toString(),
+            shippingFee: shippingFee.toString(),
+            lastOrderDate,
+            outstanding: orderOutstanding.toString(),
+            syncedFromOrders: true,
+          },
+        ];
+      }
+
+      const weights = items.map((item) =>
+        Math.max(
+          0,
+          parseMoney(
+            item.subtotal as
+              | string
+              | number
+              | { toNumber?: () => number; toString?: () => string }
+              | null
+              | undefined,
+          ),
+        ),
+      );
+      const weightTotal = weights.reduce((sum, value) => sum + value, 0);
+      const fallbackShare = 1 / items.length;
+      let allocatedSpend = 0;
+      let allocatedShipping = 0;
+      let allocatedOutstanding = 0;
+
+      return items.map((item, index) => {
+        const share = weightTotal > 0 ? weights[index] / weightTotal : fallbackShare;
+        const isLast = index === items.length - 1;
+        const totalSpend = isLast
+          ? Math.round((orderTotal - allocatedSpend) * 100) / 100
+          : Math.round(orderTotal * share * 100) / 100;
+        const lineShipping = isLast
+          ? Math.round((shippingFee - allocatedShipping) * 100) / 100
+          : Math.round(shippingFee * share * 100) / 100;
+        const outstanding = isLast
+          ? Math.round((orderOutstanding - allocatedOutstanding) * 100) / 100
+          : Math.round(orderOutstanding * share * 100) / 100;
+        allocatedSpend += totalSpend;
+        allocatedShipping += lineShipping;
+        allocatedOutstanding += outstanding;
+
+        const paidPackages = item.packageQuantity ?? 1;
+        const piecesPerPackage = item.piecesPerPackage ?? 1;
+        const unit = String(item.packageType || 'Pieces').trim() || 'Pieces';
+        const freeItems = item.promotionDetailsSnapshot
+          ? calculateOrderItemPromotion(
+              item.promotionDetailsSnapshot,
+              paidPackages,
+              piecesPerPackage,
+              item.moqSnapshot ?? null,
+            )?.freeQty || 0
+          : 0;
+
+        return {
+          orderNo: order.orderId,
+          product: item.productNameSnapshot || 'Unknown Product',
+          productId: item.productId || undefined,
+          variantOptionId: item.variantOptionId ?? undefined,
+          sku: String(item.productSkuSnapshot || '').trim() || undefined,
+          variantName: String(item.variantNameSnapshot || '').trim() || undefined,
+          stockType: unit,
+          piecesPerPackage,
+          totalOrders: `${String(Number(Number(paidPackages).toFixed(2)))} ${unit}`,
+          freeItems: freeItems > 0 ? freeItems : undefined,
+          totalSpend: totalSpend.toString(),
+          shippingFee: lineShipping.toString(),
+          lastOrderDate,
+          outstanding: outstanding.toString(),
+          syncedFromOrders: true,
+        };
+      });
     });
 
     const nextLogistics = await backfillLastVisitFromSalesJobs(

@@ -14,6 +14,7 @@ import {
 import type { SupplierFormData } from '@/types/client';
 import { NotificationService } from '../notifications';
 import { parseMarketplaceUserIdFromBuyerId, syncOrderToBuyerProfile } from '@/utils/buyerSync';
+import { calculateOrderItemPromotion } from '@/utils/promotionUtils';
 import { getSupplyReceivedInput, getSupplyRecordType } from '@/lib/suppliers/supplyRecords';
 
 const nullToUndefined = <T extends Record<string, unknown>>(obj: T): { [K in keyof T]: T[K] extends null ? undefined : T[K] } => {
@@ -635,28 +636,153 @@ async function loadBuyerOrderLineSnapshots(
   return snapshots;
 }
 
+type BuyerRecordSnapshotRow = NonNullable<BuyerWithRecords['buyerRecords']>[number];
+
+function asBuyerRecordAmount(value: unknown): number {
+  const n = Number(String(value ?? '').replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Expand legacy one-row-per-order summaries into one row per OrderItem for API reads. */
+function expandLegacyConsolidatedBuyerRecords(
+  records: BuyerRecordSnapshotRow[],
+  snapshots: Map<string, BuyerOrderLineSnapshot[]>,
+): BuyerRecordSnapshotRow[] {
+  const marketplaceGroups = new Map<string, BuyerRecordSnapshotRow[]>();
+  for (const record of records) {
+    const orderNo = String(record.orderNo || '').trim();
+    if (!orderNo || !(record.syncedFromOrders || orderNo.toUpperCase().startsWith('LKO-'))) continue;
+    const group = marketplaceGroups.get(orderNo) || [];
+    group.push(record);
+    marketplaceGroups.set(orderNo, group);
+  }
+
+  const emittedOrders = new Set<string>();
+  const expanded: BuyerRecordSnapshotRow[] = [];
+
+  for (const record of records) {
+    const orderNo = String(record.orderNo || '').trim();
+    const isMarketplace = Boolean(
+      orderNo && (record.syncedFromOrders || orderNo.toUpperCase().startsWith('LKO-')),
+    );
+    if (!isMarketplace) {
+      expanded.push(record);
+      continue;
+    }
+    if (emittedOrders.has(orderNo)) continue;
+    emittedOrders.add(orderNo);
+
+    const group = marketplaceGroups.get(orderNo) || [record];
+    const lines = snapshots.get(orderNo) || [];
+    const representative = group[0];
+    const sku = String(representative.skuSnapshot || '').trim();
+    const alreadyLineLevel =
+      group.length !== 1 ||
+      lines.length <= 1 ||
+      representative.variantOptionId != null ||
+      (Boolean(sku) && !sku.includes(','));
+
+    if (alreadyLineLevel) {
+      expanded.push(...group);
+      continue;
+    }
+
+    const overallSpend = asBuyerRecordAmount(representative.totalSpend);
+    const overallShipping = asBuyerRecordAmount(representative.shippingFee);
+    const overallOutstanding = asBuyerRecordAmount(representative.outstanding);
+    const weights = lines.map((line) => Math.max(0, Number(line.subtotal) || 0));
+    const weightTotal = weights.reduce((sum, value) => sum + value, 0);
+    const fallbackShare = 1 / lines.length;
+    let allocatedSpend = 0;
+    let allocatedShipping = 0;
+    let allocatedOutstanding = 0;
+
+    expanded.push(
+      ...lines.map((line, index) => {
+        const share = weightTotal > 0 ? weights[index] / weightTotal : fallbackShare;
+        const isLast = index === lines.length - 1;
+        const totalSpend = isLast
+          ? Math.round((overallSpend - allocatedSpend) * 100) / 100
+          : Math.round(overallSpend * share * 100) / 100;
+        const shippingFee = isLast
+          ? Math.round((overallShipping - allocatedShipping) * 100) / 100
+          : Math.round(overallShipping * share * 100) / 100;
+        const outstanding = isLast
+          ? Math.round((overallOutstanding - allocatedOutstanding) * 100) / 100
+          : Math.round(overallOutstanding * share * 100) / 100;
+        allocatedSpend += totalSpend;
+        allocatedShipping += shippingFee;
+        allocatedOutstanding += outstanding;
+
+        const packageQuantity = Math.max(0, Number(line.packageQuantity) || 0);
+        const piecesPerPackage = Math.max(1, Number(line.piecesPerPackage) || 1);
+        const stockType = String(line.packageType || 'Pieces').trim() || 'Pieces';
+        const freePieces = Math.max(
+          0,
+          calculateOrderItemPromotion(
+            line.promotionDetailsSnapshot,
+            packageQuantity,
+            piecesPerPackage,
+            line.moqSnapshot ?? null,
+          )?.freeQty || 0,
+        );
+
+        return {
+          ...representative,
+          product: String(line.productName || representative.product || ''),
+          productId: line.productId || null,
+          variantOptionId: line.variantOptionId ?? null,
+          variantName: line.variantNameSnapshot || null,
+          skuSnapshot: line.productSkuSnapshot || null,
+          stockType,
+          piecesPerPackage,
+          totalOrders: `${String(Number(packageQuantity.toFixed(2)))} ${stockType}`,
+          freeItems: freePieces > 0 ? freePieces : null,
+          totalSpend: String(totalSpend),
+          shippingFee: String(shippingFee),
+          outstanding: String(outstanding),
+          sortOrder: representative.sortOrder + index,
+          syncedFromOrders: true,
+        };
+      }),
+    );
+  }
+
+  return expanded;
+}
+
 function withBuyerOrderLineSnapshots(
   buyer: BuyerWithRecords,
   snapshots: Map<string, BuyerOrderLineSnapshot[]>,
 ): BuyerWithRecords {
-  const records = buyer.buyerRecords || [];
-  // BuyerRecord is a compact per-order summary. Older imports may contain more
-  // than one summary row for an orderNo; emit immutable OrderItem lines only once.
+  // Live sync stores one BuyerRecord per order line. Expand legacy consolidated
+  // summaries on read so profile/modal match without waiting for a re-sync.
+  const records = expandLegacyConsolidatedBuyerRecords(buyer.buyerRecords || [], snapshots);
   const marketplaceRecordsByOrder = new Map<string, (typeof records)[number]>();
+  const spendByOrder = new Map<string, { totalSpend: number; shippingFee: number; outstanding: number }>();
   for (const record of records) {
     const orderNo = String(record.orderNo || '').trim();
     if (!orderNo || !(record.syncedFromOrders || orderNo.toUpperCase().startsWith('LKO-'))) continue;
     if (!marketplaceRecordsByOrder.has(orderNo)) marketplaceRecordsByOrder.set(orderNo, record);
+    const bucket = spendByOrder.get(orderNo) || { totalSpend: 0, shippingFee: 0, outstanding: 0 };
+    bucket.totalSpend += asBuyerRecordAmount(record.totalSpend);
+    bucket.shippingFee += asBuyerRecordAmount(record.shippingFee);
+    bucket.outstanding += asBuyerRecordAmount(record.outstanding);
+    spendByOrder.set(orderNo, bucket);
   }
   const orderLineDetails = [...marketplaceRecordsByOrder.values()]
-    .map((record) => ({
-      orderNo: record.orderNo,
-      orderDate: record.lastOrderDate,
-      totalSpend: record.totalSpend,
-      shippingFee: record.shippingFee,
-      outstanding: record.outstanding,
-      orderItems: snapshots.get(String(record.orderNo || '').trim()) || [],
-    }))
+    .map((record) => {
+      const orderNo = String(record.orderNo || '').trim();
+      const totals = spendByOrder.get(orderNo);
+      return {
+        orderNo: record.orderNo,
+        orderDate: record.lastOrderDate,
+        totalSpend: totals ? String(totals.totalSpend) : record.totalSpend,
+        shippingFee: totals ? String(totals.shippingFee) : record.shippingFee,
+        outstanding: totals ? String(totals.outstanding) : record.outstanding,
+        orderItems: snapshots.get(orderNo) || [],
+      };
+    })
     .filter((record) => record.orderItems.length > 0);
 
   return {
@@ -665,6 +791,42 @@ function withBuyerOrderLineSnapshots(
     buyerRecords: records.map((record) => {
       const lines = snapshots.get(String(record.orderNo || '').trim()) || [];
       if (lines.length === 0) return record;
+
+      const variantId = record.variantOptionId;
+      const matched =
+        (variantId != null
+          ? lines.find((line) => line.variantOptionId === variantId)
+          : undefined) ||
+        (() => {
+          const sku = String(record.skuSnapshot || '').trim().toLowerCase();
+          if (!sku || sku.includes(',')) return undefined;
+          const hits = lines.filter(
+            (line) => String(line.productSkuSnapshot || '').trim().toLowerCase() === sku,
+          );
+          if (hits.length === 1) return hits[0];
+          const productId = String(record.productId || '').trim();
+          return productId
+            ? hits.find((line) => String(line.productId || '') === productId)
+            : undefined;
+        })() ||
+        (() => {
+          const productId = String(record.productId || '').trim();
+          if (!productId) return undefined;
+          const hits = lines.filter((line) => String(line.productId || '') === productId);
+          return hits.length === 1 ? hits[0] : undefined;
+        })();
+
+      if (matched) {
+        return {
+          ...record,
+          skuSnapshot: record.skuSnapshot || matched.productSkuSnapshot || null,
+          variantName: record.variantName || matched.variantNameSnapshot || null,
+          productId: record.productId || matched.productId || null,
+          variantOptionId: record.variantOptionId ?? matched.variantOptionId ?? null,
+        };
+      }
+
+      // Legacy consolidated single-row orders: fill from the full line set.
       const distinct = (values: Array<string | null | undefined>) =>
         [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))];
       const skus = distinct(lines.map((line) => line.productSkuSnapshot));
@@ -673,7 +835,6 @@ function withBuyerOrderLineSnapshots(
       const variantIds = [...new Set(lines.map((line) => line.variantOptionId).filter((value): value is number => value != null))];
       return {
         ...record,
-        // Prefer saved CRM SKU; otherwise fill from order-line / variant SKU used on the edit page.
         skuSnapshot: record.skuSnapshot || (skus.length ? skus.join(', ') : null),
         variantName: record.variantName || (variants.length ? variants.join(', ') : null),
         productId: record.productId || (productIds.length === 1 ? productIds[0] : null),
