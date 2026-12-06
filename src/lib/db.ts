@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'fs'
+import { join } from 'path'
 import { PrismaClient, type Prisma } from './prisma-generated'
 import { Pool } from 'pg'
 import { PrismaPg } from '@prisma/adapter-pg'
@@ -14,6 +16,10 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
  */
 interface DbSecurityContext {
   userId?: number | null
+  /** dashboard = User.id; marketplace = MarketplaceUser.id; sales = sales agent user id */
+  principalType?: 'dashboard' | 'marketplace' | 'sales'
+  /** When true, SET app.bypass_rls for trusted batch jobs (never from request input). */
+  bypassRls?: boolean
   ip?: string
   userAgent?: string
   requestHeaders?: Record<string, string>
@@ -29,46 +35,6 @@ const dbSecurityContext = new AsyncLocalStorage<DbSecurityContext>()
  */
 export function setDbSecurityContext(context: DbSecurityContext): void {
   dbSecurityContext.enterWith(context)
-}
-
-/**
- * Helper to set database security context from NextRequest
- * Extracts userId, IP, and headers automatically
- */
-export async function setDbSecurityContextFromRequest(
-  req: NextRequest,
-  userId?: number | null,
-  options?: { skipRateLimit?: boolean }
-): Promise<void> {
-  // Try to get userId from auth helpers if not provided
-  let authenticatedUserId = userId;
-  if (authenticatedUserId === undefined) {
-    try {
-      const { getAuthenticatedUserId } = await import('@/utils/auth-helpers');
-      authenticatedUserId = await getAuthenticatedUserId(req);
-    } catch {
-      // Auth helpers not available, use provided userId or null
-      authenticatedUserId = userId ?? null;
-    }
-  }
-  
-  const ip = getClientIp(req);
-  const userAgent = req.headers.get('user-agent') || undefined;
-  
-  // Extract relevant headers for anonymous request differentiation
-  const requestHeaders: Record<string, string> = {};
-  const acceptLanguage = req.headers.get('accept-language');
-  const acceptEncoding = req.headers.get('accept-encoding');
-  if (acceptLanguage) requestHeaders['accept-language'] = acceptLanguage;
-  if (acceptEncoding) requestHeaders['accept-encoding'] = acceptEncoding;
-  
-  setDbSecurityContext({
-    userId: authenticatedUserId,
-    ip,
-    userAgent,
-    requestHeaders: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
-    skipRateLimit: options?.skipRateLimit,
-  });
 }
 
 /**
@@ -105,6 +71,51 @@ function stripSslModeParams(url: string): string {
 
 const connectionString = stripSslModeParams(withPgBouncerCacheDisabled(rawDbUrl));
 
+function loadSupabaseCa(): string | undefined {
+  const fromEnv = process.env.DB_SSL_CA?.trim();
+  if (fromEnv) return fromEnv.includes('-----BEGIN') ? fromEnv : undefined;
+  try {
+    const caPath =
+      process.env.DB_SSL_CA_PATH?.trim() || join(process.cwd(), 'certs', 'supabase-ca.crt');
+    if (existsSync(caPath)) {
+      const pem = readFileSync(caPath, 'utf8').trim();
+      if (pem.includes('-----BEGIN')) return pem;
+    }
+  } catch {
+    // CA file is optional until operators install it for trusted verify.
+  }
+  return undefined;
+}
+
+const supabaseCa = isSupabaseDb ? loadSupabaseCa() : undefined;
+const wantStrictTls = process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true';
+const supabaseSsl = isSupabaseDb
+  ? supabaseCa
+    ? { rejectUnauthorized: true as const, ca: supabaseCa }
+    : {
+        // Encrypt without peer verify until certs/supabase-ca.crt or DB_SSL_CA is set.
+        // Forcing rejectUnauthorized=true without a CA breaks Vercel (self-signed chain).
+        rejectUnauthorized: false as const,
+      }
+  : undefined;
+
+if (
+  isSupabaseDb &&
+  process.env.NODE_ENV === 'production' &&
+  !supabaseCa &&
+  !(globalThis as { __lakuSslCaWarned?: boolean }).__lakuSslCaWarned
+) {
+  (globalThis as { __lakuSslCaWarned?: boolean }).__lakuSslCaWarned = true;
+  console.warn(
+    '[db] Supabase TLS is encrypted but not CA-verified. Add certs/supabase-ca.crt or DB_SSL_CA (see certs/README.md).',
+  );
+  if (wantStrictTls) {
+    console.warn(
+      '[db] DB_SSL_REJECT_UNAUTHORIZED=true was ignored because no Supabase CA is loaded.',
+    );
+  }
+}
+
 // Vercel runs one short-lived instance per request. Supabase's pooler already
 // shares connections, so a local pool of 2–20 connections only adds cold-start delay.
 const onVercel = process.env.VERCEL === '1';
@@ -117,13 +128,7 @@ const pool = new Pool({
   idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '60000', 10), // Increased from 30s to keep connections longer
   // Query timeout (applied per query) - increased for complex queries
   query_timeout: parseInt(process.env.DB_QUERY_TIMEOUT_MS || '45000', 10), // Increased from 30s
-  // Supabase TLS: encrypt the connection. Default rejectUnauthorized=false because
-  // Vercel/Node's CA bundle often fails Supabase's chain ("self-signed certificate
-  // in certificate chain"). Set DB_SSL_REJECT_UNAUTHORIZED=true only when a CA is
-  // installed (sslrootcert) and you want full verification.
-  ssl: isSupabaseDb
-    ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' }
-    : undefined,
+  ssl: supabaseSsl,
 })
 // Supabase connections use TLS via the ssl config above; no extra URL check needed.
 
@@ -247,6 +252,97 @@ export const prisma = basePrisma.$extends({
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma
+}
+
+type RlsSqlClient = Pick<PrismaClient, '$executeRaw'> | Pick<Prisma.TransactionClient, '$executeRaw'>
+
+/**
+ * Push ALS context into Postgres GUCs used by RLS policies (SET LOCAL when
+ * already inside a transaction; otherwise session-level set_config).
+ * Enabled when DB_APPLY_RLS_GUC=true (required before switching DATABASE_URL to laku_app).
+ */
+export async function applyDbRlsGuc(client: RlsSqlClient = prisma): Promise<void> {
+  if (process.env.DB_APPLY_RLS_GUC !== 'true') return;
+  const context = getDbSecurityContext();
+  const userId =
+    context?.userId != null && Number.isInteger(context.userId) && context.userId > 0
+      ? String(context.userId)
+      : '';
+  const principalType = context?.principalType ?? '';
+  const bypass = context?.bypassRls ? 'on' : '';
+  // is_local=true ≈ SET LOCAL (transaction-scoped). Outside a transaction PG warns
+  // and the setting has no effect — wrap critical work in withDbRlsTransaction or use
+  // session-mode pooling / DIRECT_URL when enabling laku_app.
+  await client.$executeRaw`
+    SELECT
+      set_config('app.user_id', ${userId}, true),
+      set_config('app.principal_type', ${principalType}, true),
+      set_config('app.bypass_rls', ${bypass}, true)
+  `;
+}
+
+/**
+ * Run `fn` inside a transaction after SET LOCAL app.* GUCs (safe with PgBouncer
+ * transaction pooling once DATABASE_URL uses laku_app).
+ */
+export async function withDbRlsTransaction<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await applyDbRlsGuc(tx);
+    return fn(tx);
+  });
+}
+
+/**
+ * Helper to set database security context from NextRequest
+ * Extracts userId, IP, and headers automatically
+ */
+export async function setDbSecurityContextFromRequest(
+  req: NextRequest,
+  userId?: number | null,
+  options?: {
+    skipRateLimit?: boolean
+    principalType?: DbSecurityContext['principalType']
+    bypassRls?: boolean
+  }
+): Promise<void> {
+  let authenticatedUserId = userId;
+  if (authenticatedUserId === undefined) {
+    try {
+      const { getAuthenticatedUserId } = await import('@/utils/auth-helpers');
+      authenticatedUserId = await getAuthenticatedUserId(req);
+    } catch {
+      authenticatedUserId = userId ?? null;
+    }
+  }
+
+  const ip = getClientIp(req);
+  const userAgent = req.headers.get('user-agent') || undefined;
+
+  const requestHeaders: Record<string, string> = {};
+  const acceptLanguage = req.headers.get('accept-language');
+  const acceptEncoding = req.headers.get('accept-encoding');
+  if (acceptLanguage) requestHeaders['accept-language'] = acceptLanguage;
+  if (acceptEncoding) requestHeaders['accept-encoding'] = acceptEncoding;
+
+  setDbSecurityContext({
+    userId: authenticatedUserId,
+    principalType: options?.principalType ?? 'dashboard',
+    bypassRls: options?.bypassRls,
+    ip,
+    userAgent,
+    requestHeaders: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
+    skipRateLimit: options?.skipRateLimit,
+  });
+
+  try {
+    await applyDbRlsGuc();
+  } catch (err) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[db] applyDbRlsGuc failed:', err instanceof Error ? err.message : err);
+    }
+  }
 }
 
 // Re-export commonly used types for convenience (single source of truth)

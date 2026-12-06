@@ -99,4 +99,16 @@ export function validateDashboardEnv(options: ValidateDashboardEnvOptions = {}):
       console.warn(`[env] Optional ${group.label} is not set — related features may be degraded.`);
     }
   }
+
+  const dbUrl = process.env.DATABASE_URL ?? '';
+  if (
+    isProductionRuntime &&
+    /supabase\.(co|com)/i.test(dbUrl) &&
+    !isNonEmpty(process.env.DB_SSL_CA) &&
+    !isNonEmpty(process.env.DB_SSL_CA_PATH)
+  ) {
+    console.warn(
+      '[env] Supabase DATABASE_URL without DB_SSL_CA / DB_SSL_CA_PATH — TLS encrypts but does not verify the peer. See certs/README.md.',
+    );
+  }
 }

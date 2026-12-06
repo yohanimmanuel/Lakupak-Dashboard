@@ -1,6 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadImage, deleteImage } from '@/lib/cloudinary';
+import { getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
+import { getAuthenticatedMarketplaceUserId, getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { imageUploadRateLimiter, imageDeleteRateLimiter } from '@/utils/rateLimiter';
+
+/** Dashboard session, marketplace JWT, or sales JWT — rejects anonymous uploads. */
+async function requireUploadActor(req: NextRequest): Promise<boolean> {
+  const dashboardUserId = await getAuthenticatedUserId(req);
+  if (dashboardUserId) return true;
+  const marketplace = await getAuthenticatedMarketplaceUserId(req);
+  if (marketplace.ok) return true;
+  const sales = await getAuthenticatedSalesAgent(req);
+  return sales.ok;
+}
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
 
@@ -57,6 +69,10 @@ export async function POST(req: NextRequest) {
     return rateLimitResponse;
   }
 
+  if (!(await requireUploadActor(req))) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   try {
     const contentType = req.headers.get('content-type') ?? '';
 
@@ -64,7 +80,17 @@ export async function POST(req: NextRequest) {
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       const file = formData.get('file');
-      const allowedFolders = ['products', 'avatars', 'banners', 'reviews', 'pod', 'orders/pod', 'returns', 'payment-proofs'];
+      const allowedFolders = [
+        'products',
+        'avatars',
+        'banners',
+        'reviews',
+        'pod',
+        'orders/pod',
+        'returns',
+        'payment-proofs',
+        'distributor_reports',
+      ];
       const requestedFolder = (formData.get('folder') as string) || 'products';
       const folder =
         requestedFolder === 'orders/pod'
@@ -196,6 +222,10 @@ export async function DELETE(req: NextRequest) {
   const rateLimitResponse = await imageDeleteRateLimiter(req, null);
   if (rateLimitResponse) {
     return rateLimitResponse;
+  }
+
+  if (!(await requireUploadActor(req))) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
   
   try {

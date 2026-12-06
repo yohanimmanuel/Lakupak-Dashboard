@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import type { Prisma } from '@/lib/db';
+import { getMembershipAccess } from '@/lib/marketplace/access';
 import { getAuthenticatedUserId, getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { parseMarketplaceUserIdFromBuyerId } from '@/utils/buyerSync';
 import { getOrderSecurityHeaders } from '@/utils/order-security';
@@ -94,6 +95,10 @@ export async function getOrdersHandler(request: NextRequest) {
       }
       const buyerMarketplaceId = parseMarketplaceUserIdFromBuyerId(order.buyerId);
       if (buyerMarketplaceId !== actor.userId) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
+      }
+      // Match list/create: revoked storefront membership cannot read order detail.
+      if (!order.userId || (await getMembershipAccess(actor.userId, order.userId)) !== 'active') {
         return NextResponse.json({ error: 'Order not found' }, { status: 404, headers });
       }
 

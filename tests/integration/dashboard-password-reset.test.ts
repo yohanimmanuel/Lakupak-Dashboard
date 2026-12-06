@@ -125,6 +125,10 @@ describe('dashboard password reset (integration)', () => {
   it('accepts a valid code, updates the password, and makes the code single-use', async () => {
     const user = await createDashboardUser('valid@example.com');
     await insertResetCode(user.id, '333333', oneHourFromNow());
+    const tvBefore = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { tokenVersion: true },
+    });
 
     const res = await resetPost(
       makeReq(
@@ -135,6 +139,12 @@ describe('dashboard password reset (integration)', () => {
     );
     expect(res.status).toBe(200);
     expect(await passwordMatches(user.id, NEW_PASSWORD)).toBe(true);
+
+    const tvAfter = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { tokenVersion: true },
+    });
+    expect(tvAfter?.tokenVersion ?? 0).toBe((tvBefore?.tokenVersion ?? 0) + 1);
 
     // Token consumed → not replayable.
     const remaining = await prisma.passwordResetToken.count({ where: { userId: user.id } });
