@@ -8,7 +8,7 @@
 | Role `laku_app` + least-privilege `GRANT`s | Migration `20261206220000_app_role_force_rls` |
 | `FORCE ROW LEVEL SECURITY` on Order, Product, Buyer, Offer, MarketplacePasswordResetToken, KycResubmitToken | Same migration |
 | Policies using `current_setting('app.user_id')` / `app.principal_type` | Same migration (highest-risk tables) |
-| Runtime `SET LOCAL` / `set_config` via `applyDbRlsGuc` / `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` |
+| Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` (same transaction as each query — required for PgBouncer) |
 | Automated proof (distributor + marketplace isolation under `laku_app`) | **Green** via `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
 | Drop open theater policies that OR’d with tenant policies | Migration `20261206230000_drop_theater_rls_policies` (+ LKB `lpad` fix `20261206240000`) |
 | Production `DATABASE_URL` as `laku_app` | **Not flipped yet** — keep privileged URL until staging cutover below |
@@ -36,13 +36,22 @@ Until `DATABASE_URL` uses `laku_app` **and** GUC application is proven under you
 4. Point **staging** `DATABASE_URL` at `laku_app`; set `DB_APPLY_RLS_GUC=true`. Prefer `withDbRlsTransaction` under PgBouncer transaction pooling.
 5. Smoke login, place order, dashboard order list. Then switch production `DATABASE_URL` the same way.
 
+## Recommended env split (dev vs prod)
+
+| Env | `DATABASE_URL` | `DIRECT_URL` | `DB_APPLY_RLS_GUC` |
+|-----|----------------|--------------|--------------------|
+| **Local / day-to-day dev** | `postgres.…` | `postgres.…` | unset / false |
+| **Vercel production** | `laku_app.…@aws-1-…:6543` | `postgres.…` | `true` |
+
+Local stays on postgres so you always see data. Production uses `laku_app` once this build is deployed (Prisma binds `app.user_id` in the **same transaction** as each query).
+
 ## Cutover checklist (staging → prod)
 
 1. `npm run test:rls` green on a migrated database.
 2. `ALTER ROLE laku_app LOGIN PASSWORD '…'` (or Supabase dashboard).
-3. Staging `DATABASE_URL` = `laku_app`; `DIRECT_URL` = owner; `DB_APPLY_RLS_GUC=true`.
-4. Staging smoke OK.
-5. Production `DATABASE_URL` = `laku_app` with the same GUC flag.
+3. Deploy the build that wraps queries with SET LOCAL (see `src/lib/db.ts`).
+4. Vercel: `DATABASE_URL` = `laku_app.…` (same **aws-1** pooler host as postgres), `DIRECT_URL` = owner, `DB_APPLY_RLS_GUC=true`.
+5. Smoke login + Orders/Products. Keep local `.env` on `postgres.…` — no need to match prod.
 
 ## Near-term until cutover completes
 

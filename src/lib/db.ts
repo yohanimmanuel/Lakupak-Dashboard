@@ -28,6 +28,8 @@ interface DbSecurityContext {
 }
 
 const dbSecurityContext = new AsyncLocalStorage<DbSecurityContext>()
+/** Depth of RLS-aware transactions; avoids wrapping queries that already have SET LOCAL. */
+const rlsTxDepth = new AsyncLocalStorage<number>()
 
 /**
  * Set database security context for current async execution
@@ -42,6 +44,14 @@ export function setDbSecurityContext(context: DbSecurityContext): void {
  */
 export function getDbSecurityContext(): DbSecurityContext | undefined {
   return dbSecurityContext.getStore()
+}
+
+function getRlsTxDepth(): number {
+  return rlsTxDepth.getStore() ?? 0
+}
+
+function prismaModelDelegateKey(model: string): string {
+  return model.charAt(0).toLowerCase() + model.slice(1)
 }
 
 // Ensure PgBouncer-friendly URL (no prepared statement cache) when using pooler
@@ -153,6 +163,53 @@ const basePrisma = globalForPrisma.prisma ?? new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 })
 
+function shouldBindRlsGuc(): boolean {
+  return process.env.DB_APPLY_RLS_GUC === 'true' && getDbSecurityContext() != null;
+}
+
+async function runWithOptionalRlsTransaction<T>(
+  operation: string,
+  model: string | undefined,
+  args: unknown,
+  query: (args: unknown) => Promise<T>,
+): Promise<T> {
+  // Already inside an RLS transaction (SET LOCAL active on this connection).
+  if (!shouldBindRlsGuc() || getRlsTxDepth() > 0) {
+    return query(args);
+  }
+
+  // PgBouncer transaction mode: SET LOCAL only sticks inside the same transaction
+  // as the query. Wrap each top-level operation so prod can use laku_app safely.
+  return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
+    return basePrisma.$transaction(
+      async (tx) => {
+        await applyDbRlsGuc(tx);
+        if (model) {
+          const delegate = (tx as Record<string, unknown>)[prismaModelDelegateKey(model)] as
+            | Record<string, (opArgs: unknown) => Promise<T>>
+            | undefined;
+          const method = delegate?.[operation];
+          if (typeof method === 'function') {
+            return method.call(delegate, args);
+          }
+        }
+        const raw = (tx as Record<string, unknown>)[operation] as
+          | ((opArgs: unknown) => Promise<T>)
+          | undefined;
+        if (typeof raw === 'function') {
+          return raw.call(tx, args);
+        }
+        // Fallback: should be rare; prefer failing closed over skipping GUC.
+        return query(args);
+      },
+      {
+        maxWait: parseInt(process.env.DB_RLS_TX_MAX_WAIT_MS || '10000', 10),
+        timeout: parseInt(process.env.DB_RLS_TX_TIMEOUT_MS || '30000', 10),
+      },
+    );
+  });
+}
+
 // Extend Prisma with security features (rate limiting, logging, timeout)
 export const prisma = basePrisma.$extends({
   query: {
@@ -197,8 +254,7 @@ export const prisma = basePrisma.$extends({
       }
       
       try {
-        // Execute query (timeout handled by pool-level query_timeout)
-        const result = await query(args);
+        const result = await runWithOptionalRlsTransaction(operation, model, args, query);
         
         const duration = Date.now() - startTime;
         
@@ -301,9 +357,11 @@ export async function applyDbRlsGuc(client: RlsSqlClient = prisma): Promise<void
 export async function withDbRlsTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    await applyDbRlsGuc(tx);
-    return fn(tx);
+  return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
+    return prisma.$transaction(async (tx) => {
+      await applyDbRlsGuc(tx);
+      return fn(tx);
+    });
   });
 }
 
@@ -348,14 +406,9 @@ export async function setDbSecurityContextFromRequest(
     requestHeaders: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
     skipRateLimit: options?.skipRateLimit,
   });
-
-  try {
-    await applyDbRlsGuc();
-  } catch (err) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn('[db] applyDbRlsGuc failed:', err instanceof Error ? err.message : err);
-    }
-  }
+  // GUCs are applied inside the same transaction as each query when
+  // DB_APPLY_RLS_GUC=true (see runWithOptionalRlsTransaction). Do not SET LOCAL here:
+  // outside a transaction it is a no-op under PgBouncer transaction pooling.
 }
 
 // Re-export commonly used types for convenience (single source of truth)
