@@ -84,3 +84,9 @@ export async function waitForSideEffectQueueIdle(timeoutMs = 15_000): Promise<vo
   }
 }
 
+/** Drop pending jobs after a wait timeout so Vitest teardown cannot race leftover retries. */
+export function clearSideEffectQueue(): void {
+  const q = getQueue();
+  q.jobs.length = 0;
+}
+

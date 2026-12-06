@@ -54,6 +54,25 @@ function unpaidOrderAmount(orderTotal: number, order: PaymentFields): number {
   return Math.max(0, Math.round((total - paid) * 100) / 100);
 }
 
+/** Gross order total minus accepted return credit (floor at 0). */
+function orderNettForOutstanding(
+  orderTotal: number,
+  returnCreditAmount: unknown,
+): number {
+  const credit = Math.max(
+    0,
+    parseMoney(
+      returnCreditAmount as
+        | string
+        | number
+        | { toNumber?: () => number; toString?: () => string }
+        | null
+        | undefined,
+    ),
+  );
+  return Math.max(0, Math.round((orderTotal - credit) * 100) / 100);
+}
+
 /** Live marketplace/dashboard order rows vs CRM/import profile details. */
 function isLiveSyncedOrderDetail(entry: {
   orderNo?: string;
@@ -194,14 +213,15 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
       return false;
     }
 
-    // Get all orders for this buyer that belong ONLY to the provided distributor (userId)
-    // Exclude cancelled and returned
+    // Live purchase history for this distributor. Keep Returned orders so BuyerProfile
+    // order rows stay intact; accepted return qty lives only in BuyerReturnRecord.
+    // Cancelled orders stay excluded (never completed purchases).
     const orders = await prisma.order.findMany({
       where: {
         buyerId: buyerId,
         userId: userId,
         isDeleted: false,
-        orderStatus: { notIn: ['Cancelled', 'Returned'] } // Exclude cancelled and returned orders
+        orderStatus: { not: 'Cancelled' },
       },
       include: {
         orderItemsRel: true
@@ -285,7 +305,13 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
       totalSpend += totalOrderAmount;
       orderCount++;
 
-      totalOutstanding += unpaidOrderAmount(totalOrderAmount, order);
+      totalOutstanding += unpaidOrderAmount(
+        orderNettForOutstanding(
+          totalOrderAmount,
+          (order as { returnCreditAmount?: unknown }).returnCreditAmount,
+        ),
+        order,
+      );
 
       // Monthly data
       const monthKey = order.createdAt.toISOString().substring(0, 7); // YYYY-MM
@@ -349,7 +375,14 @@ export async function syncOrderToBuyerProfile(buyerId: string, userId: number): 
           | undefined,
       );
       const orderTotal = headerTotal > 0 ? headerTotal : lineSpend + shippingFee;
-      const orderOutstanding = unpaidOrderAmount(orderTotal, order);
+      // Row spend stays gross (ordered amount). Outstanding uses nett after return credit.
+      const orderOutstanding = unpaidOrderAmount(
+        orderNettForOutstanding(
+          orderTotal,
+          (order as { returnCreditAmount?: unknown }).returnCreditAmount,
+        ),
+        order,
+      );
       const lastOrderDate = order.createdAt.toISOString().split('T')[0];
 
       if (!items.length) {

@@ -587,7 +587,8 @@ async function loadBuyerOrderLineSnapshots(
       userId,
       orderId: { in: exactOrderNos },
       isDeleted: false,
-      orderStatus: { notIn: ['Cancelled', 'Returned'] },
+      // Include Returned: profile order rows stay after accept; returns are separate.
+      orderStatus: { not: 'Cancelled' },
     },
     select: {
       orderId: true,

@@ -14,6 +14,9 @@ export default defineConfig({
     fileParallelism: false,
     maxConcurrency: 1,
     sequence: { concurrent: false },
+    // Avoid Vitest worker EnvironmentTeardownError when late side-effect logs race RPC close.
+    disableConsoleIntercept: true,
+    setupFiles: ['./tests/integration/vitest.setup.ts'],
     globalSetup: ['./tests/integration/vitest.global-setup.ts'],
     include: ['tests/integration/**/*.test.ts'],
   },

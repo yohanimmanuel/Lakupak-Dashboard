@@ -48,6 +48,15 @@ export default async function globalSetup() {
   // Vitest teardown hook: run after all tests in this run.
   return async () => {
     try {
+      const { waitForSideEffectQueueIdle, clearSideEffectQueue } = await import(
+        '../../src/lib/sideEffectQueue'
+      );
+      await waitForSideEffectQueueIdle(10_000);
+      clearSideEffectQueue();
+    } catch {
+      // Queue module may be unavailable in teardown; still drop the DB.
+    }
+    try {
       await dropTestDb(baseUrl, dbName);
     } catch (err) {
       console.error('[vitest] Failed to drop test database:', err);
