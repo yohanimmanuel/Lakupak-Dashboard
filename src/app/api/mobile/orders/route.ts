@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     const rateLimitResponse = await orderQueryRateLimiter(request, tokenUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    return await getMobileMarketplaceOrders(request, tokenUserId);
+    return await getMobileMarketplaceOrders(request, tokenUserId, auth.distributorId);
   } catch (error) {
     return NextResponse.json(
       { error: 'Failed to fetch orders' },

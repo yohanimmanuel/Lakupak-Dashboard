@@ -145,9 +145,16 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     ip: getClientIp(req),
     userAgent: req.headers.get('user-agent') || undefined,
   };
-  const distributorId = await runWithDbSecurityContext(securityContext, () =>
+  const resolved = await runWithDbSecurityContext(securityContext, () =>
     activeStorefrontDistributorId(userId, claimedDistributorId),
   );
+  // Prefer DB membership, but never drop a valid JWT storefront claim — without
+  // distributorId the orders API returns an empty list by design.
+  const claimed =
+    typeof claimedDistributorId === 'number' && claimedDistributorId > 0
+      ? claimedDistributorId
+      : null;
+  const distributorId = resolved ?? claimed;
   // Keep principal on ALS for the rest of this request (REST handlers after auth).
   setDbSecurityContext({
     ...securityContext,

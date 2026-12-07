@@ -242,12 +242,8 @@ async function runWithOptionalRlsTransaction<T>(
     return runOnRlsTxClient(existingTx, operation, model, args, query);
   }
 
-  // Depth without a bound client means a legacy caller set depth only — do not
-  // open a nested interactive transaction; run the query as-is.
-  if (getRlsTxDepth() > 0) {
-    return query(args);
-  }
-
+  // Never run unscoped under laku_app: FORCE RLS + empty GUCs returns zero rows
+  // (buyers saw empty orders while sales/dashboard principal still worked).
   // PgBouncer transaction mode: SET LOCAL only sticks inside the same transaction
   // as the query. Wrap each top-level operation so prod can use laku_app safely.
   return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {

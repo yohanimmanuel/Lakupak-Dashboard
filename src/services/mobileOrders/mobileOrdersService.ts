@@ -256,7 +256,11 @@ export async function resolveEstimatedDeliveryForDistributor(
   };
 }
 
-export async function getMobileMarketplaceOrders(request: NextRequest, tokenUserId: number) {
+export async function getMobileMarketplaceOrders(
+  request: NextRequest,
+  tokenUserId: number,
+  storefrontDistributorId?: number | null,
+) {
   const headers = getSecurityHeaders();
 
   const { searchParams } = new URL(request.url);
@@ -283,16 +287,36 @@ export async function getMobileMarketplaceOrders(request: NextRequest, tokenUser
 
   const skip = (page - 1) * limit;
 
+  const { runWithDbRlsBound, runWithDbSecurityContext } = await import('@/lib/db');
+
+  return runWithDbSecurityContext(
+    {
+      userId: tokenUserId,
+      principalType: 'marketplace',
+      bypassRls: true,
+      skipRateLimit: true,
+      storefrontDistributorId:
+        typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0
+          ? storefrontDistributorId
+          : null,
+    },
+    () =>
+      runWithDbRlsBound(async () => {
   const marketplaceUser = await prisma.marketplaceUser.findUnique({ where: { id: userIdNum } });
   if (!marketplaceUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404, headers });
   }
 
-  const session = await getAuthenticatedMarketplaceUserId(request);
-  const storefrontBuyerId =
-    session.ok && session.distributorId
-      ? buildMobileBuyerId(marketplaceUser.id, session.distributorId)
+  let distributorId =
+    typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0
+      ? storefrontDistributorId
       : null;
+  if (distributorId == null) {
+    const session = await getAuthenticatedMarketplaceUserId(request);
+    distributorId = session.ok ? session.distributorId : null;
+  }
+  const storefrontBuyerId =
+    distributorId != null ? buildMobileBuyerId(marketplaceUser.id, distributorId) : null;
   if (!storefrontBuyerId) {
     return NextResponse.json(
       { orders: [], pagination: { page, limit, total: 0, pages: 0 } },
@@ -384,6 +408,8 @@ export async function getMobileMarketplaceOrders(request: NextRequest, tokenUser
       },
     },
     { headers },
+  );
+      }),
   );
 }
 

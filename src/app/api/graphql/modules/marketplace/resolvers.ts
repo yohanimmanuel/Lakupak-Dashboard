@@ -193,10 +193,13 @@ export const marketplaceResolvers = {
           );
         }
       }
-      return fetchMobileOrders({
-        ...args,
-        distributorId,
-      });
+      const { runWithDbRlsBound } = await import('@/lib/db');
+      return runWithDbRlsBound(() =>
+        fetchMobileOrders({
+          ...args,
+          distributorId,
+        }),
+      );
     },
     mobileSearchHistory: async (
       _: unknown,
