@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import {
   resolveWhatsAppCloudCredentials,
   sendTextMessage,
@@ -17,6 +17,7 @@ async function getSessionUserId(): Promise<number | null> {
 }
 
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -84,4 +85,5 @@ export async function POST(request: NextRequest) {
     const message = err instanceof Error ? err.message : 'Failed to send WhatsApp message.';
     return NextResponse.json({ error: message }, { status: 502 });
   }
+  });
 }

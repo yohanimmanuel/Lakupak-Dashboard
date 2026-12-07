@@ -59,7 +59,7 @@ import {
   graphQLComplexityRateLimiter,
 } from '@/utils/rateLimiter';
 
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 const typeDefs = mergeTypeDefs([
   baseTypeDefs,

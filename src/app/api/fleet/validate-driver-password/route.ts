@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { compare } from 'bcryptjs';
 import { getSecurityHeaders } from '../../../../utils/auth-security';
 import { getAuthenticatedUserId } from '../../../../utils/auth-helpers';
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
 
   try {
@@ -60,4 +61,5 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'An unexpected error occurred. Please try again.' }, { status: 500, headers });
   }
+  });
 }

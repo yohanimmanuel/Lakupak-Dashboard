@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import {
   latestUpdateIdToHomeOfferId,
@@ -17,6 +17,7 @@ function parseId(raw: string | undefined): number | null {
  * - Negative id: published `MarketplaceHomeOffer` (see `mapHomeOfferToLatestUpdatePublic`)
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const params = await ctx.params;
@@ -89,4 +90,5 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   } catch {
     return NextResponse.json({ error: 'Failed to load update' }, { status: 500, headers });
   }
+  });
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { signAccessToken } from '@/lib/jwt';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { tokenIssueRateLimiter } from '@/utils/rateLimiter';
 
 /**
@@ -9,6 +9,7 @@ import { tokenIssueRateLimiter } from '@/utils/rateLimiter';
  * Requires an active NextAuth session. The JWT sub is the Dashboard User.id.
  */
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const { getServerSession } = await import('next-auth');
   const { authOptions } = await import('@/lib/auth-options');
   const session = await getServerSession(authOptions);
@@ -40,4 +41,5 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     return NextResponse.json({ error: 'Failed to issue token' }, { status: 500 });
   }
+  });
 }

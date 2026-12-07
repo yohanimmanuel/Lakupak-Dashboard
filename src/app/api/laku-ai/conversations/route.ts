@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import { appendConversationTurn, createConversation, deleteConversation, getConversation, listConversations, renameConversation, setConversationPinned } from '@/lib/lakuAi/conversationStore';
 import type { StoredTurn } from '@/lib/lakuAi/conversationStore';
 
@@ -25,6 +25,7 @@ function turnsFromBody(value: unknown): StoredTurn[] {
 }
 
 export async function GET(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   await setDbSecurityContextFromRequest(request, userId);
@@ -47,9 +48,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ conversations });
   }
   return NextResponse.json({ error: 'Missing scope' }, { status: 400 });
+  });
 }
 
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   await setDbSecurityContextFromRequest(request, userId);
@@ -68,9 +71,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: result.error }, { status });
   }
   return NextResponse.json(result);
+  });
 }
 
 export async function PATCH(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   await setDbSecurityContextFromRequest(request, userId);
@@ -112,9 +117,11 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: result.error }, { status });
   }
   return NextResponse.json(result);
+  });
 }
 
 export async function DELETE(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   await setDbSecurityContextFromRequest(request, userId);
@@ -124,4 +131,5 @@ export async function DELETE(request: NextRequest) {
   const result = await deleteConversation(userId, id);
   if ('error' in result) return NextResponse.json({ error: result.error }, { status: 404 });
   return NextResponse.json(result);
+  });
 }

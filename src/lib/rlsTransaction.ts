@@ -36,22 +36,23 @@ export function getRlsTxOptions(overrides?: RlsTxOptions): {
   timeout: number;
   isolationLevel?: Prisma.TransactionIsolationLevel;
 } {
-  const maxWaitRaw = Number.parseInt(process.env.DB_RLS_TX_MAX_WAIT_MS || '15000', 10);
-  const timeoutRaw = Number.parseInt(process.env.DB_RLS_TX_TIMEOUT_MS || '90000', 10);
+  const maxWaitRaw = Number.parseInt(process.env.DB_RLS_TX_MAX_WAIT_MS || '20000', 10);
+  const timeoutRaw = Number.parseInt(process.env.DB_RLS_TX_TIMEOUT_MS || '120000', 10);
   const maxWait =
     overrides?.maxWait != null && Number.isFinite(overrides.maxWait) && overrides.maxWait >= 5_000
       ? overrides.maxWait
       : Number.isFinite(maxWaitRaw) && maxWaitRaw >= 5_000
         ? maxWaitRaw
-        : 15_000;
+        : 20_000;
   // Order create/edit under laku_app regularly exceeds 20s; never allow a short budget.
   const timeoutCandidate =
     overrides?.timeout != null && Number.isFinite(overrides.timeout)
       ? overrides.timeout
       : Number.isFinite(timeoutRaw)
         ? timeoutRaw
-        : 90_000;
-  const timeout = Math.max(90_000, timeoutCandidate);
+        : 120_000;
+  // Floor at 120s so callers cannot accidentally shrink the interactive TX window.
+  const timeout = Math.max(120_000, timeoutCandidate);
   return {
     maxWait,
     timeout,

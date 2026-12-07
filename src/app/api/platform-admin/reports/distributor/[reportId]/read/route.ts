@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
@@ -9,6 +9,7 @@ import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
  * Mark a single report as reviewed by admin (clears navbar unread for that item).
  */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ reportId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -42,4 +43,5 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ reportId:
     console.error('platform-admin report mark read', err);
     return NextResponse.json({ error: 'Failed to update report' }, { status: 500, headers });
   }
+  });
 }

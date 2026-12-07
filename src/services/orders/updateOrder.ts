@@ -50,7 +50,7 @@ async function runOrderTransaction<T>(
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await runInteractiveTransaction(run, { timeout: 30_000 });
+      return await runInteractiveTransaction(run);
     } catch (error) {
       lastError = error;
       if (attempt >= attempts || !isDeadlockError(error)) throw error;

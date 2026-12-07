@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import { isWhatsAppCloudConfigured } from '@/lib/whatsapp/cloudApi';
 
 async function getSessionUserId(): Promise<number | null> {
@@ -13,6 +13,7 @@ async function getSessionUserId(): Promise<number | null> {
 }
 
 export async function GET(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -32,4 +33,5 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({ configured: true });
+  });
 }

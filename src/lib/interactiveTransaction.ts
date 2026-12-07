@@ -6,9 +6,9 @@ import { withDbRlsTransaction, type Prisma } from '@/lib/db';
  * work — never wrap an outer RLS TX around prisma.$transaction (pool deadlock).
  */
 export const INTERACTIVE_TRANSACTION = {
-  maxWait: 15_000,
+  maxWait: 20_000,
   // laku_app + RLS policy checks make order create/edit slower than postgres/dev.
-  timeout: 90_000,
+  timeout: 120_000,
 } as const;
 
 export function runInteractiveTransaction<T>(

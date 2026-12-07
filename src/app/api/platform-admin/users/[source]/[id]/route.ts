@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminMutationRateLimiter, platformAdminReadRateLimiter } from '@/utils/rateLimiter';
@@ -15,6 +15,7 @@ function parseSource(s: string | undefined): Source | null {
 }
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ source: string; id: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -285,9 +286,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ source: str
     console.error('platform-admin user detail', err);
     return NextResponse.json({ error: 'Failed to load user' }, { status: 500, headers });
   }
+  });
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ source: string; id: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -409,5 +412,6 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ source: 
     console.error('platform-admin user delete', err);
     return NextResponse.json({ error: 'Failed to delete user' }, { status: 500, headers });
   }
+  });
 }
 

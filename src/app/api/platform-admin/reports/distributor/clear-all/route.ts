@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
@@ -11,6 +11,7 @@ import { dismissRegistrationInboxAll } from '@/lib/platformAdminInboxState';
  * Dismiss all from the admin notification bell only — does not delete rows (user detail / audit unchanged).
  */
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -46,4 +47,5 @@ export async function POST(req: NextRequest) {
     console.error('platform-admin reports clear-all', err);
     return NextResponse.json({ error: 'Failed to clear inbox' }, { status: 500, headers });
   }
+  });
 }

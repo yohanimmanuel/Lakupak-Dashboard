@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders, validateAuthInput } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { hash } from 'bcryptjs';
@@ -7,6 +7,7 @@ import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
 import { auditAdmin } from '@/lib/audit';
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     requirePlatformAdminId(req);
@@ -22,9 +23,11 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ error: 'Failed to load admins' }, { status: 500, headers });
   }
+  });
 }
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const creatorId = requirePlatformAdminId(req);
@@ -76,5 +79,6 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: 'Failed to create admin' }, { status: 500, headers });
   }
+  });
 }
 

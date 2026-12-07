@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import jwt from 'jsonwebtoken';
 import { driverTelemetrySessionRateLimiter } from '@/utils/rateLimiter';
@@ -36,6 +36,7 @@ const MERGE_GAP_SEC = 90;
 const SESSION_MERGE_ADVISORY_KEY1 = 872_003;
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -135,5 +136,6 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Failed to record session' }, { status: 500, headers });
   }
+  });
 }
 

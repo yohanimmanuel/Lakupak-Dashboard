@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '../../../../../utils/auth-security';
 import jwt from 'jsonwebtoken';
 import { driverMutationRateLimiter } from '@/utils/rateLimiter';
@@ -39,6 +39,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ fleetId: string }> }
 ) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -87,4 +88,5 @@ export async function PATCH(
     console.error('[DriverFleets] PATCH fleet status failed', fleetId, error);
     return NextResponse.json({ error: 'Failed to update fleet status' }, { status: 500, headers });
   }
+  });
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { parseAmountSafely } from '@/utils/currencyUtils';
 import { calculatePromotionGift, type PromotionDetails } from '@/utils/promotionUtils';
@@ -102,6 +102,7 @@ function parsePromotionSnapshot(snapshot: string | null | undefined): PromotionD
 }
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -294,4 +295,5 @@ export async function GET(req: NextRequest) {
     console.error('[PlatformAdmin][FinanceAnalytics] Failed to load finance analytics', err);
     return NextResponse.json({ error: 'Failed to load finance analytics' }, { status: 500, headers });
   }
+  });
 }

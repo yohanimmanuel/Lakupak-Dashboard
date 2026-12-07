@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import {
   runPlacesProspecting,
   type PlacesProspectCriteria,
@@ -41,6 +41,7 @@ function readCriteria(record: Record<string, unknown>): PlacesProspectCriteria {
  * Server-side Google Places (New) Text Search → optional Prospect rows.
  */
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -93,5 +94,6 @@ export async function POST(request: NextRequest) {
       skippedReason: c.skippedReason ?? null,
       buyerId: c.prospect?.buyerId ?? null,
     })),
+  });
   });
 }

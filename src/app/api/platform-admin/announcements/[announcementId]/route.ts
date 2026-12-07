@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { notifyMarketplacePublishedAnnouncement, notifyMarketplaceUnpublishedAnnouncement } from '@/utils/platformAnnouncementNotify';
@@ -12,6 +12,7 @@ function getId(params: { announcementId?: string }) {
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ announcementId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -109,9 +110,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ announcem
     }
     return NextResponse.json({ error: 'Failed to update announcement' }, { status: 500, headers });
   }
+  });
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ announcementId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -139,5 +142,6 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ announce
     }
     return NextResponse.json({ error: 'Failed to delete announcement' }, { status: 500, headers });
   }
+  });
 }
 

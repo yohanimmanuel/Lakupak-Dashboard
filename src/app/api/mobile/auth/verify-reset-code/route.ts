@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { validateAuthInput, getSecurityHeaders } from '@/utils/auth-security';
 import { passwordResetVerifyRateLimiter } from '@/utils/rateLimiter';
 import { resetCodeHashCandidates } from '@/lib/passwordResetCode';
@@ -13,6 +13,7 @@ import { resetCodeHashCandidates } from '@/lib/passwordResetCode';
  * before the user sets a new password (step 3).
  */
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
 
   try {
@@ -113,4 +114,5 @@ export async function POST(req: NextRequest) {
       { status: 500, headers }
     );
   }
+  });
 }

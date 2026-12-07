@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { mapHomeOfferToLatestUpdatePublic } from '@/utils/homeOfferLatestUpdate';
 
@@ -17,6 +17,7 @@ function parseLimit(req: NextRequest): number {
  * Home offers use negative `id` values to avoid colliding with PlatformAnnouncement ids.
  */
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const limit = parseLimit(req);
@@ -105,4 +106,5 @@ export async function GET(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Failed to load latest updates' }, { status: 500, headers });
   }
+  });
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import {
   createMessageTemplate,
   resolveWhatsAppCloudCredentials,
@@ -19,6 +19,7 @@ async function getSessionUserId(): Promise<number | null> {
 const CATEGORIES = new Set(['UTILITY', 'MARKETING', 'AUTHENTICATION']);
 
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -93,4 +94,5 @@ export async function POST(request: NextRequest) {
     const message = err instanceof Error ? err.message : 'Failed to create message template.';
     return NextResponse.json({ error: message }, { status: 502 });
   }
+  });
 }

@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getDbTlsStatus, prisma } from '@/lib/db';
+import { getDbTlsStatus, prisma, runWithSystemBypassDb } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  return runWithSystemBypassDb(async () => {
   const tls = getDbTlsStatus();
   const payload: {
     ok: boolean;
@@ -26,4 +27,5 @@ export async function GET() {
   } catch {
     return NextResponse.json(payload, { status: 503 });
   }
+  });
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compare } from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '../../../../../utils/auth-security';
 import { loginRateLimiter } from '../../../../../utils/rateLimiter';
 import jwt from 'jsonwebtoken';
@@ -13,6 +13,7 @@ function getJwtSecret(): string {
 }
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const rateLimitResponse = await loginRateLimiter(req);
   if (rateLimitResponse) return rateLimitResponse;
 
@@ -97,4 +98,5 @@ export async function POST(req: NextRequest) {
       { status: 500, headers },
     );
   }
+  });
 }

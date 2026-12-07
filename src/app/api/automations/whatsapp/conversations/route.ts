@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import { listBuyerCsSessionsForWorkflow } from '@/lib/automations/buyerCsSession';
 import { getOwnedWhatsAppCsWorkflow } from '@/lib/automations/whatsappCsReply';
 
@@ -14,6 +14,7 @@ async function getSessionUserId(): Promise<number | null> {
 }
 
 export async function GET(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -35,4 +36,5 @@ export async function GET(request: NextRequest) {
   const conversations = await listBuyerCsSessionsForWorkflow(workflowId, { humanOnly });
 
   return NextResponse.json({ conversations });
+  });
 }

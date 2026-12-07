@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loadNavbarGlance } from '@/lib/navbar/glance';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 
 async function getSessionUserId(): Promise<number | null> {
   const { getServerSession } = await import('next-auth');
@@ -13,6 +13,7 @@ async function getSessionUserId(): Promise<number | null> {
 }
 
 export async function GET(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -27,4 +28,5 @@ export async function GET(request: NextRequest) {
     console.error('[navbar-glance]', err instanceof Error ? err.message : err);
     return NextResponse.json({ error: 'Could not load navbar glance.' }, { status: 500 });
   }
+  });
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { kycResubmitRateLimiter } from '@/utils/rateLimiter';
 import { hashEmailVerifyToken } from '@/lib/emailVerification';
@@ -24,6 +24,7 @@ async function findValidResubmit(token: string) {
 }
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const limited = await kycResubmitRateLimiter(req);
   if (limited) return limited;
@@ -42,9 +43,11 @@ export async function GET(req: NextRequest) {
     { ok: true, email: record.user.email },
     { status: 200, headers: { ...headers, 'Cache-Control': 'no-store' } },
   );
+  });
 }
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const limited = await kycResubmitRateLimiter(req);
   if (limited) return limited;
@@ -108,4 +111,5 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Unable to save documents. Please try again.' }, { status: 500, headers });
   }
+  });
 }

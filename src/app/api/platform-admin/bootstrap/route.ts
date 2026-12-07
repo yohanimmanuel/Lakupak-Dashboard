@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders, validateAuthInput } from '@/utils/auth-security';
 import { hash } from 'bcryptjs';
 import { signPlatformAdminToken } from '@/lib/platform-admin-jwt';
@@ -13,6 +13,7 @@ import { auditAdmin } from '@/lib/audit';
  * there are no PlatformAdmin records yet.
  */
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
 
   const bootstrapKey = process.env.PLATFORM_ADMIN_BOOTSTRAP_KEY;
@@ -99,5 +100,6 @@ export async function POST(req: NextRequest) {
     maxAge: 30 * 24 * 60 * 60,
   });
   return res;
+  });
 }
 

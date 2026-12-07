@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import type { PrismaClient } from '@prisma/client';
 import { Prisma } from '@/lib/prisma-generated';
 import { getSecurityHeaders } from '../../../../../../utils/auth-security';
@@ -101,6 +101,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ orderId: string }> }
 ) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -430,4 +431,5 @@ export async function PATCH(
     console.error('[DriverOrderStatus] Failed to update order', orderId, error);
     return NextResponse.json({ error: 'Failed to update order status' }, { status: 500, headers });
   }
+  });
 }

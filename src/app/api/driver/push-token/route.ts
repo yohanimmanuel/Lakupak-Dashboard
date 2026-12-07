@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '../../../../utils/auth-security';
 import jwt from 'jsonwebtoken';
 import { driverPushTokenRateLimiter } from '@/utils/rateLimiter';
@@ -35,6 +35,7 @@ function verifyDriverToken(req: NextRequest): { sub: number; type: string } | nu
  * Body: { token: string; platform: 'ios' | 'android' }
  */
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
     console.error('[driver/push-token POST]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers });
   }
+  });
 }
 
 /**
@@ -105,6 +107,7 @@ export async function POST(req: NextRequest) {
  * Expo push token cached client-side. Body: { language: 'id' | 'en' }
  */
 export async function PATCH(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -132,6 +135,7 @@ export async function PATCH(req: NextRequest) {
     console.error('[driver/push-token PATCH]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers });
   }
+  });
 }
 
 /**
@@ -140,6 +144,7 @@ export async function PATCH(req: NextRequest) {
  * Body: { token: string }
  */
 export async function DELETE(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -168,4 +173,5 @@ export async function DELETE(req: NextRequest) {
     console.error('[driver/push-token DELETE]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers });
   }
+  });
 }

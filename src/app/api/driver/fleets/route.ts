@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '../../../../utils/auth-security';
 import jwt from 'jsonwebtoken';
 import { parseMarketplaceUserIdFromBuyerId } from '@/utils/buyerSync';
@@ -35,6 +35,7 @@ function verifyDriverToken(req: NextRequest): { sub: number; type: string } | nu
 }
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -173,4 +174,5 @@ export async function GET(req: NextRequest) {
     console.error('[DriverFleets] Failed to fetch fleets for driver', payload.sub, error);
     return NextResponse.json({ error: 'Failed to load fleets' }, { status: 500, headers });
   }
+  });
 }

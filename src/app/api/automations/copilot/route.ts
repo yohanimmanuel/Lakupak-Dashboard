@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runDistributorAppAssistant } from '@/lib/lakuAi/runDistributorAppAssistant';
 import { validateWorkflowPlan } from '@/lib/lakuAi/workflowPlan';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import { assistantEventResponse } from '@/lib/lakuAi/assistantStream';
 
 async function getSessionUserId(): Promise<number | null> {
@@ -16,6 +16,7 @@ async function getSessionUserId(): Promise<number | null> {
 
 /** Same Lakupak AI as the navbar. Workflow drafts are one thing it can do. */
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -81,5 +82,6 @@ export async function POST(request: NextRequest) {
       model: result.model,
       source: 'model',
     };
+  });
   });
 }

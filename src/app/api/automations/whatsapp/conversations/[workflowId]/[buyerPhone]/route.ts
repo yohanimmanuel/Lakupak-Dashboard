@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import { loadBuyerCsSession } from '@/lib/automations/buyerCsSession';
 import {
   decodeBuyerPhoneParam,
@@ -20,6 +20,7 @@ async function getSessionUserId(): Promise<number | null> {
 type RouteContext = { params: Promise<{ workflowId: string; buyerPhone: string }> };
 
 export async function GET(request: NextRequest, context: RouteContext) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -40,9 +41,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   return NextResponse.json({ buyerPhone, session });
+  });
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -65,4 +68,5 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const message = err instanceof Error ? err.message : 'Failed to release chat to AI.';
     return NextResponse.json({ error: message }, { status: 400 });
   }
+  });
 }

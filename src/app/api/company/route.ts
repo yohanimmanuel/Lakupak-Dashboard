@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 
 export async function GET(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   try {
     // 1. Authenticate the user
     const authenticatedUserId = await getAuthenticatedUserId(request);
@@ -90,4 +91,5 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+  });
 }

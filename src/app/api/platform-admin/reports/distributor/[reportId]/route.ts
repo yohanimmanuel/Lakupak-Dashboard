@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
@@ -10,6 +10,7 @@ import { auditAdmin } from '@/lib/audit';
  * Dismiss one report from the admin bell only — row kept for distributor user-detail history.
  */
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ reportId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -47,4 +48,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ reportId
     console.error('platform-admin report delete', err);
     return NextResponse.json({ error: 'Failed to delete report' }, { status: 500, headers });
   }
+  });
 }

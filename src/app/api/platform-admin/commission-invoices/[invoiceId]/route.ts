@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { broadcastDashboardNotification } from '@/utils/websocketBroadcast';
@@ -145,6 +145,7 @@ async function notifyCompanyUsers(params: {
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ invoiceId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -326,9 +327,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ invoiceId
     console.error('PATCH /api/platform-admin/commission-invoices/[invoiceId]', err);
     return NextResponse.json({ error: 'Failed to update invoice' }, { status: 500, headers });
   }
+  });
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ invoiceId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -378,5 +381,6 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ invoiceI
     console.error('DELETE /api/platform-admin/commission-invoices/[invoiceId]', err);
     return NextResponse.json({ error: 'Failed to delete invoice' }, { status: 500, headers });
   }
+  });
 }
 

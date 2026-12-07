@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { CompanyPaymentMethod, Prisma } from '@prisma/client';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import {
@@ -66,6 +66,7 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
 
   try {
@@ -266,12 +267,14 @@ export async function PATCH(
     console.error('PATCH /api/company/payment-methods/[id] error:', e);
     return NextResponse.json({ error: 'Failed to update payment method' }, { status: 500, headers });
   }
+  });
 }
 
 export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
 
   try {
@@ -323,4 +326,5 @@ export async function DELETE(
     console.error('DELETE /api/company/payment-methods/[id] error:', e);
     return NextResponse.json({ error: 'Failed to delete payment method' }, { status: 500, headers });
   }
+  });
 }

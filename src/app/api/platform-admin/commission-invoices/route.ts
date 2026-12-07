@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import crypto from 'crypto';
@@ -203,6 +203,7 @@ function extFromDocumentUrl(documentUrl: string): 'pdf' | 'docx' {
 }
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     requirePlatformAdminId(req);
@@ -260,9 +261,11 @@ export async function GET(req: NextRequest) {
     console.error('GET /api/platform-admin/commission-invoices', err);
     return NextResponse.json({ error: 'Failed to load commission invoices' }, { status: 500, headers });
   }
+  });
 }
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -401,5 +404,6 @@ export async function POST(req: NextRequest) {
     console.error('POST /api/platform-admin/commission-invoices', err);
     return NextResponse.json({ error: 'Failed to create commission invoice' }, { status: 500, headers });
   }
+  });
 }
 

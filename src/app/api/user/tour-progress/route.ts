@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { mergeTourBlobs, type TourProgressBlob } from '@/lib/dashboardTourProgress';
 
 async function getSessionUserId(): Promise<number | null> {
@@ -19,6 +19,7 @@ function parseUserId(session: { user?: { id?: string } } | null): number | null 
 
 /** GET current tour blob from DB (for cross-device merge). */
 export async function GET() {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -31,10 +32,12 @@ export async function GET() {
 
   const tours = (user?.dashboardTourState ?? {}) as unknown;
   return NextResponse.json({ tours });
+  });
 }
 
 /** PATCH merge client tours blob into User.dashboardTourState */
 export async function PATCH(request: Request) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -73,4 +76,5 @@ export async function PATCH(request: Request) {
   }
 
   return NextResponse.json({ ok: true, tours: merged });
+  });
 }

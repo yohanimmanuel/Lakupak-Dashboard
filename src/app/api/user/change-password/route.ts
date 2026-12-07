@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { compare, hash } from 'bcryptjs';
 import { 
   validateAuthInput, 
@@ -10,6 +10,7 @@ import { settingsOperationRateLimiter } from '../../../../utils/rateLimiter';
 import { auditAuth } from '@/lib/audit';
 
 export async function PUT(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   
   try {
@@ -149,4 +150,5 @@ export async function PUT(req: NextRequest) {
       { status: 500, headers }
     );
   }
+  });
 }

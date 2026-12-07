@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getClientIp, rateLimit } from '@/utils/rateLimiter';
 
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   try {
     // Public-ish analytics endpoint: rate limit per IP to reduce scraping/DB pressure.
     const ip = getClientIp(request);
@@ -99,4 +100,5 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+  });
 }

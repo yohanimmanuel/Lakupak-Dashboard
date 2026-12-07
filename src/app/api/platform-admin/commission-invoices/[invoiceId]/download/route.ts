@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { auditAdmin } from '@/lib/audit';
@@ -60,6 +60,7 @@ function assertCloudinaryUrl(url: string): boolean {
 }
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ invoiceId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -133,5 +134,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ invoiceId: 
       headers: { ...headers, 'content-type': 'application/json' },
     });
   }
+  });
 }
 

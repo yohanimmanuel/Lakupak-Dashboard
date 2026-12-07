@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { 
   getSecurityHeaders 
 } from '../../../../utils/auth-security';
@@ -9,6 +9,7 @@ import { settingsOperationRateLimiter } from '@/utils/rateLimiter';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   
   try {
@@ -68,5 +69,6 @@ export async function GET(req: NextRequest) {
       { status: 500, headers }
     );
   }
+  });
 }
 

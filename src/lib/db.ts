@@ -185,10 +185,10 @@ const pool = new Pool({
   max: onVercel ? 1 : parseInt(process.env.DB_POOL_MAX || '10', 10),
   min: onVercel ? 0 : parseInt(process.env.DB_POOL_MIN || '2', 10),
   // Connection timeout settings - relaxed for better reliability
-  connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '15000', 10), // Increased from 10s
-  idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '60000', 10), // Increased from 30s to keep connections longer
-  // Query timeout (applied per query) - increased for complex queries
-  query_timeout: parseInt(process.env.DB_QUERY_TIMEOUT_MS || '45000', 10), // Increased from 30s
+  connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '20000', 10),
+  idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT_MS || '60000', 10),
+  // Keep above interactive TX work under laku_app (orders/register).
+  query_timeout: parseInt(process.env.DB_QUERY_TIMEOUT_MS || '120000', 10),
   ssl: supabaseSsl,
 })
 // Supabase connections use TLS via the ssl config above; no extra URL check needed.

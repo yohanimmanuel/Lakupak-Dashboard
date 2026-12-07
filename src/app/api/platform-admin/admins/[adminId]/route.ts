@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
 import { auditAdmin } from '@/lib/audit';
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ adminId: string }> }) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const actorId = requirePlatformAdminId(req);
@@ -52,5 +53,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ adminId: 
     }
     return NextResponse.json({ error: 'Failed to update admin' }, { status: 500, headers });
   }
+  });
 }
 

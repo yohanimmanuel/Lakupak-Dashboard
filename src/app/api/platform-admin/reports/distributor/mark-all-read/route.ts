@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminMutationRateLimiter } from '@/utils/rateLimiter';
@@ -10,6 +10,7 @@ import { markRegistrationInboxAllRead } from '@/lib/platformAdminInboxState';
  * Mark all distributor reports as reviewed.
  */
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -37,4 +38,5 @@ export async function POST(req: NextRequest) {
     console.error('platform-admin reports mark-all-read', err);
     return NextResponse.json({ error: 'Failed to update reports' }, { status: 500, headers });
   }
+  });
 }

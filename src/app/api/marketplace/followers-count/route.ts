@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 
 /**
@@ -7,6 +7,7 @@ import { getSecurityHeaders } from '@/utils/auth-security';
  * Returns follower count for a distributor (dashboard user).
  */
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const { searchParams } = new URL(req.url);
@@ -24,5 +25,6 @@ export async function GET(req: NextRequest) {
     console.error('Followers count error:', e);
     return NextResponse.json({ error: 'Failed to load followers count' }, { status: 500, headers });
   }
+  });
 }
 

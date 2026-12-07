@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runDistributorAppAssistant } from '@/lib/lakuAi/runDistributorAppAssistant';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import { assistantEventResponse, type AssistantStreamResult } from '@/lib/lakuAi/assistantStream';
 import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
@@ -55,6 +55,7 @@ async function runChat(
 }
 
 export async function POST(request: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -89,4 +90,5 @@ export async function POST(request: NextRequest) {
   }
 
   return assistantEventResponse((onStatus) => runChat(userId, message, history, locale, onStatus));
+  });
 }

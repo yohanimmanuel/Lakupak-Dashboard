@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compare } from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders, validateAuthInput } from '@/utils/auth-security';
 import { loginRateLimiter } from '@/utils/rateLimiter';
 import { signPlatformAdminToken } from '@/lib/platform-admin-jwt';
@@ -8,6 +8,7 @@ import { PLATFORM_ADMIN_COOKIE } from '@/utils/platform-admin-auth';
 import { auditAuth } from '@/lib/audit';
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const rateLimitResponse = await loginRateLimiter(req);
   if (rateLimitResponse) return rateLimitResponse;
 
@@ -78,5 +79,6 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'An unexpected error occurred. Please try again.' }, { status: 500, headers });
   }
+  });
 }
 

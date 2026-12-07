@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
 import {
   decodeBuyerPhoneParam,
   getOwnedWhatsAppCsWorkflow,
@@ -21,6 +21,7 @@ async function getSessionUserId(): Promise<number | null> {
 type RouteContext = { params: Promise<{ workflowId: string; buyerPhone: string }> };
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -79,4 +80,5 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const message = err instanceof Error ? err.message : 'Failed to send reply.';
     return NextResponse.json({ error: message }, { status: 400 });
   }
+  });
 }

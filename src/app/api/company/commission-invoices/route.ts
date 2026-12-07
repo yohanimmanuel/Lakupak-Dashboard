@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { buildRawAttachmentUrl } from '@/lib/cloudinary';
@@ -64,6 +64,7 @@ function extFromDocumentUrl(documentUrl: string): 'pdf' | 'docx' {
 }
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const authenticatedUserId = await getAuthenticatedUserId(req);
@@ -136,5 +137,6 @@ export async function GET(req: NextRequest) {
     console.error('GET /api/company/commission-invoices', err);
     return NextResponse.json({ error: 'Failed to load invoices' }, { status: 500, headers });
   }
+  });
 }
 

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requirePlatformAdminId } from '@/utils/platform-admin-auth';
 import { platformAdminReadRateLimiter } from '@/utils/rateLimiter';
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const adminId = requirePlatformAdminId(req);
@@ -89,5 +90,6 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ error: 'Failed to load metrics' }, { status: 500, headers });
   }
+  });
 }
 

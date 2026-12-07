@@ -243,7 +243,7 @@ export async function deleteOrderHandler(request: NextRequest) {
         throw new Error('The selected orders could not all be deleted.');
       }
       return orderIds;
-    }, { timeout: 30_000 });
+    });
 
     try {
       await broadcastOrderUpdate(deletedOrderIds);

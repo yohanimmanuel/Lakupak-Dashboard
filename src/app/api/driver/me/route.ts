@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '../../../../utils/auth-security';
 import jwt from 'jsonwebtoken';
 import { driverMutationRateLimiter } from '@/utils/rateLimiter';
@@ -38,6 +38,7 @@ function verifyDriverToken(req: NextRequest): { sub: number; type: string } | nu
 }
 
 export async function GET(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -64,9 +65,11 @@ export async function GET(req: NextRequest) {
     },
     { status: 200, headers },
   );
+  });
 }
 
 export async function PATCH(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   const payload = verifyDriverToken(req);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
@@ -129,4 +132,5 @@ export async function PATCH(req: NextRequest) {
     },
     { status: 200, headers },
   );
+  });
 }

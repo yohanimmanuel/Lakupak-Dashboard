@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { telemetrySessionRateLimiter } from '@/utils/rateLimiter';
@@ -15,6 +15,7 @@ const MERGE_GAP_SEC = 90;
 const SESSION_MERGE_ADVISORY_KEY1 = 872_002;
 
 export async function POST(req: NextRequest) {
+  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
   try {
     const userId = await getAuthenticatedUserId(req);
@@ -112,5 +113,6 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Failed to record session' }, { status: 500, headers });
   }
+  });
 }
 
