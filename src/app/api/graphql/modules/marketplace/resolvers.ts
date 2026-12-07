@@ -83,7 +83,8 @@ export const marketplaceResolvers = {
         });
       }
       if (user.type === 'sales') {
-        if (!user.salesAgentId || !user.distributorId) {
+        const salesDistributorId = user.distributorId;
+        if (!user.salesAgentId || !salesDistributorId) {
           throw new GraphQLError('Sign in with your distributor referral code to view products', {
             extensions: { code: 'UNAUTHENTICATED' },
           });
@@ -91,7 +92,7 @@ export const marketplaceResolvers = {
         const requestedBuyerId = typeof args.buyerId === 'string' ? args.buyerId.trim() : '';
         let segmentBusinessType: string | null = null;
         if (requestedBuyerId) {
-          const assigned = await getAssignedBuyer(user.salesAgentId, user.distributorId, requestedBuyerId);
+          const assigned = await getAssignedBuyer(user.salesAgentId, salesDistributorId, requestedBuyerId);
           if (!assigned) {
             throw new GraphQLError('That client is not assigned to you.', {
               extensions: { code: 'FORBIDDEN' },
@@ -104,7 +105,7 @@ export const marketplaceResolvers = {
         return runWithDbRlsBound(() =>
           fetchMarketplaceProducts({
             ...catalogArgs,
-            distributorIds: [user.distributorId],
+            distributorIds: [salesDistributorId],
             segmentBusinessType,
           }),
         );
