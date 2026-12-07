@@ -154,7 +154,7 @@ const POINT_MEDIA: Partial<Record<FeatureModuleSlug, Record<number, PointMediaCo
     5: {
       type: 'single',
       placement: 'center',
-      image: { src: '/Dashboardoffers4.png', width: 1515, height: 521 },
+      image: { src: '/Dashboardmarketing3.png', width: 1477, height: 780 },
     },
   },
   sales: {
@@ -163,16 +163,17 @@ const POINT_MEDIA: Partial<Record<FeatureModuleSlug, Record<number, PointMediaCo
       placement: 'center',
       image: { src: '/Dashboardsales.png', width: 1538, height: 687 },
     },
-    2: {
-      type: 'single',
-      placement: 'center',
-      image: { src: '/Dashboardsales3.png', width: 1511, height: 452 },
-    },
-    3: {
-      type: 'single',
-      placement: 'center',
-      image: { src: '/Dashboardsales1.png', width: 1533, height: 727 },
-    },
+    // MVP pause: sales jobs steps
+    // 2: {
+    //   type: 'single',
+    //   placement: 'center',
+    //   image: { src: '/Dashboardsales3.png', width: 1511, height: 452 },
+    // },
+    // 3: {
+    //   type: 'single',
+    //   placement: 'center',
+    //   image: { src: '/Dashboardsales1.png', width: 1533, height: 727 },
+    // },
   },
   analytics: {
     1: {

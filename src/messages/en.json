@@ -218,45 +218,37 @@
           "desc": "When that retailer orders, the purchase order uses their rate. You send the price when you want it confirmed."
         },
         "5": {
-          "title": "See which rates were used",
-          "desc": "Track usage and discount given on each offer so you know which retailer rates actually moved volume."
+          "title": "Campaign maker",
+          "desc": "Build retailer campaigns from templates—product launch, promotion, announcement, or flash sale—then preview the message and publish it to your Marketplace banner."
         }
       }
     },
     "sales": {
       "menuLabel": "Sales",
-      "title": "Sales work that uses limited time well",
-      "subtitle": "Turn connected account and order signals into jobs, assign reps, and record what was presented so visits start from evidence, not reconstruction.",
+      "title": "Sales team that stays organized",
+      "subtitle": "Add managers and reps, set favourite products and targets, and keep the people who sell for you in one place.",
       "placeholder": "Sales module preview. Replace image",
       "overview": {
-        "summary": "Sales is how a distributor runs field work from Dashboard. Managers create jobs from connected account and order signals, assign them, and record completion. WhatsApp carries the day's list to each rep so scarce visit time is spent executing, not piecing context together.",
+        "summary": "Sales is how a distributor runs their field team from Dashboard. Add managers and sales reps, set what they sell and their targets, and keep the team roster visible so coverage is clear.",
         "highlights": {
           "1": {
             "title": "A manager for the team",
-            "desc": "Add the sales manager who prioritises opportunities and follows what each rep still has open."
+            "desc": "Add the sales manager who owns the roster and follows what each rep still has open."
           },
           "2": {
-            "title": "Jobs from opportunity to completion",
-            "desc": "Create the visit around a product introduction, promotion, stock check, or follow-up, then mark it complete with the details that job asked for."
+            "title": "Reps with profiles and targets",
+            "desc": "Create each agent with contact details, favourite products, reporting preferences, and sales targets."
           },
           "3": {
-            "title": "The day's work on WhatsApp",
-            "desc": "The AI sends each rep their job list. They reply in chat, and the job records what they finished."
+            "title": "One roster for the field team",
+            "desc": "See who is on the team and what they cover, without reconstructing the roster from chats and spreadsheets."
           }
         }
       },
       "points": {
         "1": {
           "title": "Add sales team",
-          "desc": "Add your sales team and assign the people who manage and carry out field work. Jobs stay tied to each rep, with open work visible to the team."
-        },
-        "2": {
-          "title": "Create, assign, and complete the jobs",
-          "desc": "Add the visit, put it on the rep who will do it, and mark it complete with the details that job asked for. Present suitable products in the limited time each retailer gives you."
-        },
-        "3": {
-          "title": "Delegate the day on WhatsApp",
-          "desc": "The AI sends each rep their job list on WhatsApp. The rep replies in chat with what they finished, and the job records the promotion, stock, payment, return, or competitor."
+          "desc": "Add your sales team and assign the people who manage and carry out field work. Each rep gets a profile, favourite products, reporting preferences, and targets."
         }
       }
     },
@@ -464,8 +456,8 @@
       },
       "sales": {
         "1": {
-          "title": "Prioritise what needs attention",
-          "desc": "Focus managers on accounts and follow-ups that matter now, instead of reconstructing the day from chats and memory."
+          "title": "Add sales team",
+          "desc": "Add managers and reps with profiles, favourite products, reporting preferences, and targets so the field roster lives in one place."
         },
         "2": {
           "title": "Create targeted jobs",
@@ -479,8 +471,8 @@
           "title": "Record outcomes",
           "desc": "Capture what was presented and ordered so the next visit starts from evidence, not a blank page."
         },
-        "title": "Sales execution without operational fog",
-        "subtitle": "Help teams act from one connected view of clients, orders, and offers, instead of reconstructing the business before every visit.",
+        "title": "Sales team that stays organized",
+        "subtitle": "Add managers and reps, set favourite products and targets, and keep the people who sell for you in one place.",
         "placeholder": "Sales preview. Replace image"
       },
       "moat": {

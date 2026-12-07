@@ -218,45 +218,37 @@
           "desc": "Saat retailer itu memesan, pesanan pembelian memakai tarif mereka. Anda mengirim harga saat ingin mengonfirmasinya."
         },
         "5": {
-          "title": "Lihat tarif mana yang terpakai",
-          "desc": "Lacak penggunaan dan diskon yang diberikan pada setiap penawaran agar Anda tahu tarif retailer mana yang menggerakkan volume."
+          "title": "Pembuat kampanye",
+          "desc": "Susun kampanye retailer dari template—peluncuran produk, promosi, pengumuman, atau flash sale—lalu pratinjau pesan dan terbitkan ke banner Marketplace Anda."
         }
       }
     },
     "sales": {
       "menuLabel": "Penjualan",
-      "title": "Kerja penjualan yang memakai waktu terbatas dengan baik",
-      "subtitle": "Ubah sinyal akun dan pesanan yang terhubung menjadi pekerjaan, tugaskan sales, dan catat apa yang dipresentasikan agar kunjungan dimulai dari bukti, bukan rekonstruksi.",
+      "title": "Tim penjualan yang tetap terorganisir",
+      "subtitle": "Tambahkan manager dan sales, atur produk favorit serta target, dan simpan orang yang menjual untuk Anda di satu tempat.",
       "placeholder": "Pratinjau modul penjualan. Ganti gambar",
       "overview": {
-        "summary": "Penjualan adalah cara distributor menjalankan kerja lapangan dari Dashboard. Manajer membuat pekerjaan dari sinyal akun dan pesanan yang terhubung, menugaskannya, dan mencatat penyelesaian. WhatsApp membawa daftar hari itu ke tiap sales agar waktu kunjungan yang terbatas dipakai untuk mengeksekusi, bukan merangkai konteks.",
+        "summary": "Penjualan adalah cara distributor menjalankan tim lapangan dari Dashboard. Tambahkan manager dan sales, atur apa yang mereka jual serta targetnya, dan jaga daftar tim agar cakupan tetap jelas.",
         "highlights": {
           "1": {
             "title": "Manager untuk tim",
-            "desc": "Tambahkan sales manager yang membuat pekerjaan dan memantau apa yang masih terbuka pada tiap sales."
+            "desc": "Tambahkan sales manager yang mengelola daftar tim dan memantau apa yang masih terbuka pada tiap sales."
           },
           "2": {
-            "title": "Pekerjaan dari dibuat sampai selesai",
-            "desc": "Buat kunjungan, pasang pada sales yang akan menjalankannya, dan tandai selesai dengan detail yang diminta pekerjaan itu."
+            "title": "Sales dengan profil dan target",
+            "desc": "Buat setiap agen dengan detail kontak, produk favorit, preferensi laporan, dan target penjualan."
           },
           "3": {
-            "title": "Pekerjaan hari itu di WhatsApp",
-            "desc": "AI mengirim daftar pekerjaan ke tiap sales. Mereka membalas di chat, dan pekerjaan mencatat apa yang sudah selesai."
+            "title": "Satu daftar untuk tim lapangan",
+            "desc": "Lihat siapa yang ada di tim dan apa yang mereka cover, tanpa merekonstruksi daftar dari chat dan spreadsheet."
           }
         }
       },
       "points": {
         "1": {
           "title": "Tambah tim penjualan",
-          "desc": "Tambahkan tim penjualan Anda dan tetapkan orang yang mengelola serta menjalankan pekerjaan lapangan. Pekerjaan tetap terhubung ke tiap sales, dengan pekerjaan terbuka terlihat oleh tim."
-        },
-        "2": {
-          "title": "Buat, tetapkan, dan selesaikan pekerjaan",
-          "desc": "Tambahkan kunjungan, pasang pada sales yang akan menjalankannya, dan tandai selesai dengan detail yang diminta pekerjaan itu. Produk yang sama bisa mencakup beberapa klien. Cek stok menghitung stok di toko pembeli. Pekerjaan yang sudah selesai bisa dikoreksi nanti."
-        },
-        "3": {
-          "title": "Delegasikan hari itu lewat WhatsApp",
-          "desc": "AI mengirim daftar pekerjaan tiap sales lewat WhatsApp. Sales membalas di chat dengan apa yang sudah selesai, dan pekerjaan mencatat promosi, stok, pembayaran, retur, atau pesaing."
+          "desc": "Tambahkan tim penjualan Anda dan tetapkan orang yang mengelola serta menjalankan kerja lapangan. Setiap sales mendapat profil, produk favorit, preferensi laporan, dan target."
         }
       }
     },
@@ -464,8 +456,8 @@
       },
       "sales": {
         "1": {
-          "title": "Prioritaskan yang butuh perhatian",
-          "desc": "Fokuskan manajer pada akun dan follow-up yang penting sekarang, bukan merekonstruksi hari dari chat dan ingatan."
+          "title": "Tambah tim penjualan",
+          "desc": "Tambahkan manager dan sales dengan profil, produk favorit, preferensi laporan, dan target agar daftar tim lapangan ada di satu tempat."
         },
         "2": {
           "title": "Buat pekerjaan terarah",
@@ -479,8 +471,8 @@
           "title": "Catat hasil",
           "desc": "Rekam apa yang dipresentasikan dan dipesan agar kunjungan berikutnya dimulai dari bukti, bukan halaman kosong."
         },
-        "title": "Eksekusi penjualan tanpa kabut operasional",
-        "subtitle": "Bantu tim bertindak dari satu pandangan klien, pesanan, dan penawaran yang terhubung, bukan merekonstruksi bisnis sebelum setiap kunjungan.",
+        "title": "Tim penjualan yang tetap terorganisir",
+        "subtitle": "Tambahkan manager dan sales, atur produk favorit serta target, dan simpan orang yang menjual untuk Anda di satu tempat.",
         "placeholder": "Pratinjau penjualan. Ganti gambar"
       },
       "moat": {
