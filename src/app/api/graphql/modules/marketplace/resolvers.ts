@@ -106,10 +106,24 @@ export const marketplaceResolvers = {
           segmentBusinessType,
         });
       }
+      // Closed storefront requires a distributor scope. Re-resolve membership when
+      // Apollo context missed it (e.g. Buyer RLS before marketplace GUC was bound).
+      let distributorIds = user.distributorId ? [user.distributorId] : [];
+      if (distributorIds.length === 0) {
+        const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
+        const { setDbSecurityContext } = await import('@/lib/db');
+        setDbSecurityContext({
+          userId: user.id,
+          principalType: 'marketplace',
+          skipRateLimit: true,
+        });
+        const resolved = await activeStorefrontDistributorId(user.id);
+        if (resolved) distributorIds = [resolved];
+      }
       return fetchMarketplaceProducts({
         ...args,
         marketplaceUserId: user.id,
-        distributorIds: user.distributorId ? [user.distributorId] : [],
+        distributorIds,
       });
     },
     mobileCart: async (_: unknown, args: { userId: number }, ctx: unknown) => {
@@ -127,9 +141,21 @@ export const marketplaceResolvers = {
     ) => fetchMobileUserActivity({ ...activityOwner(ctx, args.userId), type: args.type }),
     mobileOrders: async (_: unknown, args: { userId: number; page?: number; limit?: number }, ctx: unknown) => {
       requireMarketplaceUser(ctx, args.userId);
+      const user = getContextUser(ctx);
+      let distributorId = user?.distributorId ?? null;
+      if (distributorId == null && user?.type === 'marketplace') {
+        const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
+        const { setDbSecurityContext } = await import('@/lib/db');
+        setDbSecurityContext({
+          userId: user.id,
+          principalType: 'marketplace',
+          skipRateLimit: true,
+        });
+        distributorId = await activeStorefrontDistributorId(user.id);
+      }
       return fetchMobileOrders({
         ...args,
-        distributorId: getContextUser(ctx)?.distributorId ?? null,
+        distributorId,
       });
     },
     mobileSearchHistory: async (

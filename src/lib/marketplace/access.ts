@@ -276,6 +276,35 @@ export async function activeStorefrontDistributorId(
   marketplaceUserId: number,
   claimedDistributorId?: number | null,
 ): Promise<number | null> {
+  // Prefer an exact membership row for the JWT-claimed distributor (cheaper + clearer under RLS).
+  if (
+    typeof claimedDistributorId === 'number' &&
+    Number.isInteger(claimedDistributorId) &&
+    claimedDistributorId > 0
+  ) {
+    const buyerId = buildMobileBuyerId(marketplaceUserId, claimedDistributorId);
+    const row = await prisma.buyer.findUnique({
+      where: { buyerId },
+      select: { userId: true, status: true },
+    });
+    if (
+      row?.userId === claimedDistributorId &&
+      isActiveStatus(row.status)
+    ) {
+      const distributor = await prisma.user.findUnique({
+        where: { id: claimedDistributorId },
+        select: { id: true, isSuspended: true, accountStatus: true },
+      });
+      if (
+        distributor &&
+        !distributor.isSuspended &&
+        distributor.accountStatus === 'active'
+      ) {
+        return claimedDistributorId;
+      }
+    }
+  }
+
   const members = await marketplaceMemberDistributorIds(marketplaceUserId);
   if (
     typeof claimedDistributorId === 'number' &&
