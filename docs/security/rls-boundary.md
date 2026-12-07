@@ -50,7 +50,7 @@ Local stays on postgres so you always see data. Production uses `laku_app` once 
 1. `npm run test:rls` green on a migrated database.
 2. `ALTER ROLE laku_app LOGIN PASSWORD '…'` (or Supabase dashboard).
 3. Deploy the build that wraps queries with SET LOCAL (see `src/lib/db.ts`) **and** binds principals in:
-   - GraphQL (`runWithDbSecurityContext`)
+   - GraphQL (`runWithDbSecurityContext`; marketplace JWT → `principalType=marketplace`)
    - `getAuthenticatedUserId` / `getAuthenticatedMarketplaceUserId`
    - Marketplace login/register (post-auth `bypassRls` for Buyer membership writes)
    - Sales session (dashboard principal = distributor `userId`)

@@ -8,7 +8,11 @@ import {
   runWithDbSecurityContext,
   setDbSecurityContext,
 } from '@/lib/db';
-import { getAuthenticatedUserId } from '@/utils/auth-helpers';
+import {
+  getAuthenticatedMarketplaceUserId,
+  getAuthenticatedUserId,
+} from '@/utils/auth-helpers';
+import { getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
 import { GraphQLError } from 'graphql';
 
 import { baseTypeDefs, baseResolvers } from './modules/common/schema';
@@ -498,14 +502,43 @@ async function handler(request: NextRequest) {
     if (operation) {
       const { query } = operation;
       
-      // Dashboard browser uses NextAuth cookies; mobile/API use Bearer JWT.
-      // Always resolve the same way as requireDashboardUser so RLS GUC gets User.id.
-      const userId = await getAuthenticatedUserId(request);
+      // Resolve principal for RLS GUCs. Marketplace web sends a marketplace JWT —
+      // getAuthenticatedUserId ignores those, so we must not default to dashboard.
+      const marketplaceAuth = await getAuthenticatedMarketplaceUserId(request);
+      const salesAuth = marketplaceAuth.ok
+        ? null
+        : await getAuthenticatedSalesAgent(request);
+      const dashboardUserId =
+        marketplaceAuth.ok || salesAuth?.ok
+          ? null
+          : await getAuthenticatedUserId(request);
+
+      let rlsUserId: number | null = null;
+      let rlsPrincipal: 'dashboard' | 'marketplace' = 'dashboard';
+      if (marketplaceAuth.ok) {
+        rlsUserId = marketplaceAuth.userId;
+        rlsPrincipal = 'marketplace';
+      } else if (salesAuth?.ok) {
+        // Sales catalog/orders are scoped to the distributor tenant.
+        rlsUserId = salesAuth.session.distributorId;
+        rlsPrincipal = 'dashboard';
+      } else {
+        rlsUserId = dashboardUserId;
+        rlsPrincipal = 'dashboard';
+      }
+
+      // Rate-limit key: marketplace id, sales login id, or dashboard user id.
+      const userId =
+        marketplaceAuth.ok
+          ? marketplaceAuth.userId
+          : salesAuth?.ok
+            ? salesAuth.session.loginId
+            : dashboardUserId;
 
       // Bind RLS context for the rest of this request (ALS.run wraps Apollo below).
-      rlsContextForRequest = await buildDbSecurityContextFromRequest(request, userId, {
+      rlsContextForRequest = await buildDbSecurityContextFromRequest(request, rlsUserId, {
         skipRateLimit: true,
-        principalType: 'dashboard',
+        principalType: rlsPrincipal,
       });
       setDbSecurityContext(rlsContextForRequest);
       
