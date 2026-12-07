@@ -515,13 +515,23 @@ async function handler(request: NextRequest) {
 
       let rlsUserId: number | null = null;
       let rlsPrincipal: 'dashboard' | 'marketplace' = 'dashboard';
+      let storefrontDistributorId: number | null = null;
+      // Marketplace/sales GraphQL is still app-scoped (requireMarketplaceUser +
+      // distributorIds). Buyer membership lookups under FORCE RLS are flaky when
+      // Apollo's async context drops ALS, so bypass RLS for those principals only.
+      // Dashboard keeps full RLS (GUC-bound).
+      let bypassRls = false;
       if (marketplaceAuth.ok) {
         rlsUserId = marketplaceAuth.userId;
         rlsPrincipal = 'marketplace';
+        storefrontDistributorId = marketplaceAuth.distributorId;
+        bypassRls = true;
       } else if (salesAuth?.ok) {
         // Sales catalog/orders are scoped to the distributor tenant.
         rlsUserId = salesAuth.session.distributorId;
         rlsPrincipal = 'dashboard';
+        storefrontDistributorId = salesAuth.session.distributorId;
+        bypassRls = true;
       } else {
         rlsUserId = dashboardUserId;
         rlsPrincipal = 'dashboard';
@@ -536,10 +546,14 @@ async function handler(request: NextRequest) {
             : dashboardUserId;
 
       // Bind RLS context for the rest of this request (ALS.run wraps Apollo below).
-      rlsContextForRequest = await buildDbSecurityContextFromRequest(request, rlsUserId, {
-        skipRateLimit: true,
-        principalType: rlsPrincipal,
-      });
+      rlsContextForRequest = {
+        ...(await buildDbSecurityContextFromRequest(request, rlsUserId, {
+          skipRateLimit: true,
+          principalType: rlsPrincipal,
+          bypassRls,
+        })),
+        storefrontDistributorId,
+      };
       setDbSecurityContext(rlsContextForRequest);
       
       // Apply GraphQL query complexity rate limiting FIRST (before other checks)

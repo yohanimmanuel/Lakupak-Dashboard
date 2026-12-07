@@ -20,6 +20,12 @@ interface DbSecurityContext {
   principalType?: 'dashboard' | 'marketplace' | 'sales'
   /** When true, SET app.bypass_rls for trusted batch jobs (never from request input). */
   bypassRls?: boolean
+  /**
+   * Closed-storefront distributor User.id for marketplace/sales JWTs.
+   * Stashed so GraphQL resolvers can scope catalog/orders if Apollo context
+   * missed Buyer membership under RLS.
+   */
+  storefrontDistributorId?: number | null
   ip?: string
   userAgent?: string
   requestHeaders?: Record<string, string>

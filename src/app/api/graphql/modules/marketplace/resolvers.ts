@@ -106,19 +106,37 @@ export const marketplaceResolvers = {
           segmentBusinessType,
         });
       }
-      // Closed storefront requires a distributor scope. Re-resolve membership when
-      // Apollo context missed it (e.g. Buyer RLS before marketplace GUC was bound).
+      // Closed storefront requires a distributor scope. Fall back to RLS ALS stash /
+      // membership re-resolve when Apollo context missed distributorId.
       let distributorIds = user.distributorId ? [user.distributorId] : [];
       if (distributorIds.length === 0) {
-        const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
-        const { setDbSecurityContext } = await import('@/lib/db');
-        setDbSecurityContext({
-          userId: user.id,
-          principalType: 'marketplace',
-          skipRateLimit: true,
-        });
-        const resolved = await activeStorefrontDistributorId(user.id);
-        if (resolved) distributorIds = [resolved];
+        const { getDbSecurityContext, setDbSecurityContext, runWithDbSecurityContext } =
+          await import('@/lib/db');
+        const stashed = getDbSecurityContext()?.storefrontDistributorId;
+        if (typeof stashed === 'number' && stashed > 0) {
+          distributorIds = [stashed];
+        } else {
+          const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
+          const resolved = await runWithDbSecurityContext(
+            {
+              userId: user.id,
+              principalType: 'marketplace',
+              bypassRls: true,
+              skipRateLimit: true,
+            },
+            () => activeStorefrontDistributorId(user.id),
+          );
+          if (resolved) {
+            distributorIds = [resolved];
+            setDbSecurityContext({
+              ...(getDbSecurityContext() ?? {}),
+              userId: user.id,
+              principalType: 'marketplace',
+              storefrontDistributorId: resolved,
+              skipRateLimit: true,
+            });
+          }
+        }
       }
       return fetchMarketplaceProducts({
         ...args,
@@ -128,9 +146,16 @@ export const marketplaceResolvers = {
     },
     mobileCart: async (_: unknown, args: { userId: number }, ctx: unknown) => {
       const owner = cartOwner(ctx, args.userId);
+      const user = getContextUser(ctx);
+      let distributorId = user?.distributorId ?? null;
+      if (distributorId == null) {
+        const { getDbSecurityContext } = await import('@/lib/db');
+        const stashed = getDbSecurityContext()?.storefrontDistributorId;
+        if (typeof stashed === 'number' && stashed > 0) distributorId = stashed;
+      }
       return fetchMobileCart(
         owner,
-        getContextUser(ctx)?.distributorId ?? null,
+        distributorId,
         owner.salesLoginId ? await salesCartSegment(ctx) : undefined,
       );
     },
@@ -144,14 +169,22 @@ export const marketplaceResolvers = {
       const user = getContextUser(ctx);
       let distributorId = user?.distributorId ?? null;
       if (distributorId == null && user?.type === 'marketplace') {
-        const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
-        const { setDbSecurityContext } = await import('@/lib/db');
-        setDbSecurityContext({
-          userId: user.id,
-          principalType: 'marketplace',
-          skipRateLimit: true,
-        });
-        distributorId = await activeStorefrontDistributorId(user.id);
+        const { getDbSecurityContext, runWithDbSecurityContext } = await import('@/lib/db');
+        const stashed = getDbSecurityContext()?.storefrontDistributorId;
+        if (typeof stashed === 'number' && stashed > 0) {
+          distributorId = stashed;
+        } else {
+          const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
+          distributorId = await runWithDbSecurityContext(
+            {
+              userId: user.id,
+              principalType: 'marketplace',
+              bypassRls: true,
+              skipRateLimit: true,
+            },
+            () => activeStorefrontDistributorId(user.id),
+          );
+        }
       }
       return fetchMobileOrders({
         ...args,

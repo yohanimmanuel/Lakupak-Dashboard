@@ -50,10 +50,11 @@ Local stays on postgres so you always see data. Production uses `laku_app` once 
 1. `npm run test:rls` green on a migrated database.
 2. `ALTER ROLE laku_app LOGIN PASSWORD '…'` (or Supabase dashboard).
 3. Deploy the build that wraps queries with SET LOCAL (see `src/lib/db.ts`) **and** binds principals in:
-   - GraphQL (`runWithDbSecurityContext`; marketplace JWT → `principalType=marketplace`)
+   - GraphQL (`runWithDbSecurityContext`; marketplace/sales JWT → `bypassRls` for catalog; dashboard stays GUC-bound)
    - `getAuthenticatedUserId` / `getAuthenticatedMarketplaceUserId`
    - Marketplace login/register (post-auth `bypassRls` for Buyer membership writes)
    - Sales session (dashboard principal = distributor `userId`)
+   - Storefront scope from JWT `distributorId` + `storefrontDistributorId` ALS stash when Buyer lookup is empty
 4. **Preview first**: Vercel Preview `DATABASE_URL` = `laku_app.…` (same **aws-1** pooler host as postgres), `DIRECT_URL` = owner, `DB_APPLY_RLS_GUC=true`. Smoke dashboard login + home metrics + marketplace web login.
 5. Then Production with the same three vars. Keep local `.env` on `postgres.…`.
 6. Instant rollback: Production `DATABASE_URL` → `postgres.…`, `DB_APPLY_RLS_GUC` → `false`, redeploy.

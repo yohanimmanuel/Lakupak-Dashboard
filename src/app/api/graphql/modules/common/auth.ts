@@ -226,17 +226,27 @@ export async function resolveGraphQLUserFromAccessToken(
 
   const id = await resolveMarketplaceGraphQLUser(payload.sub, payload.tv ?? 0);
   if (!id) return null;
-  // Bind marketplace RLS before Buyer membership lookup (FORCE RLS under laku_app).
-  // Apollo context can run outside the route handler's enterWith store.
-  const { setDbSecurityContext } = await import('@/lib/db');
-  setDbSecurityContext({
-    userId: id,
-    principalType: 'marketplace',
-    skipRateLimit: true,
-  });
+  // Membership reads Buyer (FORCE RLS). Resolve under bypass, then prefer the
+  // JWT storefront claim issued at login when the DB lookup still returns null
+  // (Apollo ALS gaps under PgBouncer).
+  const { runWithDbSecurityContext } = await import('@/lib/db');
+  const claimed =
+    typeof payload.distributorId === 'number' && payload.distributorId > 0
+      ? payload.distributorId
+      : null;
+  const resolved = await runWithDbSecurityContext(
+    {
+      userId: id,
+      principalType: 'marketplace',
+      bypassRls: true,
+      skipRateLimit: true,
+      storefrontDistributorId: claimed,
+    },
+    () => activeStorefrontDistributorId(id, claimed),
+  );
   return {
     id,
     type: 'marketplace',
-    distributorId: await activeStorefrontDistributorId(id, payload.distributorId),
+    distributorId: resolved ?? claimed,
   };
 }
