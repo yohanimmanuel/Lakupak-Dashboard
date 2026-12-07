@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hash } from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import { prisma, setDbSecurityContext } from '@/lib/db';
 import {
   validateAuthInput,
   getSecurityHeaders,
 } from '../../../../../utils/auth-security';
-import { registerRateLimiter } from '@/utils/rateLimiter';
+import { getClientIp, registerRateLimiter } from '@/utils/rateLimiter';
 import { auditAuth } from '@/lib/audit';
 import { syncMarketplaceUserToBuyerProfiles } from '@/utils/buyerSync';
 import { normalizeMarketplacePhone } from '@/utils/marketplacePhone';
@@ -230,6 +230,16 @@ export async function POST(req: NextRequest) {
         );
       }
       throw error;
+    });
+
+    // Buyer create/update under laku_app needs bypass (WITH CHECK is dashboard-only).
+    setDbSecurityContext({
+      userId: user.id,
+      principalType: 'marketplace',
+      bypassRls: true,
+      ip: getClientIp(req),
+      userAgent: req.headers.get('user-agent') || undefined,
+      skipRateLimit: true,
     });
 
     const membership = await ensureMarketplaceMembership(user.id, invitingDistributor.id);

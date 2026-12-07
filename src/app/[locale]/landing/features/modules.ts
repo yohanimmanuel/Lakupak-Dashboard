@@ -65,7 +65,7 @@ export const FEATURE_MODULES: FeatureModuleDef[] = [
     icon: BadgeDollarSign,
     surfaces: ['dashboard'],
     // Team steps only for now; jobs steps stay paused in FeatureModulePage media/copy
-    pointsCount: 1,
+    pointsCount: 2,
     highlightsCount: 3,
   },
   {

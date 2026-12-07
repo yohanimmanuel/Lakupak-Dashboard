@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compare } from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import { prisma, setDbSecurityContext } from '@/lib/db';
+import { getClientIp } from '@/utils/rateLimiter';
 import { 
   validateAuthInput, 
   getSecurityHeaders
@@ -116,6 +117,17 @@ export async function POST(req: NextRequest) {
         { status: 403, headers }
       );
     }
+
+    // Membership touches Buyer (FORCE RLS). Bypass for this trusted post-auth bootstrap
+    // because Buyer WITH CHECK only allows dashboard writes without bypass.
+    setDbSecurityContext({
+      userId: user.id,
+      principalType: 'marketplace',
+      bypassRls: true,
+      ip: getClientIp(req),
+      userAgent: req.headers.get('user-agent') || undefined,
+      skipRateLimit: true,
+    });
 
     const membership = await joinOrRequireMembership(user.id, body.referralCode);
     if ('error' in membership) {

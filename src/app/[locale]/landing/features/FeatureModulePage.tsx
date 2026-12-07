@@ -161,15 +161,24 @@ const POINT_MEDIA: Partial<Record<FeatureModuleSlug, Record<number, PointMediaCo
     1: {
       type: 'single',
       placement: 'center',
-      image: { src: '/Dashboardsales.png', width: 1538, height: 687 },
+      image: { src: '/Dashboardsales5.png', width: 1507, height: 771 },
+    },
+    2: {
+      type: 'diagonal',
+      back: { src: '/Dashboardsales9.png', width: 1527, height: 756 },
+      front: { src: '/Dashboardsales8.png', width: 1547, height: 560 },
+      orientation: 'tr-bl',
+      scale: 'sm',
+      backWidthClass: 'w-[88%] sm:w-[82%]',
+      frontWidthClass: 'w-[88%] sm:w-[82%]',
     },
     // MVP pause: sales jobs steps
-    // 2: {
+    // 3: {
     //   type: 'single',
     //   placement: 'center',
     //   image: { src: '/Dashboardsales3.png', width: 1511, height: 452 },
     // },
-    // 3: {
+    // 4: {
     //   type: 'single',
     //   placement: 'center',
     //   image: { src: '/Dashboardsales1.png', width: 1533, height: 727 },

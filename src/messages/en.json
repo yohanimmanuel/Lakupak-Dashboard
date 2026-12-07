@@ -247,8 +247,12 @@
       },
       "points": {
         "1": {
-          "title": "Add sales team",
-          "desc": "Add your sales team and assign the people who manage and carry out field work. Each rep gets a profile, favourite products, reporting preferences, and targets."
+          "title": "Sales profile",
+          "desc": "Open any rep to see contact details, location, status, assigned products, assigned clients, order history for those accounts, and sales targets in one profile."
+        },
+        "2": {
+          "title": "Sales directory and teams",
+          "desc": "Browse agents as individuals or group them into teams. Search and filter by role or status, then edit the roster without reconstructing it from chats."
         }
       }
     },
@@ -456,12 +460,12 @@
       },
       "sales": {
         "1": {
-          "title": "Add sales team",
-          "desc": "Add managers and reps with profiles, favourite products, reporting preferences, and targets so the field roster lives in one place."
+          "title": "Sales profile",
+          "desc": "See contact details, assigned products and clients, order history, and targets for each rep in one profile."
         },
         "2": {
-          "title": "Create targeted jobs",
-          "desc": "Turn connected order and client signals into visits: introduce a product, promote an offer, check stock, or follow up."
+          "title": "Sales directory and teams",
+          "desc": "Browse agents individually or by team, then search and filter the roster by role or status."
         },
         "3": {
           "title": "Assign each sales rep",

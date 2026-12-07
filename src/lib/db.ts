@@ -32,11 +32,22 @@ const dbSecurityContext = new AsyncLocalStorage<DbSecurityContext>()
 const rlsTxDepth = new AsyncLocalStorage<number>()
 
 /**
- * Set database security context for current async execution
- * Call this in API routes before executing Prisma queries
+ * Set database security context for current async execution.
+ * Prefer `runWithDbSecurityContext` around request handlers when possible —
+ * `enterWith` can be lost across some async pool boundaries on serverless.
  */
 export function setDbSecurityContext(context: DbSecurityContext): void {
   dbSecurityContext.enterWith(context)
+}
+
+/**
+ * Run `fn` with a stable ALS store for RLS / audit context (preferred over enterWith).
+ */
+export function runWithDbSecurityContext<T>(
+  context: DbSecurityContext,
+  fn: () => Promise<T> | T,
+): Promise<T> | T {
+  return dbSecurityContext.run(context, fn)
 }
 
 /**
@@ -163,8 +174,8 @@ const basePrisma = globalForPrisma.prisma ?? new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 })
 
-function shouldBindRlsGuc(): boolean {
-  return process.env.DB_APPLY_RLS_GUC === 'true' && getDbSecurityContext() != null;
+function shouldBindRlsGuc(context: DbSecurityContext | undefined = getDbSecurityContext()): boolean {
+  return process.env.DB_APPLY_RLS_GUC === 'true' && context != null;
 }
 
 async function runWithOptionalRlsTransaction<T>(
@@ -172,9 +183,12 @@ async function runWithOptionalRlsTransaction<T>(
   model: string | undefined,
   args: unknown,
   query: (args: unknown) => Promise<T>,
+  /** Capture ALS at query entry — do not re-read after awaits (serverless pool gaps). */
+  boundContext?: DbSecurityContext,
 ): Promise<T> {
+  const context = boundContext ?? getDbSecurityContext();
   // Already inside an RLS transaction (SET LOCAL active on this connection).
-  if (!shouldBindRlsGuc() || getRlsTxDepth() > 0) {
+  if (!shouldBindRlsGuc(context) || getRlsTxDepth() > 0) {
     return query(args);
   }
 
@@ -183,7 +197,7 @@ async function runWithOptionalRlsTransaction<T>(
   return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
     return basePrisma.$transaction(
       async (tx) => {
-        await applyDbRlsGuc(tx);
+        await applyDbRlsGuc(tx, context);
         if (model) {
           const delegate = (tx as Record<string, unknown>)[prismaModelDelegateKey(model)] as
             | Record<string, (opArgs: unknown) => Promise<T>>
@@ -254,7 +268,14 @@ export const prisma = basePrisma.$extends({
       }
       
       try {
-        const result = await runWithOptionalRlsTransaction(operation, model, args, query);
+        // Pass the context captured above so SET LOCAL still works if ALS drops mid-await.
+        const result = await runWithOptionalRlsTransaction(
+          operation,
+          model,
+          args,
+          query,
+          context,
+        );
         
         const duration = Date.now() - startTime;
         
@@ -326,13 +347,16 @@ if (process.env.NODE_ENV !== 'production') {
 type RlsSqlClient = Pick<PrismaClient, '$executeRaw'> | Pick<Prisma.TransactionClient, '$executeRaw'>
 
 /**
- * Push ALS context into Postgres GUCs used by RLS policies (SET LOCAL when
+ * Push context into Postgres GUCs used by RLS policies (SET LOCAL when
  * already inside a transaction; otherwise session-level set_config).
  * Enabled when DB_APPLY_RLS_GUC=true (required before switching DATABASE_URL to laku_app).
  */
-export async function applyDbRlsGuc(client: RlsSqlClient = prisma): Promise<void> {
+export async function applyDbRlsGuc(
+  client: RlsSqlClient = prisma,
+  boundContext: DbSecurityContext | undefined = getDbSecurityContext(),
+): Promise<void> {
   if (process.env.DB_APPLY_RLS_GUC !== 'true') return;
-  const context = getDbSecurityContext();
+  const context = boundContext ?? getDbSecurityContext();
   const userId =
     context?.userId != null && Number.isInteger(context.userId) && context.userId > 0
       ? String(context.userId)
@@ -357,27 +381,27 @@ export async function applyDbRlsGuc(client: RlsSqlClient = prisma): Promise<void
 export async function withDbRlsTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
+  const context = getDbSecurityContext();
   return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
     return prisma.$transaction(async (tx) => {
-      await applyDbRlsGuc(tx);
+      await applyDbRlsGuc(tx, context);
       return fn(tx);
     });
   });
 }
 
-/**
- * Helper to set database security context from NextRequest
- * Extracts userId, IP, and headers automatically
- */
-export async function setDbSecurityContextFromRequest(
+export type DbSecurityContextOptions = {
+  skipRateLimit?: boolean
+  principalType?: DbSecurityContext['principalType']
+  bypassRls?: boolean
+}
+
+/** Build request-scoped RLS/audit context without installing it into ALS. */
+export async function buildDbSecurityContextFromRequest(
   req: NextRequest,
   userId?: number | null,
-  options?: {
-    skipRateLimit?: boolean
-    principalType?: DbSecurityContext['principalType']
-    bypassRls?: boolean
-  }
-): Promise<void> {
+  options?: DbSecurityContextOptions,
+): Promise<DbSecurityContext> {
   let authenticatedUserId = userId;
   if (authenticatedUserId === undefined) {
     try {
@@ -397,7 +421,7 @@ export async function setDbSecurityContextFromRequest(
   if (acceptLanguage) requestHeaders['accept-language'] = acceptLanguage;
   if (acceptEncoding) requestHeaders['accept-encoding'] = acceptEncoding;
 
-  setDbSecurityContext({
+  return {
     userId: authenticatedUserId,
     principalType: options?.principalType ?? 'dashboard',
     bypassRls: options?.bypassRls,
@@ -405,10 +429,23 @@ export async function setDbSecurityContextFromRequest(
     userAgent,
     requestHeaders: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
     skipRateLimit: options?.skipRateLimit,
-  });
-  // GUCs are applied inside the same transaction as each query when
-  // DB_APPLY_RLS_GUC=true (see runWithOptionalRlsTransaction). Do not SET LOCAL here:
-  // outside a transaction it is a no-op under PgBouncer transaction pooling.
+  };
+}
+
+/**
+ * Helper to set database security context from NextRequest.
+ * Extracts userId, IP, and headers automatically.
+ * GUCs are applied inside the same transaction as each query when
+ * DB_APPLY_RLS_GUC=true (see runWithOptionalRlsTransaction).
+ */
+export async function setDbSecurityContextFromRequest(
+  req: NextRequest,
+  userId?: number | null,
+  options?: DbSecurityContextOptions,
+): Promise<DbSecurityContext> {
+  const context = await buildDbSecurityContextFromRequest(req, userId, options);
+  setDbSecurityContext(context);
+  return context;
 }
 
 // Re-export commonly used types for convenience (single source of truth)

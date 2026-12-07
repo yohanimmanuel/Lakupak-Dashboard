@@ -1513,10 +1513,10 @@ export default function LandingPage() {
             <div className="flex h-full w-full items-center justify-center px-2 sm:px-6">
               <div className="w-full max-w-5xl overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_16px_40px_-16px_rgba(15,23,42,0.28)]">
                 <Image
-                  src="/Dashboardsales.png"
+                  src="/Dashboardsales5.png"
                   alt={t('features.sales.title')}
-                  width={1538}
-                  height={687}
+                  width={1507}
+                  height={771}
                   quality={90}
                   className="block h-auto w-full rounded-lg"
                   sizes="(min-width: 1024px) 1024px, 100vw"
@@ -1526,8 +1526,8 @@ export default function LandingPage() {
           }
           points={[
             { titleKey: 'features.sales.1.title', descKey: 'features.sales.1.desc' },
+            { titleKey: 'features.sales.2.title', descKey: 'features.sales.2.desc' },
             // MVP pause: sales jobs related
-            // { titleKey: 'features.sales.2.title', descKey: 'features.sales.2.desc' },
             // { titleKey: 'features.sales.3.title', descKey: 'features.sales.3.desc' },
             // { titleKey: 'features.sales.4.title', descKey: 'features.sales.4.desc' },
           ]}

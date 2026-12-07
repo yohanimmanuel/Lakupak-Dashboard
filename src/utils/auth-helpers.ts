@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { verifyAccessToken } from '../lib/jwt';
-import { prisma } from '@/lib/db';
+import { prisma, setDbSecurityContext } from '@/lib/db';
 import { activeStorefrontDistributorId } from '@/lib/marketplace/access';
+import { getClientIp } from '@/utils/rateLimiter';
 
 async function resolveDashboardUserId(
   userId: number,
@@ -35,10 +36,19 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
       if (payload.type === 'marketplace' || payload.type === 'driver' || payload.type === 'sales') {
         return null;
       }
-      return await resolveDashboardUserId(payload.sub, {
+      const userId = await resolveDashboardUserId(payload.sub, {
         tokenVersion: payload.tv,
         enforceTokenVersion: true,
       });
+      if (userId != null) {
+        setDbSecurityContext({
+          userId,
+          principalType: 'dashboard',
+          ip: getClientIp(req),
+          userAgent: req.headers.get('user-agent') || undefined,
+        });
+      }
+      return userId;
     } catch {
       // Invalid JWT — fall through to NextAuth
     }
@@ -58,7 +68,16 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
             : NaN;
       if (!Number.isNaN(userId)) {
         // Cookie session is authoritative; JWT tokenVersion does not apply.
-        return await resolveDashboardUserId(userId);
+        const resolved = await resolveDashboardUserId(userId);
+        if (resolved != null) {
+          setDbSecurityContext({
+            userId: resolved,
+            principalType: 'dashboard',
+            ip: getClientIp(req),
+            userAgent: req.headers.get('user-agent') || undefined,
+          });
+        }
+        return resolved;
       }
     }
   } catch {
@@ -110,6 +129,14 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     // If DB check fails, prefer denying rather than allowing expensive access.
     return { ok: false, reason: 'invalid_token' };
   }
+
+  // Bind marketplace principal before Buyer membership reads (FORCE RLS under laku_app).
+  setDbSecurityContext({
+    userId,
+    principalType: 'marketplace',
+    ip: getClientIp(req),
+    userAgent: req.headers.get('user-agent') || undefined,
+  });
 
   return {
     ok: true,

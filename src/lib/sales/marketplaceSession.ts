@@ -1,7 +1,7 @@
 import { compare } from 'bcryptjs';
 import type { NextRequest } from 'next/server';
 
-import { prisma } from '@/lib/db';
+import { prisma, setDbSecurityContext } from '@/lib/db';
 import { signAccessToken, verifyAccessToken } from '@/lib/jwt';
 import { findDistributorByReferralCode, normalizeReferralCode } from '@/lib/marketplace/access';
 
@@ -210,6 +210,13 @@ export async function authenticateSalesAgent(input: {
     return { ok: false, status: 403, error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED' };
   }
 
+  // Assigned clients join Buyer (FORCE RLS). Act as the distributor tenant for reads.
+  setDbSecurityContext({
+    userId: agent.userId,
+    principalType: 'dashboard',
+    skipRateLimit: true,
+  });
+
   const buyers = await listAssignedBuyers(agent.id, agent.userId);
   return {
     ok: true,
@@ -255,6 +262,15 @@ export async function getAuthenticatedSalesAgent(req: NextRequest): Promise<Sale
     return { ok: false, reason: 'invalid' };
   }
 
+  // Bind tenant scope early so resolveSalesSession Buyer joins see rows under laku_app.
+  if (distributorId) {
+    setDbSecurityContext({
+      userId: distributorId,
+      principalType: 'dashboard',
+      skipRateLimit: true,
+    });
+  }
+
   return resolveSalesSession(loginId, distributorId, claimedBuyerId);
 }
 
@@ -281,6 +297,13 @@ export async function resolveSalesSession(
   if (!agent || agent.userId !== distributorId) return { ok: false, reason: 'invalid' };
   if (String(agent.status || '').toLowerCase() !== 'active') return { ok: false, reason: 'inactive' };
   if (!(await distributorIsOpen(distributorId))) return { ok: false, reason: 'inactive' };
+
+  // Sales JWT sub is loginId; RLS tenant scope is the distributor User.id.
+  setDbSecurityContext({
+    userId: distributorId,
+    principalType: 'dashboard',
+    skipRateLimit: true,
+  });
 
   let buyer: SalesBuyerProfile | null = null;
   if (claimedBuyerId) {

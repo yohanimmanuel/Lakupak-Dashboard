@@ -3,7 +3,12 @@ import { startServerAndCreateNextHandler } from '@as-integrations/next';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/db';
-import { setDbSecurityContextFromRequest } from '@/lib/db';
+import {
+  buildDbSecurityContextFromRequest,
+  runWithDbSecurityContext,
+  setDbSecurityContext,
+} from '@/lib/db';
+import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { GraphQLError } from 'graphql';
 
 import { baseTypeDefs, baseResolvers } from './modules/common/schema';
@@ -131,31 +136,6 @@ const apolloHandler = startServerAndCreateNextHandler<NextRequest>(server, {
     return dashboardId ? { user: { id: dashboardId, type: 'dashboard' } } : { user: null };
   },
 });
-
-/**
- * Extract authenticated user ID from JWT token
- */
-function extractAuthenticatedUserId(request: NextRequest): number | null {
-  try {
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return null;
-    }
-
-    const token = authHeader.replace('Bearer ', '');
-    const payload = verifyAccessToken(token);
-    if (payload.type === 'sales' || payload.type === 'driver') return null;
-    
-    // Validate that sub is a positive integer
-    if (typeof payload.sub === 'number' && payload.sub > 0 && Number.isInteger(payload.sub)) {
-      return payload.sub;
-    }
-    
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Extract GraphQL operation details from a parsed POST body
@@ -512,18 +492,22 @@ async function handler(request: NextRequest) {
 
     // Extract GraphQL operation details from the single body read (POST only)
     const operation = isPost ? extractGraphQLOperation(parsedBody) : null;
+    let rlsContextForRequest: Awaited<ReturnType<typeof buildDbSecurityContextFromRequest>> | null =
+      null;
     
     if (operation) {
       const { query } = operation;
       
-      // Extract authenticated user ID from JWT token only
-      // Requests without valid JWT are treated as anonymous (no user-based rate limiting)
-      // Resolvers must enforce authentication requirements for protected operations
-      const userId = extractAuthenticatedUserId(request);
-      
-      // Set database security context for audit logging. Skip per-query Redis rate limiting
-      // because GraphQL applies its own multi-tier route and complexity rate limiters below.
-      await setDbSecurityContextFromRequest(request, userId, { skipRateLimit: true });
+      // Dashboard browser uses NextAuth cookies; mobile/API use Bearer JWT.
+      // Always resolve the same way as requireDashboardUser so RLS GUC gets User.id.
+      const userId = await getAuthenticatedUserId(request);
+
+      // Bind RLS context for the rest of this request (ALS.run wraps Apollo below).
+      rlsContextForRequest = await buildDbSecurityContextFromRequest(request, userId, {
+        skipRateLimit: true,
+        principalType: 'dashboard',
+      });
+      setDbSecurityContext(rlsContextForRequest);
       
       // Apply GraphQL query complexity rate limiting FIRST (before other checks)
       const complexityCheck = await graphQLComplexityRateLimiter(request, query, userId);
@@ -785,7 +769,12 @@ async function handler(request: NextRequest) {
         ? createApolloRequest(request, parsedBody)
         : new NextRequest(request.url, { method: 'POST', headers: request.headers, body: '' })
       : request;
-    return await apolloHandler(requestForApollo);
+    const handleApollo = () => apolloHandler(requestForApollo);
+    // Keep ALS alive through Apollo resolvers / Prisma (enterWith alone can drop on Vercel).
+    if (rlsContextForRequest) {
+      return await runWithDbSecurityContext(rlsContextForRequest, handleApollo);
+    }
+    return await handleApollo();
   } catch (error) {
     // Handle JSON parsing errors that escape Apollo Server
     const errorMessage = error instanceof Error ? error.message : String(error);

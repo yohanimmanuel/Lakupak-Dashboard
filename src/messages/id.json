@@ -247,8 +247,12 @@
       },
       "points": {
         "1": {
-          "title": "Tambah tim penjualan",
-          "desc": "Tambahkan tim penjualan Anda dan tetapkan orang yang mengelola serta menjalankan kerja lapangan. Setiap sales mendapat profil, produk favorit, preferensi laporan, dan target."
+          "title": "Profil penjualan",
+          "desc": "Buka profil sales untuk melihat detail kontak, lokasi, status, produk yang ditugaskan, klien yang ditugaskan, laporan pesanan akun tersebut, dan target penjualan dalam satu tempat."
+        },
+        "2": {
+          "title": "Direktori sales dan tim",
+          "desc": "Jelajahi agen per individu atau kelompokkan ke dalam tim. Cari dan filter berdasarkan peran atau status, lalu sunting daftar tanpa merangkainya ulang dari chat."
         }
       }
     },
@@ -456,12 +460,12 @@
       },
       "sales": {
         "1": {
-          "title": "Tambah tim penjualan",
-          "desc": "Tambahkan manager dan sales dengan profil, produk favorit, preferensi laporan, dan target agar daftar tim lapangan ada di satu tempat."
+          "title": "Profil penjualan",
+          "desc": "Lihat detail kontak, produk dan klien yang ditugaskan, riwayat pesanan, serta target tiap sales dalam satu profil."
         },
         "2": {
-          "title": "Buat pekerjaan terarah",
-          "desc": "Ubah sinyal pesanan dan klien yang terhubung menjadi kunjungan: perkenalkan produk, promosikan penawaran, cek stok, atau follow-up."
+          "title": "Direktori sales dan tim",
+          "desc": "Jelajahi agen per individu atau per tim, lalu cari dan filter daftar berdasarkan peran atau status."
         },
         "3": {
           "title": "Tetapkan tiap sales",
