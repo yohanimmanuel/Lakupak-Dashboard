@@ -23,6 +23,7 @@ import { enqueueSideEffect } from '@/lib/sideEffectQueue';
 import { applyBuyerPriceVisibility } from '@/services/mobileOrders/maskBuyerFacingPrices';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { getAssignedBuyer } from '@/lib/sales/marketplaceSession';
+import { getMembershipAccess } from '@/lib/marketplace/access';
 import {
   loadBuyerBusinessTypeByBuyerId,
   orderFlowVariantOptionsInclude,
@@ -315,7 +316,15 @@ export async function getMobileMarketplaceOrders(
     }
     const storefrontBuyerId =
       distributorId != null ? buildMobileBuyerId(marketplaceUser.id, distributorId) : null;
-    if (!storefrontBuyerId) {
+    if (!storefrontBuyerId || distributorId == null) {
+      return NextResponse.json(
+        { orders: [], pagination: { page, limit, total: 0, pages: 0 } },
+        { headers },
+      );
+    }
+
+    // Inactive / Prospect / blocked clients must not see historical storefront orders.
+    if ((await getMembershipAccess(userIdNum, distributorId)) !== 'active') {
       return NextResponse.json(
         { orders: [], pagination: { page, limit, total: 0, pages: 0 } },
         { headers },
@@ -1050,6 +1059,20 @@ export async function createMobileMarketplaceOrders(
   if (!storefrontId) {
     return NextResponse.json(
       { error: 'Sign in with your distributor referral code to open their storefront', code: 'REFERRAL_CODE_REQUIRED' },
+      { status: 403, headers },
+    );
+  }
+
+  const membershipAccess = await getMembershipAccess(userIdNum, storefrontId);
+  if (membershipAccess !== 'active') {
+    return NextResponse.json(
+      {
+        error:
+          membershipAccess === 'revoked'
+            ? 'Your access to this storefront was revoked by the distributor. Contact them if you need access again.'
+            : 'Your access request is waiting for distributor approval. You will see their products after they approve you.',
+        code: membershipAccess === 'revoked' ? 'ACCESS_REVOKED' : 'MEMBERSHIP_PENDING',
+      },
       { status: 403, headers },
     );
   }

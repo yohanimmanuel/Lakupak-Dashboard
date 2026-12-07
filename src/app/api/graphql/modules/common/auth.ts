@@ -226,15 +226,14 @@ export async function resolveGraphQLUserFromAccessToken(
 
   const id = await resolveMarketplaceGraphQLUser(payload.sub, payload.tv ?? 0);
   if (!id) return null;
-  // Membership reads Buyer (FORCE RLS). Resolve under bypass, then prefer the
-  // JWT storefront claim issued at login when the DB lookup still returns null
-  // (Apollo ALS gaps under PgBouncer).
+  // Membership reads Buyer (FORCE RLS). Active storefront only — never keep a
+  // revoked/pending JWT claim as a live distributorId.
   const { runWithDbSecurityContext } = await import('@/lib/db');
   const claimed =
     typeof payload.distributorId === 'number' && payload.distributorId > 0
       ? payload.distributorId
       : null;
-  const resolved = await runWithDbSecurityContext(
+  const distributorId = await runWithDbSecurityContext(
     {
       userId: id,
       principalType: 'marketplace',
@@ -247,6 +246,6 @@ export async function resolveGraphQLUserFromAccessToken(
   return {
     id,
     type: 'marketplace',
-    distributorId: resolved ?? claimed,
+    distributorId,
   };
 }

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { verifyAccessToken } from '../lib/jwt';
-import { prisma, setDbSecurityContext } from '@/lib/db';
+import { prisma, runWithSystemBypassDb, setDbSecurityContext } from '@/lib/db';
 import { activeStorefrontDistributorId } from '@/lib/marketplace/access';
 import { getClientIp } from '@/utils/rateLimiter';
 
@@ -9,17 +9,20 @@ async function resolveDashboardUserId(
   opts?: { tokenVersion?: number; enforceTokenVersion?: boolean },
 ): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, isSuspended: true, accountStatus: true, tokenVersion: true },
+  // Session/JWT resolution runs before tenant GUC is set — bypass for the lookup.
+  return runWithSystemBypassDb(async () => {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, isSuspended: true, accountStatus: true, tokenVersion: true },
+    });
+    if (!user || user.isSuspended) return null;
+    if ((user.accountStatus ?? 'active') === 'pending') return null;
+    if (opts?.enforceTokenVersion) {
+      const claimed = opts.tokenVersion ?? 0;
+      if (claimed !== (user.tokenVersion ?? 0)) return null;
+    }
+    return user.id;
   });
-  if (!user || user.isSuspended) return null;
-  if ((user.accountStatus ?? 'active') === 'pending') return null;
-  if (opts?.enforceTokenVersion) {
-    const claimed = opts.tokenVersion ?? 0;
-    if (claimed !== (user.tokenVersion ?? 0)) return null;
-  }
-  return user.id;
 }
 
 /**
@@ -150,16 +153,11 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     ip: getClientIp(req),
     userAgent: req.headers.get('user-agent') || undefined,
   };
-  const resolved = await runWithDbSecurityContext(securityContext, () =>
+  // Active membership only. Do not fall back to the JWT claim — a revoked /
+  // pending client must not keep storefront access via an old token claim.
+  const distributorId = await runWithDbSecurityContext(securityContext, () =>
     activeStorefrontDistributorId(userId, claimedDistributorId),
   );
-  // Prefer DB membership, but never drop a valid JWT storefront claim — without
-  // distributorId the orders API returns an empty list by design.
-  const claimed =
-    typeof claimedDistributorId === 'number' && claimedDistributorId > 0
-      ? claimedDistributorId
-      : null;
-  const distributorId = resolved ?? claimed;
   // Keep principal on ALS for the rest of this request (REST handlers after auth).
   setDbSecurityContext({
     ...securityContext,

@@ -2,7 +2,7 @@ import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { prisma } from "@/lib/db";
+import { prisma, runWithSystemBypassDb } from "@/lib/db";
 import { compare } from "bcryptjs";
 import type { NextRequest } from "next/server";
 import { loginRateLimiter } from "@/utils/rateLimiter";
@@ -104,53 +104,56 @@ export const authOptions: NextAuthOptions = {
 
         const email = credentials.email.trim().toLowerCase();
 
-        let user;
-        try {
-          user = await prisma.user.findUnique({
-            where: { email },
-            include: { company: true }
-          });
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          const full = err instanceof Error ? (err.stack || msg) : String(err);
-          console.error("[NextAuth][authorize] User.findUnique failed:", msg);
-          console.error("[NextAuth][authorize] Full error:", full);
-          throw err;
-        }
+        // Pre-auth email lookup has no app.user_id — needs bypass under laku_app.
+        return runWithSystemBypassDb(async () => {
+          let user;
+          try {
+            user = await prisma.user.findUnique({
+              where: { email },
+              include: { company: true }
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const full = err instanceof Error ? (err.stack || msg) : String(err);
+            console.error("[NextAuth][authorize] User.findUnique failed:", msg);
+            console.error("[NextAuth][authorize] Full error:", full);
+            throw err;
+          }
 
-        if (!user || !user.password) {
-          return null;
-        }
-        if (user.isSuspended) {
-          // Prevent login for suspended distributor accounts.
-          throw new Error("ACCOUNT_SUSPENDED");
-        }
-        if ((user.accountStatus ?? "active") === "pending") {
-          throw new Error("ACCOUNT_PENDING");
-        }
+          if (!user || !user.password) {
+            return null;
+          }
+          if (user.isSuspended) {
+            // Prevent login for suspended distributor accounts.
+            throw new Error("ACCOUNT_SUSPENDED");
+          }
+          if ((user.accountStatus ?? "active") === "pending") {
+            throw new Error("ACCOUNT_PENDING");
+          }
 
-        const isValid = await compare(credentials.password, user.password);
-        if (!isValid) {
-          return null;
-        }
+          const isValid = await compare(credentials.password, user.password);
+          if (!isValid) {
+            return null;
+          }
 
-        return {
-          id: user.id.toString(),
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          phone: user.phone,
-          bio: user.bio,
-          avatar: user.avatar,
-          image: user.image,
-          name: user.name,
-          companyId: user.companyId,
-          company: user.company,
-          region: user.region,
-          currency: user.currency,
-          language: user.language,
-          isSuspended: user.isSuspended ?? false,
-        };
+          return {
+            id: user.id.toString(),
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            phone: user.phone,
+            bio: user.bio,
+            avatar: user.avatar,
+            image: user.image,
+            name: user.name,
+            companyId: user.companyId,
+            company: user.company,
+            region: user.region,
+            currency: user.currency,
+            language: user.language,
+            isSuspended: user.isSuspended ?? false,
+          };
+        });
       }
     }),
     GoogleProvider({
@@ -173,90 +176,92 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async signIn({ user, account, profile }) {
       try {
-        const email = user?.email?.toLowerCase();
-        if (!email || !account) return false;
+        return await runWithSystemBypassDb(async () => {
+          const email = user?.email?.toLowerCase();
+          if (!email || !account) return false;
 
-        const { firstName, lastName, googleName, googleImage } = namesFromGoogleProfile(
-          profile,
-          user.name,
-          user.image,
-        );
+          const { firstName, lastName, googleName, googleImage } = namesFromGoogleProfile(
+            profile,
+            user.name,
+            user.image,
+          );
 
-        const existing = await prisma.user.findUnique({ where: { email } });
-        if (existing) {
-          if (
-            account.provider === 'google' &&
-            !existing.password &&
-            !existing.companyId &&
-            !existing.isSuspended &&
-            (existing.accountStatus ?? 'active') === 'pending'
-          ) {
-            return await googleRegisterRedirect(
-              email,
-              firstName || existing.firstName || '',
-              lastName || existing.lastName || '',
-            );
-          }
-          if (existing.isSuspended) {
-            // Surface suspension to the client instead of silently denying.
-            // NextAuth `signIn` callback supports returning a string to redirect.
-            return '/login?error=ACCOUNT_SUSPENDED';
-          }
-          if ((existing.accountStatus ?? 'active') === 'pending') {
-            return '/login?error=ACCOUNT_PENDING';
-          }
-          const linked = await prisma.account.findFirst({
-            where: { provider: account.provider, providerAccountId: account.providerAccountId as string },
-          });
-          if (!linked) {
-            await prisma.account.create({
-              data: {
-                userId: existing.id,
-                type: account.type as string,
-                provider: account.provider,
-                providerAccountId: account.providerAccountId as string,
-                access_token: (account as { access_token?: string }).access_token ?? null,
-                refresh_token: (account as { refresh_token?: string }).refresh_token ?? null,
-                expires_at: (account as { expires_at?: number }).expires_at ?? null,
-                id_token: (account as { id_token?: string }).id_token ?? null,
-              },
+          const existing = await prisma.user.findUnique({ where: { email } });
+          if (existing) {
+            if (
+              account.provider === 'google' &&
+              !existing.password &&
+              !existing.companyId &&
+              !existing.isSuspended &&
+              (existing.accountStatus ?? 'active') === 'pending'
+            ) {
+              return await googleRegisterRedirect(
+                email,
+                firstName || existing.firstName || '',
+                lastName || existing.lastName || '',
+              );
+            }
+            if (existing.isSuspended) {
+              // Surface suspension to the client instead of silently denying.
+              // NextAuth `signIn` callback supports returning a string to redirect.
+              return '/login?error=ACCOUNT_SUSPENDED';
+            }
+            if ((existing.accountStatus ?? 'active') === 'pending') {
+              return '/login?error=ACCOUNT_PENDING';
+            }
+            const linked = await prisma.account.findFirst({
+              where: { provider: account.provider, providerAccountId: account.providerAccountId as string },
             });
-          }
+            if (!linked) {
+              await prisma.account.create({
+                data: {
+                  userId: existing.id,
+                  type: account.type as string,
+                  provider: account.provider,
+                  providerAccountId: account.providerAccountId as string,
+                  access_token: (account as { access_token?: string }).access_token ?? null,
+                  refresh_token: (account as { refresh_token?: string }).refresh_token ?? null,
+                  expires_at: (account as { expires_at?: number }).expires_at ?? null,
+                  id_token: (account as { id_token?: string }).id_token ?? null,
+                },
+              });
+            }
 
-          const updateData: {
-            firstName?: string;
-            lastName?: string;
-            avatar?: string | null;
-            name?: string;
-            image?: string | null;
-          } = {};
+            const updateData: {
+              firstName?: string;
+              lastName?: string;
+              avatar?: string | null;
+              name?: string;
+              image?: string | null;
+            } = {};
 
-          if ((!existing.firstName || existing.firstName.trim() === '') && firstName) {
-            updateData.firstName = firstName;
-          }
-          if ((!existing.lastName || existing.lastName.trim() === '') && lastName) {
-            updateData.lastName = lastName;
-          }
-          if ((!existing.avatar || existing.avatar.trim() === '') && googleImage) {
-            updateData.avatar = googleImage;
-          }
-          if ((!existing.name || existing.name.trim() === '') && googleName) {
-            updateData.name = googleName;
-          }
-          if ((!existing.image || existing.image.trim() === '') && googleImage) {
-            updateData.image = googleImage;
-          }
+            if ((!existing.firstName || existing.firstName.trim() === '') && firstName) {
+              updateData.firstName = firstName;
+            }
+            if ((!existing.lastName || existing.lastName.trim() === '') && lastName) {
+              updateData.lastName = lastName;
+            }
+            if ((!existing.avatar || existing.avatar.trim() === '') && googleImage) {
+              updateData.avatar = googleImage;
+            }
+            if ((!existing.name || existing.name.trim() === '') && googleName) {
+              updateData.name = googleName;
+            }
+            if ((!existing.image || existing.image.trim() === '') && googleImage) {
+              updateData.image = googleImage;
+            }
 
-          if (Object.keys(updateData).length > 0) {
-            await prisma.user.update({
-              where: { id: existing.id },
-              data: updateData,
-            });
+            if (Object.keys(updateData).length > 0) {
+              await prisma.user.update({
+                where: { id: existing.id },
+                data: updateData,
+              });
+            }
+          } else if (account.provider === 'google') {
+            return await googleRegisterRedirect(email, firstName, lastName);
           }
-        } else if (account.provider === 'google') {
-          return await googleRegisterRedirect(email, firstName, lastName);
-        }
-        return true;
+          return true;
+        });
       } catch {
         return false;
       }
@@ -268,69 +273,71 @@ export const authOptions: NextAuthOptions = {
         const email = ((user?.email as string) || token.email)?.toLowerCase();
         if (email) {
           try {
-            const dbUser = await prisma.user.findUnique({
-              where: { email },
-              include: { company: true }
-            });
+            await runWithSystemBypassDb(async () => {
+              const dbUser = await prisma.user.findUnique({
+                where: { email },
+                include: { company: true }
+              });
 
-            if (dbUser) {
-              token.sub = dbUser.id.toString();
-              token.firstName = dbUser.firstName;
-              token.lastName = dbUser.lastName;
-              token.phone = dbUser.phone;
-              token.bio = dbUser.bio;
-              token.avatar = dbUser.avatar || dbUser.image;
-              token.companyId = dbUser.companyId;
-              token.company = dbUser.company;
-              token.region = dbUser.region;
-              token.currency = dbUser.currency;
-              token.language = dbUser.language;
-              token.isSuspended = dbUser.isSuspended ?? false;
-              token.suspendedAt = dbUser.suspendedAt ? dbUser.suspendedAt.toISOString() : null;
-              token.suspensionReason = dbUser.suspensionReason ?? null;
+              if (dbUser) {
+                token.sub = dbUser.id.toString();
+                token.firstName = dbUser.firstName;
+                token.lastName = dbUser.lastName;
+                token.phone = dbUser.phone;
+                token.bio = dbUser.bio;
+                token.avatar = dbUser.avatar || dbUser.image;
+                token.companyId = dbUser.companyId;
+                token.company = dbUser.company;
+                token.region = dbUser.region;
+                token.currency = dbUser.currency;
+                token.language = dbUser.language;
+                token.isSuspended = dbUser.isSuspended ?? false;
+                token.suspendedAt = dbUser.suspendedAt ? dbUser.suspendedAt.toISOString() : null;
+                token.suspensionReason = dbUser.suspensionReason ?? null;
 
-              if (account?.provider === "google" && profile) {
-                const { firstName, lastName, googleName, googleImage } = namesFromGoogleProfile(
-                  profile,
-                  dbUser.name,
-                  dbUser.image,
-                );
+                if (account?.provider === "google" && profile) {
+                  const { firstName, lastName, googleName, googleImage } = namesFromGoogleProfile(
+                    profile,
+                    dbUser.name,
+                    dbUser.image,
+                  );
 
-                const updateData: {
-                  firstName?: string;
-                  lastName?: string;
-                  avatar?: string | null;
-                  name?: string;
-                  image?: string | null;
-                } = {};
+                  const updateData: {
+                    firstName?: string;
+                    lastName?: string;
+                    avatar?: string | null;
+                    name?: string;
+                    image?: string | null;
+                  } = {};
 
-                if ((!dbUser.firstName || dbUser.firstName.trim() === '') && firstName) {
-                  updateData.firstName = firstName;
-                  token.firstName = firstName;
-                }
-                if ((!dbUser.lastName || dbUser.lastName.trim() === '') && lastName) {
-                  updateData.lastName = lastName;
-                  token.lastName = lastName;
-                }
-                if ((!dbUser.avatar || dbUser.avatar.trim() === '') && googleImage) {
-                  updateData.avatar = googleImage;
-                  token.avatar = googleImage;
-                }
-                if ((!dbUser.name || dbUser.name.trim() === '') && googleName) {
-                  updateData.name = googleName;
-                }
-                if ((!dbUser.image || dbUser.image.trim() === '') && googleImage) {
-                  updateData.image = googleImage;
-                }
+                  if ((!dbUser.firstName || dbUser.firstName.trim() === '') && firstName) {
+                    updateData.firstName = firstName;
+                    token.firstName = firstName;
+                  }
+                  if ((!dbUser.lastName || dbUser.lastName.trim() === '') && lastName) {
+                    updateData.lastName = lastName;
+                    token.lastName = lastName;
+                  }
+                  if ((!dbUser.avatar || dbUser.avatar.trim() === '') && googleImage) {
+                    updateData.avatar = googleImage;
+                    token.avatar = googleImage;
+                  }
+                  if ((!dbUser.name || dbUser.name.trim() === '') && googleName) {
+                    updateData.name = googleName;
+                  }
+                  if ((!dbUser.image || dbUser.image.trim() === '') && googleImage) {
+                    updateData.image = googleImage;
+                  }
 
-                if (Object.keys(updateData).length > 0) {
-                  await prisma.user.update({
-                    where: { id: dbUser.id },
-                    data: updateData,
-                  });
+                  if (Object.keys(updateData).length > 0) {
+                    await prisma.user.update({
+                      where: { id: dbUser.id },
+                      data: updateData,
+                    });
+                  }
                 }
               }
-            }
+            });
           } catch (error) {
             console.error("[NextAuth][JWT] Database error during user fetch/update - continuing with existing token", {
               email,
