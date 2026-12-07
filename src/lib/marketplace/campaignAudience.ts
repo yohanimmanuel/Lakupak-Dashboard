@@ -5,7 +5,12 @@ import { buildMobileBuyerId } from '@/utils/buyerSync';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 
 export type CampaignAudience =
-  | { ok: true; distributorId: number | null; buyerId: string | null }
+  | {
+      ok: true;
+      distributorId: number | null;
+      buyerId: string | null;
+      marketplaceUserId: number | null;
+    }
   | { ok: false; reason: 'missing_token' | 'invalid_token' | 'suspended' };
 
 /**
@@ -18,7 +23,7 @@ export async function resolveCampaignAudience(req: NextRequest): Promise<Campaig
   try {
     const payload = verifyAccessToken(authHeader.slice('Bearer '.length));
     if (payload.type === 'sales') {
-      return { ok: true, distributorId: null, buyerId: null };
+      return { ok: true, distributorId: null, buyerId: null, marketplaceUserId: null };
     }
   } catch {
     return { ok: false, reason: 'invalid_token' };
@@ -30,5 +35,6 @@ export async function resolveCampaignAudience(req: NextRequest): Promise<Campaig
     ok: true,
     distributorId: auth.distributorId,
     buyerId: auth.distributorId ? buildMobileBuyerId(auth.userId, auth.distributorId) : null,
+    marketplaceUserId: auth.userId,
   };
 }

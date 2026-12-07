@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { resolveCampaignAudience } from '@/lib/marketplace/campaignAudience';
 import { getBuyerCampaign } from '@/lib/marketplace/buyerCampaigns';
@@ -25,16 +26,25 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid offer id' }, { status: 400, headers });
     }
 
-    if (!auth.buyerId || !auth.distributorId) {
+    if (!auth.buyerId || !auth.distributorId || !auth.marketplaceUserId) {
       return NextResponse.json({ error: 'Not found' }, { status: 404, headers });
     }
 
-    const offer = await getBuyerCampaign(auth.distributorId, auth.buyerId, id);
-    if (!offer) {
-      return NextResponse.json({ error: 'Offer not found' }, { status: 404, headers });
-    }
+    return runAsAuthedDb(
+      {
+        userId: auth.marketplaceUserId,
+        principalType: 'marketplace',
+        storefrontDistributorId: auth.distributorId,
+      },
+      async () => {
+        const offer = await getBuyerCampaign(auth.distributorId!, auth.buyerId!, id);
+        if (!offer) {
+          return NextResponse.json({ error: 'Offer not found' }, { status: 404, headers });
+        }
 
-    return NextResponse.json({ ok: true, offer }, { status: 200, headers });
+        return NextResponse.json({ ok: true, offer }, { status: 200, headers });
+      },
+    );
   } catch (e) {
     console.error('Offer detail error:', e);
     return NextResponse.json({ error: 'Failed to load offer' }, { status: 500, headers });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requireDistributorMember } from '@/lib/marketplace/routeGuard';
 import { getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
@@ -25,6 +25,8 @@ export async function GET(
 
     // Buyers must belong to this storefront. A salesman may open their own distributor.
     const salesAuth = await getAuthenticatedSalesAgent(request);
+    let actorUserId = distributorId;
+    let principalType: 'dashboard' | 'marketplace' = 'dashboard';
     if (salesAuth.ok) {
       if (salesAuth.session.distributorId !== distributorId) {
         return NextResponse.json(
@@ -32,81 +34,94 @@ export async function GET(
           { status: 403, headers },
         );
       }
+      actorUserId = salesAuth.session.distributorId;
+      principalType = 'dashboard';
     } else if (salesAuth.reason === 'inactive') {
       return NextResponse.json({ error: 'Account suspended' }, { status: 403, headers });
     } else {
       const guard = await requireDistributorMember(request, distributorId, headers);
       if (!guard.ok) return guard.response;
+      actorUserId = guard.marketplaceUserId;
+      principalType = 'marketplace';
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: distributorId },
-      include: {
-        company: {
-          select: {
-            name: true,
-            logo: true,
-            bannerImage: true,
-            businessRegistrationNumber: true,
-            industryType: true,
-            businessDescription: true,
-            yearsInOperation: true,
-            deliveryCoverageArea: true,
-            fulfillmentNotes: true,
-            businessAddress: true,
-            businessPhone: true,
-            businessEmail: true,
-            shippingPreferences: true,
-            deliveryTimeSlots: true,
-            preferredDeliveryDays: true,
-            pickupAddress: true,
-          },
-        },
+    return runAsAuthedDb(
+      {
+        userId: actorUserId,
+        principalType,
+        storefrontDistributorId: distributorId,
       },
-    });
+      async () => {
+        const user = await prisma.user.findUnique({
+          where: { id: distributorId },
+          include: {
+            company: {
+              select: {
+                name: true,
+                logo: true,
+                bannerImage: true,
+                businessRegistrationNumber: true,
+                industryType: true,
+                businessDescription: true,
+                yearsInOperation: true,
+                deliveryCoverageArea: true,
+                fulfillmentNotes: true,
+                businessAddress: true,
+                businessPhone: true,
+                businessEmail: true,
+                shippingPreferences: true,
+                deliveryTimeSlots: true,
+                preferredDeliveryDays: true,
+                pickupAddress: true,
+              },
+            },
+          },
+        });
 
-    if (!user) {
-      return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
-    }
+        if (!user) {
+          return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
+        }
 
-    const company = user.company;
-    const displayName = company?.name || user.name || `Distributor #${user.id}`;
+        const company = user.company;
+        const displayName = company?.name || user.name || `Distributor #${user.id}`;
 
-    const followersCount = await prisma.distributorFollowing.count({ where: { distributorId: user.id } });
+        const followersCount = await prisma.distributorFollowing.count({ where: { distributorId: user.id } });
 
-    const parseJsonArray = (s: string | null | undefined): string[] => {
-      if (!s || typeof s !== 'string') return [];
-      try {
-        const parsed = JSON.parse(s) as unknown;
-        return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
-      } catch {
-        return [];
-      }
-    };
+        const parseJsonArray = (s: string | null | undefined): string[] => {
+          if (!s || typeof s !== 'string') return [];
+          try {
+            const parsed = JSON.parse(s) as unknown;
+            return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+          } catch {
+            return [];
+          }
+        };
 
-    const payload = {
-      id: user.id,
-      name: displayName,
-      logo: company?.logo ?? user.image ?? null,
-      bannerImage: company?.bannerImage ?? null,
-      companyName: company?.name ?? null,
-      followersCount,
-      businessRegistrationNumber: company?.businessRegistrationNumber ?? null,
-      industryType: company?.industryType ?? null,
-      businessDescription: company?.businessDescription ?? null,
-      yearsInOperation: company?.yearsInOperation ?? null,
-      deliveryCoverageArea: company?.deliveryCoverageArea ?? null,
-      fulfillmentNotes: company?.fulfillmentNotes ?? null,
-      businessAddress: company?.businessAddress ?? null,
-      businessPhone: company?.businessPhone ?? user.phone ?? null,
-      businessEmail: company?.businessEmail ?? user.email ?? null,
-      shippingPreferences: parseJsonArray(company?.shippingPreferences ?? undefined),
-      deliveryTimeSlots: parseJsonArray(company?.deliveryTimeSlots ?? undefined),
-      preferredDeliveryDays: parseJsonArray(company?.preferredDeliveryDays ?? undefined),
-      pickupAddress: company?.pickupAddress ?? null,
-    };
+        const payload = {
+          id: user.id,
+          name: displayName,
+          logo: company?.logo ?? user.image ?? null,
+          bannerImage: company?.bannerImage ?? null,
+          companyName: company?.name ?? null,
+          followersCount,
+          businessRegistrationNumber: company?.businessRegistrationNumber ?? null,
+          industryType: company?.industryType ?? null,
+          businessDescription: company?.businessDescription ?? null,
+          yearsInOperation: company?.yearsInOperation ?? null,
+          deliveryCoverageArea: company?.deliveryCoverageArea ?? null,
+          fulfillmentNotes: company?.fulfillmentNotes ?? null,
+          businessAddress: company?.businessAddress ?? null,
+          businessPhone: company?.businessPhone ?? user.phone ?? null,
+          businessEmail: company?.businessEmail ?? user.email ?? null,
+          shippingPreferences: parseJsonArray(company?.shippingPreferences ?? undefined),
+          deliveryTimeSlots: parseJsonArray(company?.deliveryTimeSlots ?? undefined),
+          preferredDeliveryDays: parseJsonArray(company?.preferredDeliveryDays ?? undefined),
+          pickupAddress: company?.pickupAddress ?? null,
+        };
 
-    return NextResponse.json(payload, { status: 200, headers });
+        return NextResponse.json(payload, { status: 200, headers });
+      },
+    );
   } catch (e) {
     console.error('Distributor profile fetch error:', e);
     return NextResponse.json(

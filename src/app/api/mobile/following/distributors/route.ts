@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { marketplaceMutationRateLimiter } from '@/utils/rateLimiter';
@@ -31,42 +31,44 @@ export async function GET(request: NextRequest) {
     const rateLimitResponse = await marketplaceMutationRateLimiter(request, marketplaceUserId, 'following-list');
     if (rateLimitResponse) return rateLimitResponse;
 
-    const followings = await p.distributorFollowing.findMany({
-      where: { marketplaceUserId },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        createdAt: true,
-        distributor: {
-          select: {
-            id: true,
-            name: true,
-            image: true,
-            company: { select: { name: true, logo: true, bannerImage: true } },
+    return runAsAuthedDb({ userId: marketplaceUserId, principalType: 'marketplace' }, async () => {
+      const followings = await p.distributorFollowing.findMany({
+        where: { marketplaceUserId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          createdAt: true,
+          distributor: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+              company: { select: { name: true, logo: true, bannerImage: true } },
+            },
           },
         },
-      },
-    });
+      });
 
-    const items = (followings as Array<{
-      createdAt: Date;
-      distributor: {
-        id: number;
-        name: string | null;
-        image: string | null;
-        company: { name: string | null; logo: string | null; bannerImage: string | null } | null;
-      };
-    }>).map((f) => {
-      const company = f.distributor.company;
-      return {
-        distributorId: f.distributor.id,
-        name: company?.name || f.distributor.name || `Distributor #${f.distributor.id}`,
-        logo: company?.logo ?? f.distributor.image ?? null,
-        bannerImage: company?.bannerImage ?? null,
-        followedAt: f.createdAt.toISOString(),
-      };
-    });
+      const items = (followings as Array<{
+        createdAt: Date;
+        distributor: {
+          id: number;
+          name: string | null;
+          image: string | null;
+          company: { name: string | null; logo: string | null; bannerImage: string | null } | null;
+        };
+      }>).map((f) => {
+        const company = f.distributor.company;
+        return {
+          distributorId: f.distributor.id,
+          name: company?.name || f.distributor.name || `Distributor #${f.distributor.id}`,
+          logo: company?.logo ?? f.distributor.image ?? null,
+          bannerImage: company?.bannerImage ?? null,
+          followedAt: f.createdAt.toISOString(),
+        };
+      });
 
-    return NextResponse.json({ ok: true, items }, { status: 200, headers });
+      return NextResponse.json({ ok: true, items }, { status: 200, headers });
+    });
   } catch (e) {
     console.error('List followings error:', e);
     return NextResponse.json({ error: 'Failed to load followings' }, { status: 500, headers });
@@ -111,25 +113,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid distributorId' }, { status: 400, headers });
     }
 
-    const seller = await prisma.user.findUnique({ where: { id: distributorId }, select: { id: true } });
-    if (!seller) {
-      return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
-    }
-    if (!(await isMarketplaceMember(marketplaceUserId, distributorId))) {
-      return NextResponse.json(
-        { error: 'This storefront is only open to approved retailers', code: 'NOT_A_MEMBER' },
-        { status: 403, headers },
-      );
-    }
+    return runAsAuthedDb({ userId: marketplaceUserId, principalType: 'marketplace' }, async () => {
+      const seller = await prisma.user.findUnique({ where: { id: distributorId }, select: { id: true } });
+      if (!seller) {
+        return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
+      }
+      if (!(await isMarketplaceMember(marketplaceUserId, distributorId))) {
+        return NextResponse.json(
+          { error: 'This storefront is only open to approved retailers', code: 'NOT_A_MEMBER' },
+          { status: 403, headers },
+        );
+      }
 
-    await p.distributorFollowing.upsert({
-      where: { marketplaceUserId_distributorId: { marketplaceUserId, distributorId } },
-      update: {},
-      create: { marketplaceUserId, distributorId },
-      select: { id: true },
+      await p.distributorFollowing.upsert({
+        where: { marketplaceUserId_distributorId: { marketplaceUserId, distributorId } },
+        update: {},
+        create: { marketplaceUserId, distributorId },
+        select: { id: true },
+      });
+
+      return NextResponse.json({ ok: true }, { status: 200, headers });
     });
-
-    return NextResponse.json({ ok: true }, { status: 200, headers });
   } catch (e) {
     console.error('Follow distributor error:', e);
     return NextResponse.json({ error: 'Failed to follow distributor' }, { status: 500, headers });

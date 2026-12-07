@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { requireDistributorMember } from '@/lib/marketplace/routeGuard';
 
@@ -43,6 +43,13 @@ export async function GET(request: NextRequest) {
 
     const where = { productId: trimmedId };
 
+    return runAsAuthedDb(
+      {
+        userId: guard.marketplaceUserId,
+        principalType: 'marketplace',
+        storefrontDistributorId: owner.userId,
+      },
+      async () => {
     const [aggregateResult, ratingGroups, reviews] = await Promise.all([
       prisma.productReview.aggregate({
         where,
@@ -136,6 +143,8 @@ export async function GET(request: NextRequest) {
         totalPages,
       },
       { status: 200, headers }
+    );
+      },
     );
   } catch (e) {
     console.error('Product reviews fetch error:', e);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { marketplaceMutationRateLimiter } from '@/utils/rateLimiter';
 import { requireDistributorMember } from '@/lib/marketplace/routeGuard';
@@ -41,6 +41,13 @@ export async function GET(request: NextRequest) {
     const skip = (page - 1) * limit;
     const where = { distributorId };
 
+    return runAsAuthedDb(
+      {
+        userId: guard.marketplaceUserId,
+        principalType: 'marketplace',
+        storefrontDistributorId: distributorId,
+      },
+      async () => {
     const [aggregateResult, ratingGroups, reviews] = await Promise.all([
       prisma.distributorReview.aggregate({
         where,
@@ -107,6 +114,8 @@ export async function GET(request: NextRequest) {
         totalPages,
       },
       { status: 200, headers },
+    );
+      },
     );
   } catch (e) {
     console.error('Distributor reviews fetch error:', e);
@@ -191,46 +200,55 @@ export async function POST(request: NextRequest) {
     const orderId =
       typeof body.orderId === 'string' && body.orderId.trim() ? body.orderId.trim() : undefined;
 
-    const distributor = await prisma.user.findUnique({
-      where: { id: distributorId },
-      select: { id: true },
-    });
-
-    if (!distributor) {
-      return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
-    }
-
-    if (userId === distributorId) {
-      return NextResponse.json({ error: 'Cannot review yourself' }, { status: 400, headers });
-    }
-
-    await prisma.distributorReview.upsert({
-      where: {
-        userId_distributorId: { userId, distributorId },
-      },
-      create: {
+    return runAsAuthedDb(
+      {
         userId,
-        distributorId,
-        orderId: orderId ?? undefined,
-        overallRating: Math.round(overallRating),
-        communicationRating: communicationRating ?? undefined,
-        deliveryRating: deliveryRating ?? undefined,
-        productQualityRating: productQualityRating ?? undefined,
-        wouldOrderAgain: wouldOrderAgain ?? undefined,
-        comment: comment ?? undefined,
+        principalType: 'marketplace',
+        storefrontDistributorId: distributorId,
       },
-      update: {
-        orderId: orderId ?? undefined,
-        overallRating: Math.round(overallRating),
-        communicationRating: communicationRating ?? undefined,
-        deliveryRating: deliveryRating ?? undefined,
-        productQualityRating: productQualityRating ?? undefined,
-        wouldOrderAgain: wouldOrderAgain ?? undefined,
-        comment: comment ?? undefined,
-      },
-    });
+      async () => {
+        const distributor = await prisma.user.findUnique({
+          where: { id: distributorId },
+          select: { id: true },
+        });
 
-    return NextResponse.json({ success: true, message: 'Review submitted' }, { status: 200, headers });
+        if (!distributor) {
+          return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
+        }
+
+        if (userId === distributorId) {
+          return NextResponse.json({ error: 'Cannot review yourself' }, { status: 400, headers });
+        }
+
+        await prisma.distributorReview.upsert({
+          where: {
+            userId_distributorId: { userId, distributorId },
+          },
+          create: {
+            userId,
+            distributorId,
+            orderId: orderId ?? undefined,
+            overallRating: Math.round(overallRating),
+            communicationRating: communicationRating ?? undefined,
+            deliveryRating: deliveryRating ?? undefined,
+            productQualityRating: productQualityRating ?? undefined,
+            wouldOrderAgain: wouldOrderAgain ?? undefined,
+            comment: comment ?? undefined,
+          },
+          update: {
+            orderId: orderId ?? undefined,
+            overallRating: Math.round(overallRating),
+            communicationRating: communicationRating ?? undefined,
+            deliveryRating: deliveryRating ?? undefined,
+            productQualityRating: productQualityRating ?? undefined,
+            wouldOrderAgain: wouldOrderAgain ?? undefined,
+            comment: comment ?? undefined,
+          },
+        });
+
+        return NextResponse.json({ success: true, message: 'Review submitted' }, { status: 200, headers });
+      },
+    );
   } catch (e) {
     console.error('Distributor review submission error:', e);
     return NextResponse.json(

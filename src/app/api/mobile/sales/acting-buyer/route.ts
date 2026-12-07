@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { auditAuth } from '@/lib/audit';
+import { runAsAuthedDb } from '@/lib/db';
 import {
   getAuthenticatedSalesAgent,
   listAssignedBuyers,
@@ -26,26 +27,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Choose a client' }, { status: 400, headers });
   }
 
-  const buyers = await listAssignedBuyers(auth.session.salesAgentId, auth.session.distributorId);
-  const buyer = buyers.find((row) => row.buyerId === buyerId);
-  if (!buyer) {
-    return NextResponse.json({ error: 'That client is not assigned to you' }, { status: 403, headers });
-  }
+  return runAsAuthedDb(
+    {
+      userId: auth.session.distributorId,
+      principalType: 'dashboard',
+      storefrontDistributorId: auth.session.distributorId,
+    },
+    async () => {
+      const buyers = await listAssignedBuyers(auth.session.salesAgentId, auth.session.distributorId);
+      const buyer = buyers.find((row) => row.buyerId === buyerId);
+      if (!buyer) {
+        return NextResponse.json({ error: 'That client is not assigned to you' }, { status: 403, headers });
+      }
 
-  const token = signSalesAccessToken(
-    { loginId: auth.session.loginId, userId: auth.session.distributorId },
-    buyer.buyerId,
-  );
-  auditAuth(request, {
-    action: 'login',
-    actorType: 'sales',
-    actorId: auth.session.loginId,
-    success: true,
-    metadata: { scope: 'sales-client', buyerId: buyer.buyerId },
-  });
+      const token = signSalesAccessToken(
+        { loginId: auth.session.loginId, userId: auth.session.distributorId },
+        buyer.buyerId,
+      );
+      auditAuth(request, {
+        action: 'login',
+        actorType: 'sales',
+        actorId: auth.session.loginId,
+        success: true,
+        metadata: { scope: 'sales-client', buyerId: buyer.buyerId },
+      });
 
-  return NextResponse.json(
-    { token, buyer },
-    { headers: { ...headers, 'Cache-Control': 'no-store' } },
+      return NextResponse.json(
+        { token, buyer },
+        { headers: { ...headers, 'Cache-Control': 'no-store' } },
+      );
+    },
   );
 }

@@ -295,10 +295,12 @@ export async function POST(request: NextRequest) {
       currency,
     );
 
+    // Sales returns intentionally leave marketplaceUserId null (no MarketplaceUser on the order).
+    // RLS must allow bypass / null rows — see migration return_request_rls_allow_sales.
     const created = await prisma.orderReturnRequest.create({
       data: {
         orderId: order.orderId,
-        marketplaceUserId: marketplaceUserId ?? undefined,
+        marketplaceUserId: marketplaceUserId,
         reason,
         reasonDetail: detailText,
         imageUrls: safeImageUrls,

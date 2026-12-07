@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { marketplaceMutationRateLimiter } from '@/utils/rateLimiter';
@@ -36,12 +36,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'Invalid distributor id' }, { status: 400, headers });
     }
 
-    const found = await p.distributorFollowing.findUnique({
-      where: { marketplaceUserId_distributorId: { marketplaceUserId, distributorId } },
-      select: { id: true },
-    });
+    return runAsAuthedDb({ userId: marketplaceUserId, principalType: 'marketplace' }, async () => {
+      const found = await p.distributorFollowing.findUnique({
+        where: { marketplaceUserId_distributorId: { marketplaceUserId, distributorId } },
+        select: { id: true },
+      });
 
-    return NextResponse.json({ ok: true, isFollowing: !!found }, { status: 200, headers });
+      return NextResponse.json({ ok: true, isFollowing: !!found }, { status: 200, headers });
+    });
   } catch (e) {
     console.error('Check following error:', e);
     return NextResponse.json({ error: 'Failed to check following state' }, { status: 500, headers });
@@ -73,11 +75,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       return NextResponse.json({ error: 'Invalid distributor id' }, { status: 400, headers });
     }
 
-    await p.distributorFollowing.deleteMany({
-      where: { marketplaceUserId, distributorId },
-    });
+    return runAsAuthedDb({ userId: marketplaceUserId, principalType: 'marketplace' }, async () => {
+      await p.distributorFollowing.deleteMany({
+        where: { marketplaceUserId, distributorId },
+      });
 
-    return NextResponse.json({ ok: true }, { status: 200, headers });
+      return NextResponse.json({ ok: true }, { status: 200, headers });
+    });
   } catch (e) {
     console.error('Unfollow distributor error:', e);
     return NextResponse.json({ error: 'Failed to unfollow distributor' }, { status: 500, headers });

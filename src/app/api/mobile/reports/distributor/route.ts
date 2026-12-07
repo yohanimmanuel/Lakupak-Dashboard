@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { broadcastPlatformAdminInboxRefresh } from '@/utils/websocketBroadcast';
@@ -93,49 +93,51 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const seller = await prisma.user.findUnique({
-      where: { id: reportedDashboardUserId },
-      select: { id: true },
-    });
-    if (!seller) {
-      return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
-    }
+    return runAsAuthedDb({ userId: reporterMarketplaceUserId, principalType: 'marketplace' }, async () => {
+      const seller = await prisma.user.findUnique({
+        where: { id: reportedDashboardUserId },
+        select: { id: true },
+      });
+      if (!seller) {
+        return NextResponse.json({ error: 'Distributor not found' }, { status: 404, headers });
+      }
 
-    const report = await prisma.distributorReport.create({
-      data: {
-        reportedDashboardUserId,
-        reporterMarketplaceUserId,
-        reasonCode,
-        reasonText: reasonText.slice(0, 500),
-        reasonDetail,
-        imageUrls: safeImageUrls,
-      },
-      select: { id: true, createdAt: true },
-    });
+      const report = await prisma.distributorReport.create({
+        data: {
+          reportedDashboardUserId,
+          reporterMarketplaceUserId,
+          reasonCode,
+          reasonText: reasonText.slice(0, 500),
+          reasonDetail,
+          imageUrls: safeImageUrls,
+        },
+        select: { id: true, createdAt: true },
+      });
 
-    void broadcastPlatformAdminInboxRefresh().catch(() => {
-      /* best-effort real-time refresh for platform admin bell */
-    });
+      void broadcastPlatformAdminInboxRefresh().catch(() => {
+        /* best-effort real-time refresh for platform admin bell */
+      });
 
-    audit(request, {
-      action: 'report.create',
-      category: AuditCategory.REPORTS,
-      actorType: 'marketplace',
-      actorId: reporterMarketplaceUserId,
-      resourceType: 'DistributorReport',
-      resourceId: String(report.id),
-      metadata: { reportedDashboardUserId, reasonCode },
-    });
+      audit(request, {
+        action: 'report.create',
+        category: AuditCategory.REPORTS,
+        actorType: 'marketplace',
+        actorId: reporterMarketplaceUserId,
+        resourceType: 'DistributorReport',
+        resourceId: String(report.id),
+        metadata: { reportedDashboardUserId, reasonCode },
+      });
 
-    return NextResponse.json(
-      {
-        ok: true,
-        id: report.id,
-        message: 'Report submitted. Our team will review it.',
-        createdAt: report.createdAt.toISOString(),
-      },
-      { status: 201, headers }
-    );
+      return NextResponse.json(
+        {
+          ok: true,
+          id: report.id,
+          message: 'Report submitted. Our team will review it.',
+          createdAt: report.createdAt.toISOString(),
+        },
+        { status: 201, headers }
+      );
+    });
   } catch (e) {
     console.error('Distributor report POST error:', e);
     return NextResponse.json({ error: 'Failed to submit report.' }, { status: 500, headers });
