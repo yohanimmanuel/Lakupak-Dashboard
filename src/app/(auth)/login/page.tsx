@@ -131,29 +131,31 @@ export default function LoginPage() {
         password,
         redirect: false,
       });
-      
-      if (result?.error) {
-        if (result.error === 'ACCOUNT_SUSPENDED') {
+
+      // NextAuth can return a spurious `error` alongside ok/session.
+      // Trust session or ok; only treat as failure when neither is present.
+      const session = await getSession();
+      const signedIn = Boolean(session?.user?.email) || Boolean(result?.ok);
+
+      if (!signedIn) {
+        const authError = result?.error || '';
+        if (authError === 'ACCOUNT_SUSPENDED') {
           handleError({ error: tLogin('accountSuspended') });
-        } else if (result.error === 'ACCOUNT_PENDING') {
+        } else if (authError === 'ACCOUNT_PENDING') {
           handleError({ error: tLogin('accountPending') });
-        } else if (result.error === 'TOO_MANY_ATTEMPTS') {
+        } else if (authError === 'TOO_MANY_ATTEMPTS') {
           handleError({ error: tLogin('tooManyAttempts') });
-        } else {
+        } else if (authError) {
           handleError({ error: tLogin('invalidCredentials') });
+        } else {
+          handleError({ error: tLogin('loginFailed') });
         }
-        return;
-      }
-      
-      if (!result?.ok) {
-        handleError({ error: tLogin('loginFailed') });
         return;
       }
 
       stashRememberMePreference(rememberMe);
 
       if (rememberMe) {
-        const session = await getSession();
         const sessionUser = session?.user as {
           email?: string | null;
           firstName?: string | null;

@@ -1,4 +1,5 @@
 import type { NextAuthOptions } from "next-auth";
+import type { Adapter } from "next-auth/adapters";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
@@ -6,6 +7,19 @@ import { prisma, runWithSystemBypassDb } from "@/lib/db";
 import { compare } from "bcryptjs";
 import type { NextRequest } from "next/server";
 import { loginRateLimiter } from "@/utils/rateLimiter";
+
+/** NextAuth adapter reads User/Account before any tenant GUC exists. */
+function withSystemBypassAdapter(adapter: Adapter): Adapter {
+  const wrapped: Record<string, unknown> = { ...adapter };
+  for (const [key, value] of Object.entries(adapter)) {
+    if (typeof value !== 'function') continue;
+    wrapped[key] = (...args: unknown[]) =>
+      runWithSystemBypassDb(() =>
+        (value as (...fnArgs: unknown[]) => unknown).apply(adapter, args),
+      );
+  }
+  return wrapped as Adapter;
+}
 
 /**
  * NextAuth's `authorize(credentials, req)` passes a partial request whose `headers`
@@ -75,7 +89,7 @@ if (!process.env.AUTH_TRUST_HOST) {
 
 export const authOptions: NextAuthOptions = {
   secret: authSecret,
-  adapter: PrismaAdapter(prisma) as ReturnType<typeof PrismaAdapter>,
+  adapter: withSystemBypassAdapter(PrismaAdapter(prisma) as Adapter),
   session: {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days

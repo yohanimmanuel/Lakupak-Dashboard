@@ -60,15 +60,27 @@ export function getRlsTxOptions(overrides?: RlsTxOptions): {
   };
 }
 
+/**
+ * Bind app.* GUCs whenever the runtime role is subject to RLS.
+ * Prefer explicit DB_APPLY_RLS_GUC=true; also auto-enable for laku_app URLs so
+ * a partial Vercel cutover (role switched, flag forgotten) does not blank reads.
+ */
+export function isRlsGucEnabled(): boolean {
+  if (process.env.DB_APPLY_RLS_GUC === 'true') return true;
+  if (process.env.DB_APPLY_RLS_GUC === 'false') return false;
+  const url = process.env.DATABASE_URL || '';
+  return /\/\/([^:@/]*laku_app[^:@/]*)[:@]/i.test(url);
+}
+
 export function shouldBindRlsGuc(context: DbSecurityContext | undefined): boolean {
-  return process.env.DB_APPLY_RLS_GUC === 'true' && context != null;
+  return isRlsGucEnabled() && context != null;
 }
 
 export async function applyDbRlsGuc(
   client: RlsSqlClient,
   context: DbSecurityContext | undefined,
 ): Promise<void> {
-  if (process.env.DB_APPLY_RLS_GUC !== 'true') return;
+  if (!isRlsGucEnabled()) return;
   const userId =
     context?.userId != null && Number.isInteger(context.userId) && context.userId > 0
       ? String(context.userId)
@@ -129,8 +141,8 @@ export async function runInRlsTransaction<T>(
 
   const txOptions = getRlsTxOptions(options);
 
-  // Local/dev (DB_APPLY_RLS_GUC unset): behave like plain Prisma — no GUC dance.
-  if (process.env.DB_APPLY_RLS_GUC !== 'true') {
+  // Local/dev (postgres role, flag off): behave like plain Prisma — no GUC dance.
+  if (!isRlsGucEnabled()) {
     return basePrisma.$transaction((tx) => fn(tx), txOptions);
   }
 
@@ -161,14 +173,14 @@ export async function runWithOptionalRlsTransaction<T>(
   context: DbSecurityContext | undefined,
 ): Promise<T> {
   // Local/dev: no GUC binding.
-  if (process.env.DB_APPLY_RLS_GUC !== 'true') {
+  if (!isRlsGucEnabled()) {
     return query(args);
   }
 
   // Prod: unscoped queries under FORCE RLS look like "no data" / create failures.
   if (!context) {
     console.error(
-      `[RLS] ${model || 'unknown'}.${operation} ran without DbSecurityContext under DB_APPLY_RLS_GUC`,
+      `[RLS] ${model || 'unknown'}.${operation} ran without DbSecurityContext under RLS GUC mode`,
     );
     return query(args);
   }

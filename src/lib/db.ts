@@ -10,6 +10,7 @@ import { getClientIp } from '@/utils/rateLimiter'
 import {
   applyDbRlsGuc as applyDbRlsGucImpl,
   createRlsAwareTransaction,
+  isRlsGucEnabled,
   runInRlsTransaction,
   runWithOptionalRlsTransaction as runQueryWithOptionalRls,
   type DbSecurityContext,
@@ -17,6 +18,7 @@ import {
 } from './rlsTransaction'
 
 export type { DbSecurityContext, RlsTxOptions } from './rlsTransaction'
+export { isRlsGucEnabled } from './rlsTransaction'
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
@@ -355,7 +357,7 @@ export async function withDbRlsTransaction<T>(
  * Holding one long interactive TX around mixed reads/writes caused order create timeouts.
  */
 export async function runWithDbRlsBound<T>(fn: () => Promise<T>): Promise<T> {
-  if (process.env.DB_APPLY_RLS_GUC !== 'true') {
+  if (!isRlsGucEnabled()) {
     return fn();
   }
   return runInRlsTransaction(basePrisma, getDbSecurityContext(), async () => fn());

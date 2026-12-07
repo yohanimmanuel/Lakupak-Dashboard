@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 
 const PROOF_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -33,17 +33,19 @@ export async function issueGoogleRegisterProof(email: string): Promise<string> {
   const token = `${payload}.${signPayload(payload)}`;
   const expiresAt = new Date(exp);
 
-  await prisma.googleRegisterProof.deleteMany({
-    where: {
-      OR: [{ email: normalized, consumedAt: null }, { expiresAt: { lt: new Date() } }],
-    },
-  });
-  await prisma.googleRegisterProof.create({
-    data: {
-      email: normalized,
-      tokenHash: hashProofToken(token),
-      expiresAt,
-    },
+  await runWithSystemBypassDb(async () => {
+    await prisma.googleRegisterProof.deleteMany({
+      where: {
+        OR: [{ email: normalized, consumedAt: null }, { expiresAt: { lt: new Date() } }],
+      },
+    });
+    await prisma.googleRegisterProof.create({
+      data: {
+        email: normalized,
+        tokenHash: hashProofToken(token),
+        expiresAt,
+      },
+    });
   });
   return token;
 }
