@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { CompanyPaymentMethod } from '@prisma/client';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import {
@@ -68,18 +68,20 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403, headers });
     }
 
-    const companyId = await resolveCompanyIdForUser(parsedUserId);
-    if (!companyId) {
-      return NextResponse.json({ error: 'Company not found' }, { status: 404, headers });
-    }
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
+      const companyId = await resolveCompanyIdForUser(parsedUserId);
+      if (!companyId) {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404, headers });
+      }
 
-    const rows = await prisma.companyPaymentMethod.findMany({
-      where: { companyId },
-      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+      const rows = await prisma.companyPaymentMethod.findMany({
+        where: { companyId },
+        orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+      });
+
+      const payload: CompanyPaymentMethodResponseJson[] = rows.map(serializePaymentMethod);
+      return NextResponse.json(payload, { status: 200, headers });
     });
-
-    const payload: CompanyPaymentMethodResponseJson[] = rows.map(serializePaymentMethod);
-    return NextResponse.json(payload, { status: 200, headers });
   } catch (e) {
     console.error('GET /api/company/payment-methods error:', e);
     return NextResponse.json({ error: 'Failed to load payment methods' }, { status: 500, headers });
@@ -98,6 +100,7 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await settingsOperationRateLimiter(request, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
     let body: unknown;
     try {
       body = await request.json();
@@ -228,6 +231,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(serializePaymentMethod(created), { status: 201, headers });
+    });
   } catch (e) {
     console.error('POST /api/company/payment-methods error:', e);
     return NextResponse.json({ error: 'Failed to create payment method' }, { status: 500, headers });

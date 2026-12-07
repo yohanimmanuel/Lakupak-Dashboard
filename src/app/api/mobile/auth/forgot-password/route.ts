@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomInt } from 'crypto';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { validateAuthInput, getSecurityHeaders } from '@/utils/auth-security';
 import { passwordResetRateLimiter } from '@/utils/rateLimiter';
 import { sendPasswordResetEmail } from '@/lib/email';
@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   const headers = getSecurityHeaders();
 
   try {
+    return await runWithSystemBypassDb(async () => {
     let body: { email?: unknown };
     try {
       body = await req.json();
@@ -100,7 +101,9 @@ export async function POST(req: NextRequest) {
         },
       }
     );
+    });
   } catch (error) {
+    console.error('Marketplace forgot-password failed:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' },
       { status: 500, headers }

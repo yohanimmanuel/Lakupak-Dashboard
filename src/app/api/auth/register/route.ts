@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hash } from 'bcryptjs';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { 
   validateAuthInput, 
   getSecurityHeaders, 
@@ -25,6 +25,7 @@ export async function POST(req: NextRequest) {
   const headers = getSecurityHeaders();
   
   try {
+    return await runWithSystemBypassDb(async () => {
     // Parse and validate request body
     let body;
     try {
@@ -430,6 +431,7 @@ export async function POST(req: NextRequest) {
         'Cache-Control': 'no-store, no-cache, must-revalidate, private'
       }
     });
+    });
     
   } catch (error) {
     if (error instanceof Error && error.message === 'COMPANY_EMAIL_EXISTS') {
@@ -450,7 +452,8 @@ export async function POST(req: NextRequest) {
         { status: 409, headers }
       );
     }
-    
+
+    console.error('Dashboard registration failed:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' }, 
       { status: 500, headers }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders, sanitizeCompanyData } from '../../../../utils/auth-security';
 import { getAuthenticatedUserId } from '../../../../utils/auth-helpers';
 import { settingsOperationRateLimiter } from '@/utils/rateLimiter';
@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
     const rateLimitResponse = await settingsOperationRateLimiter(req, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
     // Parse and validate request body
     let body;
     try {
@@ -137,6 +138,7 @@ export async function POST(req: NextRequest) {
         ...headers,
         'Cache-Control': 'no-store, no-cache, must-revalidate, private'
       }
+    });
     });
     
   } catch (error) {

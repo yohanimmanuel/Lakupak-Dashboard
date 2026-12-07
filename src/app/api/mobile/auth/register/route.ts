@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hash } from 'bcryptjs';
-import { prisma, setDbSecurityContext } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import {
   validateAuthInput,
   getSecurityHeaders,
 } from '../../../../../utils/auth-security';
-import { getClientIp, registerRateLimiter } from '@/utils/rateLimiter';
+import { registerRateLimiter } from '@/utils/rateLimiter';
 import { auditAuth } from '@/lib/audit';
 import { syncMarketplaceUserToBuyerProfiles } from '@/utils/buyerSync';
 import { normalizeMarketplacePhone } from '@/utils/marketplacePhone';
@@ -77,6 +77,7 @@ export async function POST(req: NextRequest) {
   const headers = getSecurityHeaders();
 
   try {
+    return await runWithSystemBypassDb(async () => {
     let body;
     try {
       body = await req.json();
@@ -232,16 +233,6 @@ export async function POST(req: NextRequest) {
       throw error;
     });
 
-    // Buyer create/update under laku_app needs bypass (WITH CHECK is dashboard-only).
-    setDbSecurityContext({
-      userId: user.id,
-      principalType: 'marketplace',
-      bypassRls: true,
-      ip: getClientIp(req),
-      userAgent: req.headers.get('user-agent') || undefined,
-      skipRateLimit: true,
-    });
-
     const membership = await ensureMarketplaceMembership(user.id, invitingDistributor.id);
     if ('error' in membership) {
       return NextResponse.json(
@@ -313,6 +304,7 @@ export async function POST(req: NextRequest) {
         ...headers,
         'Cache-Control': 'no-store, no-cache, must-revalidate, private',
       },
+    });
     });
   } catch (error) {
     console.error('Marketplace registration failed:', error);

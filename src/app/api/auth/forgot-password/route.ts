@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomInt } from 'crypto';
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { 
   validateAuthInput, 
   getSecurityHeaders 
@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
   const headers = getSecurityHeaders();
   
   try {
+    return await runWithSystemBypassDb(async () => {
     let body;
     try {
       body = await req.json();
@@ -107,9 +108,10 @@ export async function POST(req: NextRequest) {
         }
       }
     );
+    });
     
   } catch (error) {
-    // Forgot password error occurred
+    console.error('Dashboard forgot-password failed:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' }, 
       { status: 500, headers }

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compare } from 'bcryptjs';
-import { prisma, setDbSecurityContext } from '@/lib/db';
-import { getClientIp } from '@/utils/rateLimiter';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { 
   validateAuthInput, 
   getSecurityHeaders
@@ -20,6 +19,7 @@ export async function POST(req: NextRequest) {
   const headers = getSecurityHeaders();
   
   try {
+    return await runWithSystemBypassDb(async () => {
     // Parse and validate request body
     let body;
     try {
@@ -118,17 +118,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Membership touches Buyer (FORCE RLS). Bypass for this trusted post-auth bootstrap
-    // because Buyer WITH CHECK only allows dashboard writes without bypass.
-    setDbSecurityContext({
-      userId: user.id,
-      principalType: 'marketplace',
-      bypassRls: true,
-      ip: getClientIp(req),
-      userAgent: req.headers.get('user-agent') || undefined,
-      skipRateLimit: true,
-    });
-
+    // Membership touches Buyer (FORCE RLS). Whole handler runs with system bypass.
     const membership = await joinOrRequireMembership(user.id, body.referralCode);
     if ('error' in membership) {
       auditAuth(req, {
@@ -180,8 +170,10 @@ export async function POST(req: NextRequest) {
         'Cache-Control': 'no-store, no-cache, must-revalidate, private'
       }
     });
+    });
     
-  } catch {
+  } catch (error) {
+    console.error('Marketplace login failed:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' }, 
       { status: 500, headers }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { Prisma } from '@/lib/prisma-generated';
@@ -47,6 +48,7 @@ export async function GET(req: NextRequest) {
   const headers = getSecurityHeaders();
   const userId = await getAuthenticatedUserId(req);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
   const params = new URL(req.url).searchParams;
   const filters = {
     q: params.get('q') || undefined,
@@ -95,24 +97,27 @@ export async function GET(req: NextRequest) {
     },
     { headers },
   );
+  });
 }
 
 export async function POST(req: NextRequest) {
   const headers = getSecurityHeaders();
   const userId = await getAuthenticatedUserId(req);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
-  const body = await req.json().catch(() => ({}));
-  if (body && typeof body === 'object' && body.settings && typeof body.settings === 'object') {
-    const settings = body.settings as Record<string, unknown>;
-    const patch: Record<string, number> = {};
-    for (const key of ['lookbackDays', 'defaultReorderDays', 'minConfidence', 'minMatchScore', 'minEvidenceSignals']) {
-      const parsed = assortmentSettingValue(key, settings[key]);
-      if (parsed != null) patch[key] = parsed;
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+    const body = await req.json().catch(() => ({}));
+    if (body && typeof body === 'object' && body.settings && typeof body.settings === 'object') {
+      const settings = body.settings as Record<string, unknown>;
+      const patch: Record<string, number> = {};
+      for (const key of ['lookbackDays', 'defaultReorderDays', 'minConfidence', 'minMatchScore', 'minEvidenceSignals']) {
+        const parsed = assortmentSettingValue(key, settings[key]);
+        if (parsed != null) patch[key] = parsed;
+      }
+      if (Object.keys(patch).length > 0) {
+        await saveAssortmentSettings(userId, patch);
+      }
     }
-    if (Object.keys(patch).length > 0) {
-      await saveAssortmentSettings(userId, patch);
-    }
-  }
-  const refreshed = await refreshAssortmentOpportunities(userId);
-  return NextResponse.json(refreshed, { headers });
+    const refreshed = await refreshAssortmentOpportunities(userId);
+    return NextResponse.json(refreshed, { headers });
+  });
 }

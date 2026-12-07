@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { 
   validateAuthInput, 
   getSecurityHeaders, 
@@ -21,6 +21,8 @@ export async function PUT(req: NextRequest) {
         { status: 401, headers }
       );
     }
+
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
     
     // Parse and validate request body
     let body;
@@ -157,8 +159,10 @@ export async function PUT(req: NextRequest) {
         'Cache-Control': 'no-store, no-cache, must-revalidate, private'
       }
     });
+    });
     
   } catch (error) {
+    console.error('User update failed:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' }, 
       { status: 500, headers }

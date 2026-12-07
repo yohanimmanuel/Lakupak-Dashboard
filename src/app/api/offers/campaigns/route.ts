@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { broadcastMarketplaceHomeOffersRefresh } from '@/utils/websocketBroadcast';
@@ -56,25 +56,27 @@ export async function GET(req: NextRequest) {
     const userId = await getAuthenticatedUserId(req);
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
 
-    const limit = parseLimit(req);
-    const offset = parseOffset(req);
-    const where = { userId };
+    return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+      const limit = parseLimit(req);
+      const offset = parseOffset(req);
+      const where = { userId };
 
-    const [offers, totalCount] = await Promise.all([
-      prisma.marketplaceHomeOffer.findMany({
-        where,
-        orderBy: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }],
-        skip: offset,
-        take: limit,
-        select: offerSelect,
-      }),
-      prisma.marketplaceHomeOffer.count({ where }),
-    ]);
+      const [offers, totalCount] = await Promise.all([
+        prisma.marketplaceHomeOffer.findMany({
+          where,
+          orderBy: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }],
+          skip: offset,
+          take: limit,
+          select: offerSelect,
+        }),
+        prisma.marketplaceHomeOffer.count({ where }),
+      ]);
 
-    return NextResponse.json(
-      { offers: offers.map(toJson), totalCount },
-      { status: 200, headers },
-    );
+      return NextResponse.json(
+        { offers: offers.map(toJson), totalCount },
+        { status: 200, headers },
+      );
+    });
   } catch {
     return NextResponse.json({ error: 'Failed to load offers' }, { status: 500, headers });
   }
@@ -89,50 +91,52 @@ export async function POST(req: NextRequest) {
     const rateLimitResponse = await settingsOperationRateLimiter(req, userId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    const body = await req.json().catch(() => null);
-    if (!body) return NextResponse.json({ error: 'Invalid request format' }, { status: 400, headers });
+    return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+      const body = await req.json().catch(() => null);
+      if (!body) return NextResponse.json({ error: 'Invalid request format' }, { status: 400, headers });
 
-    const {
-      discountText,
-      endDateText,
-      sortOrder,
-      isPublished,
-      rightIconKey,
-      discountIconKey,
-    } = body as Record<string, unknown>;
+      const {
+        discountText,
+        endDateText,
+        sortOrder,
+        isPublished,
+        rightIconKey,
+        discountIconKey,
+      } = body as Record<string, unknown>;
 
-    const parsed = validateCampaignCreateFields(body as Record<string, unknown>);
-    if (!parsed.ok) {
-      return NextResponse.json({ error: parsed.error }, { status: 400, headers });
-    }
+      const parsed = validateCampaignCreateFields(body as Record<string, unknown>);
+      if (!parsed.ok) {
+        return NextResponse.json({ error: parsed.error }, { status: 400, headers });
+      }
 
-    const published = typeof isPublished === 'boolean' ? isPublished : false;
-    const sort = typeof sortOrder === 'number' && Number.isFinite(sortOrder) ? Math.floor(sortOrder) : 0;
+      const published = typeof isPublished === 'boolean' ? isPublished : false;
+      const sort = typeof sortOrder === 'number' && Number.isFinite(sortOrder) ? Math.floor(sortOrder) : 0;
 
-    const created = await prisma.marketplaceHomeOffer.create({
-      data: {
-        userId,
-        title: parsed.fields.title,
-        subtitle: parsed.fields.subtitle,
-        discountText: typeof discountText === 'string' ? discountText.trim() : '',
-        endDateText: typeof endDateText === 'string' ? endDateText.trim() : '',
-        backgroundColor: parsed.fields.backgroundColor,
-        textColor: parsed.fields.textColor,
-        detailsBody: parsed.fields.detailsBody,
-        bannerImageUrl: parsed.fields.bannerImageUrl,
-        customBannerImageUrl: parsed.fields.customBannerImageUrl,
-        rightIconKey: normalizeOfferIconKey(rightIconKey, 'gift'),
-        discountIconKey: normalizeOfferIconKey(discountIconKey, 'flash'),
-        sortOrder: sort,
-        isPublished: published,
-        publishedAt: published ? new Date() : null,
-      },
-      select: offerSelect,
+      const created = await prisma.marketplaceHomeOffer.create({
+        data: {
+          userId,
+          title: parsed.fields.title,
+          subtitle: parsed.fields.subtitle,
+          discountText: typeof discountText === 'string' ? discountText.trim() : '',
+          endDateText: typeof endDateText === 'string' ? endDateText.trim() : '',
+          backgroundColor: parsed.fields.backgroundColor,
+          textColor: parsed.fields.textColor,
+          detailsBody: parsed.fields.detailsBody,
+          bannerImageUrl: parsed.fields.bannerImageUrl,
+          customBannerImageUrl: parsed.fields.customBannerImageUrl,
+          rightIconKey: normalizeOfferIconKey(rightIconKey, 'gift'),
+          discountIconKey: normalizeOfferIconKey(discountIconKey, 'flash'),
+          sortOrder: sort,
+          isPublished: published,
+          publishedAt: published ? new Date() : null,
+        },
+        select: offerSelect,
+      });
+
+      void broadcastMarketplaceHomeOffersRefresh(userId);
+
+      return NextResponse.json({ ok: true, offer: toJson(created) }, { status: 201, headers });
     });
-
-    void broadcastMarketplaceHomeOffersRefresh(userId);
-
-    return NextResponse.json({ ok: true, offer: toJson(created) }, { status: 201, headers });
   } catch {
     return NextResponse.json({ error: 'Failed to create offer' }, { status: 500, headers });
   }

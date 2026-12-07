@@ -70,6 +70,22 @@ export function runAsAuthedDb<T>(
 }
 
 /**
+ * Unauthenticated flows (register, password reset) still need app.bypass_rls under laku_app.
+ * No tenant userId yet — policies must allow bypass for INSERT/SELECT used at signup.
+ */
+export function runWithSystemBypassDb<T>(fn: () => Promise<T> | T): Promise<T> | T {
+  return runWithDbSecurityContext(
+    {
+      userId: null,
+      principalType: 'dashboard',
+      bypassRls: true,
+      skipRateLimit: true,
+    },
+    fn,
+  );
+}
+
+/**
  * Get database security context from current async execution
  */
 export function getDbSecurityContext(): DbSecurityContext | undefined {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { marketplacePushTokenRateLimiter } from '@/utils/rateLimiter';
 
@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await marketplacePushTokenRateLimiter(request, authUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
+    return runAsAuthedDb({ userId: authUserId, principalType: 'marketplace' }, async () => {
     const body = await request.json();
     const { userId, token, platform, language } = body;
 
@@ -118,6 +119,7 @@ export async function POST(request: NextRequest) {
         token: pushToken.token,
         platform: pushToken.platform,
       },
+    });
     });
   } catch (error) {
     console.error('Error registering push token:', error);
