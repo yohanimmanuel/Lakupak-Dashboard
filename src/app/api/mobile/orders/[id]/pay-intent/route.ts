@@ -8,6 +8,7 @@ import {
   actorOwnsOrder,
   actorRateKey,
   resolveOrderActor,
+  runWithOrderActorDb,
 } from '@/lib/marketplace/orderActor';
 import { sendExpoPushToMarketplaceUser } from '@/utils/expoPush';
 import { translateMarketplacePaymentIntentSubmitted } from '@/utils/marketplacePushTranslations';
@@ -32,6 +33,8 @@ export async function POST(
     const resolved = await resolveOrderActor(request);
     if (!resolved.ok) return resolved.response;
     const actor = resolved.actor;
+
+    return runWithOrderActorDb(actor, async () => {
     const marketplaceUserId = actorMarketplaceUserId(actor);
 
     // Rate limiting: pay intent triggers fanout (DB notification, WS, push)
@@ -227,6 +230,7 @@ export async function POST(
     });
 
     return NextResponse.json({ ok: true, updated: isUpdate }, { status: 200, headers });
+    });
   } catch (error) {
     console.error('[mobile/orders/[id]/pay-intent] POST error', error);
     return NextResponse.json({ error: 'Failed to send payment notification' }, { status: 500, headers });

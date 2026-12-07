@@ -44,6 +44,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
     // 2. Get and validate requested userId
     const { searchParams } = new URL(request.url);
     const userIdParam = searchParams.get('userId');
@@ -348,6 +350,7 @@ export async function GET(request: NextRequest) {
         hasMore,
         isTruncated, // True if results are limited without explicit pagination
       },
+    });
     });
   } catch (error) {
     console.error('Error fetching marketplace data:', error);

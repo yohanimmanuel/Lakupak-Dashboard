@@ -8,6 +8,7 @@ import {
   actorOwnsOrder,
   actorRateKey,
   resolveOrderActor,
+  runWithOrderActorDb,
 } from '@/lib/marketplace/orderActor';
 import { getMarketplaceUserPushLanguage, sendExpoPushToMarketplaceUser } from '@/utils/expoPush';
 import { translateMarketplaceReturnRequestSubmitted } from '@/utils/marketplacePushTranslations';
@@ -66,6 +67,8 @@ export async function POST(request: NextRequest) {
     const resolved = await resolveOrderActor(request);
     if (!resolved.ok) return resolved.response;
     const actor = resolved.actor;
+
+    return runWithOrderActorDb(actor, async () => {
     const marketplaceUserId = actorMarketplaceUserId(actor);
 
     const rateLimitResponse = await marketplaceReturnRequestRateLimiter(request, actorRateKey(actor));
@@ -370,6 +373,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 201, headers },
     );
+    });
   } catch (error) {
     console.error('[return-request] POST error', error);
     return NextResponse.json({ error: 'Failed to submit return request' }, { status: 500, headers });

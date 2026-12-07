@@ -31,12 +31,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const salesAuth = await getAuthenticatedSalesAgent(request);
     let requesterKey: number | null = null;
     let buyerFilter: { buyerId: string | { in: string[] } | { startsWith: string } } | null = null;
+    let authedDb:
+      | {
+          userId: number;
+          principalType: 'dashboard' | 'marketplace';
+          storefrontDistributorId?: number | null;
+        }
+      | null = null;
     if (salesAuth.ok) {
       requesterKey = salesAuth.session.loginId;
-      const { listAssignedBuyers } = await import('@/lib/sales/marketplaceSession');
-      const assigned = await listAssignedBuyers(salesAuth.session.salesAgentId, salesAuth.session.distributorId);
-      const buyerIds = assigned.map((buyer) => buyer.buyerId);
-      buyerFilter = buyerIds.length > 0 ? { buyerId: { in: buyerIds } } : { buyerId: '__none__' };
+      authedDb = {
+        userId: salesAuth.session.distributorId,
+        principalType: 'dashboard',
+        storefrontDistributorId: salesAuth.session.distributorId,
+      };
     } else if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
     } else {
@@ -49,6 +57,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       }
       requesterKey = auth.userId;
       buyerFilter = { buyerId: { startsWith: buildMobileBuyerId(auth.userId) } };
+      authedDb = {
+        userId: auth.userId,
+        principalType: 'marketplace',
+        storefrontDistributorId: auth.distributorId,
+      };
     }
 
     const { id } = await params;
@@ -64,6 +77,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // Rate limit to mitigate enumeration
     const rateLimitResponse = await checkoutSellerBankRateLimiter(request, requesterKey, sellerUserId);
     if (rateLimitResponse) return rateLimitResponse;
+
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb(authedDb, async () => {
+    if (salesAuth.ok) {
+      const { listAssignedBuyers } = await import('@/lib/sales/marketplaceSession');
+      const assigned = await listAssignedBuyers(salesAuth.session.salesAgentId, salesAuth.session.distributorId);
+      const buyerIds = assigned.map((buyer) => buyer.buyerId);
+      buyerFilter = buyerIds.length > 0 ? { buyerId: { in: buyerIds } } : { buyerId: '__none__' };
+    }
 
     // Buyers and salesmen may see bank details only when they already have an order with this seller.
     const linkedOrder = await prisma.order.findFirst({
@@ -133,9 +155,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
       { status: 200, headers }
     );
+    });
   } catch (e) {
     console.error('Checkout seller bank fetch error:', e);
     return NextResponse.json({ error: 'Failed to load seller bank details.' }, { status: 500, headers });
   }
 }
-

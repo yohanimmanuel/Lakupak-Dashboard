@@ -39,6 +39,8 @@ export async function PUT(req: NextRequest) {
     const rateLimitResponse = await settingsOperationRateLimiter(req, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
     // Parse and validate request body
     let body: unknown;
     try {
@@ -377,7 +379,7 @@ export async function PUT(req: NextRequest) {
         'Cache-Control': 'no-store, no-cache, must-revalidate, private'
       }
     });
-    
+    });
   } catch (error) {
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' }, 

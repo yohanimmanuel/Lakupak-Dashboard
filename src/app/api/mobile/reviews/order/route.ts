@@ -30,6 +30,14 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await marketplaceMutationRateLimiter(request, userId, 'review-order');
     if (rateLimitResponse) return rateLimitResponse;
 
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb(
+      {
+        userId,
+        principalType: 'marketplace',
+        storefrontDistributorId: auth.distributorId,
+      },
+      async () => {
     let body: {
       orderId?: string;
       productReviews?: Array<{
@@ -154,6 +162,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, message: 'Reviews submitted' }, { status: 200, headers });
+      },
+    );
   } catch (e) {
     console.error('Order review submission error:', e);
     return NextResponse.json(
@@ -180,6 +190,14 @@ export async function GET(request: NextRequest) {
     }
     const userId = auth.userId;
 
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb(
+      {
+        userId,
+        principalType: 'marketplace',
+        storefrontDistributorId: auth.distributorId,
+      },
+      async () => {
     const { searchParams } = new URL(request.url);
     const orderId = searchParams.get('orderId');
     if (!orderId || typeof orderId !== 'string' || orderId.trim() === '') {
@@ -239,6 +257,8 @@ export async function GET(request: NextRequest) {
           : null,
       },
       { status: 200, headers },
+    );
+      },
     );
   } catch (e) {
     console.error('Order reviews fetch error:', e);

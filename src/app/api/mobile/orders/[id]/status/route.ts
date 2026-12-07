@@ -9,6 +9,7 @@ import {
   actorOwnsOrder,
   actorRateKey,
   resolveOrderActor,
+  runWithOrderActorDb,
 } from '@/lib/marketplace/orderActor';
 import { sendExpoPushToMarketplaceUser } from '@/utils/expoPush';
 import { translateMarketplaceBuyerOrderStatus } from '@/utils/marketplacePushTranslations';
@@ -46,6 +47,8 @@ export async function PUT(
     const resolved = await resolveOrderActor(request);
     if (!resolved.ok) return resolved.response;
     const actor = resolved.actor;
+
+    return runWithOrderActorDb(actor, async () => {
     const marketplaceUserId = actorMarketplaceUserId(actor);
 
     const rateLimitResponse = await marketplaceMutationRateLimiter(request, actorRateKey(actor), 'order-mark-received');
@@ -178,6 +181,7 @@ export async function PUT(
       { message: 'Order marked as received successfully!' },
       { status: 200, headers }
     );
+    });
   } catch (error) {
     console.error('[mobile/orders/[id]/status] PUT error', error);
     return NextResponse.json(

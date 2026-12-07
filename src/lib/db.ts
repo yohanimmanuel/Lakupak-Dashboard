@@ -46,6 +46,30 @@ export function runWithDbSecurityContext<T>(
 }
 
 /**
+ * After app-level auth: hold bypass GUCs for the whole handler (enterWith alone drops on serverless).
+ * Use around every Order/Product/Buyer/Offer CRUD that must behave like local postgres.
+ */
+export function runAsAuthedDb<T>(
+  partial: {
+    userId: number;
+    principalType?: DbSecurityContext['principalType'];
+    storefrontDistributorId?: number | null;
+  },
+  fn: () => Promise<T> | T,
+): Promise<T> | T {
+  return runWithDbSecurityContext(
+    {
+      userId: partial.userId,
+      principalType: partial.principalType ?? 'dashboard',
+      bypassRls: true,
+      skipRateLimit: true,
+      storefrontDistributorId: partial.storefrontDistributorId ?? null,
+    },
+    fn,
+  );
+}
+
+/**
  * Get database security context from current async execution
  */
 export function getDbSecurityContext(): DbSecurityContext | undefined {

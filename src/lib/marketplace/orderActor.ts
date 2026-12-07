@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { runAsAuthedDb } from '@/lib/db';
 import { getAssignedBuyer, getAuthenticatedSalesAgent } from '@/lib/sales/marketplaceSession';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
@@ -75,6 +76,27 @@ export async function actorOwnsOrder(
   if (!order.buyerId || order.userId !== actor.distributorId) return false;
   const assigned = await getAssignedBuyer(actor.salesAgentId, actor.distributorId, order.buyerId);
   return Boolean(assigned);
+}
+
+/** Hold bypass RLS GUCs for the whole order action (status, pay, return, etc.). */
+export function runWithOrderActorDb<T>(actor: OrderActor, fn: () => Promise<T> | T): Promise<T> | T {
+  if (actor.kind === 'sales') {
+    return runAsAuthedDb(
+      {
+        userId: actor.distributorId,
+        principalType: 'dashboard',
+        storefrontDistributorId: actor.distributorId,
+      },
+      fn,
+    );
+  }
+  return runAsAuthedDb(
+    {
+      userId: actor.userId,
+      principalType: 'marketplace',
+    },
+    fn,
+  );
 }
 
 export function actorRateKey(actor: OrderActor): number {

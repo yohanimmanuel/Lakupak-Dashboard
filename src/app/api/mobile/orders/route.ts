@@ -21,7 +21,15 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid pagination parameters' }, { status: 400, headers });
       }
       const { listSalesAgentOrders } = await import('@/lib/sales/placeMarketplaceOrder');
-      return listSalesAgentOrders(salesAuth.session, page, limit);
+      const { runAsAuthedDb } = await import('@/lib/db');
+      return runAsAuthedDb(
+        {
+          userId: salesAuth.session.distributorId,
+          principalType: 'dashboard',
+          storefrontDistributorId: salesAuth.session.distributorId,
+        },
+        () => listSalesAgentOrders(salesAuth.session, page, limit),
+      );
     }
     if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
@@ -150,14 +158,23 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const headers = getSecurityHeaders();
   try {
+    const { runAsAuthedDb } = await import('@/lib/db');
     const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
     const salesAuth = await getAuthenticatedSalesAgent(request);
     if (salesAuth.ok) {
-      const response = await updatePendingOrderDetails(request, {
-        actor: 'sales',
-        salesAgentId: salesAuth.session.salesAgentId,
-        distributorId: salesAuth.session.distributorId,
-      });
+      const response = await runAsAuthedDb(
+        {
+          userId: salesAuth.session.distributorId,
+          principalType: 'dashboard',
+          storefrontDistributorId: salesAuth.session.distributorId,
+        },
+        () =>
+          updatePendingOrderDetails(request, {
+            actor: 'sales',
+            salesAgentId: salesAuth.session.salesAgentId,
+            distributorId: salesAuth.session.distributorId,
+          }),
+      );
       let updatedOrderId: string | undefined;
       try {
         const data = await response.clone().json();
@@ -187,10 +204,18 @@ export async function PATCH(request: NextRequest) {
       }
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
     }
-    const response = await updatePendingOrderDetails(request, {
-      actor: 'marketplace',
-      userId: auth.userId,
-    });
+    const response = await runAsAuthedDb(
+      {
+        userId: auth.userId,
+        principalType: 'marketplace',
+        storefrontDistributorId: auth.distributorId,
+      },
+      () =>
+        updatePendingOrderDetails(request, {
+          actor: 'marketplace',
+          userId: auth.userId,
+        }),
+    );
     let updatedOrderId: string | undefined;
     try {
       const data = await response.clone().json();

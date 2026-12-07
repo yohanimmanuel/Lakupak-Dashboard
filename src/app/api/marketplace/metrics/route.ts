@@ -18,6 +18,8 @@ export async function GET(request: NextRequest) {
     const rateLimitResponse = await dashboardQueryRateLimiter(request, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
     // 2. Get and validate requested userId
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
@@ -90,6 +92,7 @@ export async function GET(request: NextRequest) {
       totalSales,
       totalOrders,
       totalViews,
+    });
     });
   } catch (error) {
     console.error('Error fetching marketplace metrics:', error);

@@ -13,6 +13,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401, headers });
   }
 
+  const { runAsAuthedDb } = await import('@/lib/db');
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
   let body: unknown;
   try {
     body = await req.json();
@@ -48,4 +50,5 @@ export async function POST(req: NextRequest) {
     { success: true, buyerId: result.buyerId, status: 'Active', businessType },
     { status: 200, headers },
   );
+  });
 }

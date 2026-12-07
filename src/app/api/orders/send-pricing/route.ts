@@ -47,11 +47,13 @@ export async function POST(request: NextRequest) {
   const headers = getOrderSecurityHeaders();
 
   try {
+    const { runAsAuthedDb } = await import('@/lib/db');
     const authUserId = await getAuthenticatedUserId(request);
     if (authUserId == null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
     }
 
+    return runAsAuthedDb({ userId: authUserId, principalType: 'dashboard' }, async () => {
     const body = (await request.json()) as { orderId?: string; userId?: number };
     const orderId = String(body.orderId || '').trim();
     const userId = Number(body.userId ?? authUserId);
@@ -307,6 +309,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 200, headers },
     );
+    });
   } catch (error) {
     console.error('[send-pricing]', error);
     return NextResponse.json(

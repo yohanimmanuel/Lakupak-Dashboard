@@ -26,6 +26,8 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const { runAsAuthedDb } = await import('@/lib/db');
+    return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get('orderId')?.trim();
     const indexRaw = searchParams.get('index') ?? '0';
@@ -106,6 +108,7 @@ export async function GET(req: NextRequest) {
         'content-disposition': contentDispositionAttachment(filename),
         'cache-control': 'no-store, no-cache, must-revalidate, private',
       },
+    });
     });
   } catch (err) {
     console.error('GET /api/orders/payment-proof/download', err);

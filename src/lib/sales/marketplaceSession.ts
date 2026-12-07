@@ -211,13 +211,15 @@ export async function authenticateSalesAgent(input: {
   }
 
   // Assigned clients join Buyer (FORCE RLS). Act as the distributor tenant for reads.
-  setDbSecurityContext({
-    userId: agent.userId,
-    principalType: 'dashboard',
-    skipRateLimit: true,
-  });
-
-  const buyers = await listAssignedBuyers(agent.id, agent.userId);
+  const distributorUserId = agent.userId;
+  if (distributorUserId == null) {
+    return invalidCredentials();
+  }
+  const { runAsAuthedDb } = await import('@/lib/db');
+  const buyers = await runAsAuthedDb(
+    { userId: distributorUserId, principalType: 'dashboard' },
+    () => listAssignedBuyers(agent.id, distributorUserId),
+  );
   return {
     ok: true,
     token: signSalesAccessToken({ loginId: agent.loginId, userId: agent.userId }),
