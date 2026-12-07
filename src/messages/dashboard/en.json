@@ -163,6 +163,9 @@
   "home": {
     "title": "Dashboard Overview",
     "subtitle": "Here's what's happening with your business today",
+    "greetingNamed": "Hi, {name}",
+    "greetingFallback": "Hi there",
+    "greetingSub": "This is what your business is going through today.",
     "dragWidgets": "Drag widgets to rearrange",
     "widgetLibrary": "Widget Library",
     "dragToAdd": "Drag to add",

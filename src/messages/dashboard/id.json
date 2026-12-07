@@ -163,6 +163,9 @@
   "home": {
     "title": "Ringkasan Dashboard",
     "subtitle": "Berikut yang terjadi dengan bisnis Anda hari ini",
+    "greetingNamed": "Hai, {name}",
+    "greetingFallback": "Hai",
+    "greetingSub": "Ini yang sedang terjadi pada bisnis Anda hari ini.",
     "dragWidgets": "Seret widget untuk mengatur ulang",
     "widgetLibrary": "Pustaka Widget",
     "dragToAdd": "Seret untuk menambah",

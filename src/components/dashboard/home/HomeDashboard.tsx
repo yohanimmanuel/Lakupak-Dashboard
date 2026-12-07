@@ -1335,8 +1335,12 @@ const supplierInsights = useMemo(() => {
         <div className="flex min-w-0 w-full flex-col gap-3">
           <header className="flex flex-wrap items-center justify-between gap-4 mb-2">
             <div>
-              <h1 className="text-2xl font-bold text-black mb-1">{t('title')}</h1>
-              <p className="text-sm text-gray-600">{t('subtitle')}</p>
+              <h1 className="text-2xl font-bold text-black mb-1">
+                {user?.firstName?.trim()
+                  ? t('greetingNamed', { name: user.firstName.trim() })
+                  : t('greetingFallback')}
+              </h1>
+              <p className="text-sm text-gray-600">{t('greetingSub')}</p>
             </div>
             <button
               ref={widgetManagerToggleRef}
