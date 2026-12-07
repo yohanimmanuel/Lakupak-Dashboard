@@ -100,11 +100,14 @@ export const marketplaceResolvers = {
           segmentBusinessType = assigned.businessType || null;
         }
         const { buyerId: _ignoredBuyerId, ...catalogArgs } = args;
-        return fetchMarketplaceProducts({
-          ...catalogArgs,
-          distributorIds: [user.distributorId],
-          segmentBusinessType,
-        });
+        const { runWithDbRlsBound } = await import('@/lib/db');
+        return runWithDbRlsBound(() =>
+          fetchMarketplaceProducts({
+            ...catalogArgs,
+            distributorIds: [user.distributorId],
+            segmentBusinessType,
+          }),
+        );
       }
       // Closed storefront requires a distributor scope. Fall back to RLS ALS stash /
       // membership re-resolve when Apollo context missed distributorId.
@@ -138,11 +141,14 @@ export const marketplaceResolvers = {
           }
         }
       }
-      return fetchMarketplaceProducts({
-        ...args,
-        marketplaceUserId: user.id,
-        distributorIds,
-      });
+      const { runWithDbRlsBound } = await import('@/lib/db');
+      return runWithDbRlsBound(() =>
+        fetchMarketplaceProducts({
+          ...args,
+          marketplaceUserId: user.id,
+          distributorIds,
+        }),
+      );
     },
     mobileCart: async (_: unknown, args: { userId: number }, ctx: unknown) => {
       const owner = cartOwner(ctx, args.userId);

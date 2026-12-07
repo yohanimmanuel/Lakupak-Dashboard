@@ -81,23 +81,21 @@ export async function calculateProductReviewStats(
 
   if (!productIds.length) return new Map();
 
-  const [averages, byRating] = await prisma.$transaction(
-    async (tx) =>
-      Promise.all([
-        tx.productReview.groupBy({
-          by: ['productId'],
-          where: { productId: { in: productIds } },
-          _avg: { rating: true },
-          _count: { id: true },
-        }),
-        tx.productReview.groupBy({
-          by: ['productId', 'rating'],
-          where: { productId: { in: productIds } },
-          _count: { id: true },
-        }),
-      ]),
-    { isolationLevel: 'RepeatableRead' },
-  );
+  // Avoid nested interactive $transaction here: under DB_APPLY_RLS_GUC the outer
+  // request already holds a timed RLS transaction; a fresh 5s default TX emptied the shop.
+  const [averages, byRating] = await Promise.all([
+    prisma.productReview.groupBy({
+      by: ['productId'],
+      where: { productId: { in: productIds } },
+      _avg: { rating: true },
+      _count: { id: true },
+    }),
+    prisma.productReview.groupBy({
+      by: ['productId', 'rating'],
+      where: { productId: { in: productIds } },
+      _count: { id: true },
+    }),
+  ]);
 
   const map = new Map<string, ProductReviewStats>();
   for (const row of averages) {

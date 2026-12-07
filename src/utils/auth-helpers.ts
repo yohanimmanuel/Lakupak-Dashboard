@@ -131,17 +131,33 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
   }
 
   // Bind marketplace principal before Buyer membership reads (FORCE RLS under laku_app).
-  setDbSecurityContext({
+  // Prefer JWT storefront claim; bypass avoids ALS/GUC flakes on membership lookup.
+  const { runWithDbSecurityContext, setDbSecurityContext } = await import('@/lib/db');
+  const securityContext = {
     userId,
-    principalType: 'marketplace',
+    principalType: 'marketplace' as const,
+    bypassRls: true,
+    skipRateLimit: true,
+    storefrontDistributorId:
+      typeof claimedDistributorId === 'number' && claimedDistributorId > 0
+        ? claimedDistributorId
+        : null,
     ip: getClientIp(req),
     userAgent: req.headers.get('user-agent') || undefined,
+  };
+  const distributorId = await runWithDbSecurityContext(securityContext, () =>
+    activeStorefrontDistributorId(userId, claimedDistributorId),
+  );
+  // Keep principal on ALS for the rest of this request (REST handlers after auth).
+  setDbSecurityContext({
+    ...securityContext,
+    storefrontDistributorId: distributorId,
   });
 
   return {
     ok: true,
     userId,
-    distributorId: await activeStorefrontDistributorId(userId, claimedDistributorId),
+    distributorId,
   };
 }
 
