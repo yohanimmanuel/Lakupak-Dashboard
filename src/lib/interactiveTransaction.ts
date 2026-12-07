@@ -1,19 +1,21 @@
-import { prisma, type Prisma } from '@/lib/db';
+import { withDbRlsTransaction, type Prisma } from '@/lib/db';
 
 /**
- * Prisma interactive transactions stop at 5 seconds. Catalog and order writes
- * that look up products inside the transaction need longer than that.
+ * Interactive transactions for catalog / order writes.
+ * Under laku_app this SET LOCALs RLS GUCs once on the same transaction as the
+ * work — never wrap an outer RLS TX around prisma.$transaction (pool deadlock).
  */
 export const INTERACTIVE_TRANSACTION = {
-  maxWait: 10_000,
-  timeout: 20_000,
+  maxWait: 15_000,
+  // laku_app + RLS policy checks make order create/edit slower than postgres/dev.
+  timeout: 90_000,
 } as const;
 
 export function runInteractiveTransaction<T>(
   run: (tx: Prisma.TransactionClient) => Promise<T>,
   options?: { maxWait?: number; timeout?: number },
 ): Promise<T> {
-  return prisma.$transaction(run, {
+  return withDbRlsTransaction(run, {
     maxWait: options?.maxWait ?? INTERACTIVE_TRANSACTION.maxWait,
     timeout: options?.timeout ?? INTERACTIVE_TRANSACTION.timeout,
   });

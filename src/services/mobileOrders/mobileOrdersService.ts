@@ -287,130 +287,127 @@ export async function getMobileMarketplaceOrders(
 
   const skip = (page - 1) * limit;
 
-  const { runWithDbRlsBound, runWithDbSecurityContext } = await import('@/lib/db');
+  const { runWithDbSecurityContext } = await import('@/lib/db');
+  const securityContext = {
+    userId: tokenUserId,
+    principalType: 'marketplace' as const,
+    bypassRls: true,
+    skipRateLimit: true,
+    storefrontDistributorId:
+      typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0
+        ? storefrontDistributorId
+        : null,
+  };
 
-  return runWithDbSecurityContext(
-    {
-      userId: tokenUserId,
-      principalType: 'marketplace',
-      bypassRls: true,
-      skipRateLimit: true,
-      storefrontDistributorId:
-        typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0
-          ? storefrontDistributorId
-          : null,
-    },
-    () =>
-      runWithDbRlsBound(async () => {
-  const marketplaceUser = await prisma.marketplaceUser.findUnique({ where: { id: userIdNum } });
-  if (!marketplaceUser) {
-    return NextResponse.json({ error: 'User not found' }, { status: 404, headers });
-  }
+  return runWithDbSecurityContext(securityContext, async () => {
+    const marketplaceUser = await prisma.marketplaceUser.findUnique({ where: { id: userIdNum } });
+    if (!marketplaceUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404, headers });
+    }
 
-  let distributorId =
-    typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0
-      ? storefrontDistributorId
-      : null;
-  if (distributorId == null) {
-    const session = await getAuthenticatedMarketplaceUserId(request);
-    distributorId = session.ok ? session.distributorId : null;
-  }
-  const storefrontBuyerId =
-    distributorId != null ? buildMobileBuyerId(marketplaceUser.id, distributorId) : null;
-  if (!storefrontBuyerId) {
-    return NextResponse.json(
-      { orders: [], pagination: { page, limit, total: 0, pages: 0 } },
-      { headers },
-    );
-  }
+    let distributorId =
+      typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0
+        ? storefrontDistributorId
+        : null;
+    if (distributorId == null) {
+      const session = await getAuthenticatedMarketplaceUserId(request);
+      distributorId = session.ok ? session.distributorId : null;
+    }
+    const storefrontBuyerId =
+      distributorId != null ? buildMobileBuyerId(marketplaceUser.id, distributorId) : null;
+    if (!storefrontBuyerId) {
+      return NextResponse.json(
+        { orders: [], pagination: { page, limit, total: 0, pages: 0 } },
+        { headers },
+      );
+    }
 
-  const orders = await prisma.order.findMany({
-    where: { buyerId: storefrontBuyerId },
-    skip,
-    take: limit,
-    orderBy: { orderDate: 'desc' },
-    include: {
-      user: { include: { company: true } },
-      orderItemsRel: {
-        include: {
-          product: {
-            include: {
-              user: { include: { company: true } },
+    const orders = await prisma.order.findMany({
+      where: { buyerId: storefrontBuyerId },
+      skip,
+      take: limit,
+      orderBy: { orderDate: 'desc' },
+      include: {
+        user: { include: { company: true } },
+        orderItemsRel: {
+          include: {
+            product: {
+              include: {
+                user: { include: { company: true } },
+              },
             },
           },
         },
+        returnRequests: {
+          orderBy: { createdAt: 'desc' },
+          include: { items: true },
+        },
       },
-      returnRequests: {
-        orderBy: { createdAt: 'desc' },
-        include: { items: true },
+    });
+
+    const total = await prisma.order.count({
+      where: { buyerId: storefrontBuyerId },
+    });
+
+    const ordersWithItems = orders.map((order) => {
+      const orderItems = (order.orderItemsRel || []).map((oi) => ({
+        id: oi.id,
+        productId: oi.productId ?? null,
+        subtotal: decimalToNumber(oi.subtotal),
+        packageType: oi.packageType,
+        piecesPerPackage: oi.piecesPerPackage,
+        packageQuantity: oi.packageQuantity,
+        pricePerPackage: oi.pricePerPackage ? decimalToNumber(oi.pricePerPackage) : null,
+        productName: oi.product?.name || oi.productNameSnapshot || 'Unknown Product',
+        category: oi.product?.productType || oi.productTypeSnapshot || 'Uncategorized',
+        brand: oi.product?.brand || 'Unknown Brand',
+        description: oi.product?.description || '',
+        images: oi.product?.images || [],
+        productDeleted: !oi.product,
+        productNameSnapshot: oi.productNameSnapshot || null,
+        productSkuSnapshot: oi.productSkuSnapshot || null,
+        productTypeSnapshot: oi.productTypeSnapshot || null,
+        variantNameSnapshot: oi.variantNameSnapshot || null,
+        offerApplied: oi.offerApplied || false,
+        offerBadgeSnapshot: oi.offerBadgeSnapshot || null,
+        offerNameSnapshot: oi.offerNameSnapshot || null,
+        offerIdSnapshot: oi.offerIdSnapshot || null,
+        originalPriceSnapshot: oi.originalPriceSnapshot ? decimalToNumber(oi.originalPriceSnapshot) : null,
+        discountPercentage: oi.discountPercentage ? decimalToNumber(oi.discountPercentage) : null,
+        discountAmount: oi.discountAmount ? decimalToNumber(oi.discountAmount) : null,
+        promotionDetailsSnapshot: oi.promotionDetailsSnapshot || null,
+        moqSnapshot: oi.moqSnapshot || null,
+      }));
+
+      return {
+        ...order,
+        subtotal: decimalToNumber((order as { subtotal?: unknown }).subtotal),
+        discounts: decimalToNumber((order as { discounts?: unknown }).discounts),
+        shippingFee: decimalToNumber((order as { shippingFee?: unknown }).shippingFee),
+        totalAmount: decimalToNumber((order as { totalAmount?: unknown }).totalAmount),
+        returnCreditAmount:
+          (order as { returnCreditAmount?: unknown }).returnCreditAmount == null
+            ? null
+            : decimalToNumber((order as { returnCreditAmount?: unknown }).returnCreditAmount),
+        orderItems,
+      };
+    });
+
+    const buyerVisibleOrders = await applyBuyerPriceVisibility(ordersWithItems);
+
+    return NextResponse.json(
+      {
+        orders: buyerVisibleOrders,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
       },
-    },
+      { headers },
+    );
   });
-
-  const total = await prisma.order.count({
-    where: { buyerId: storefrontBuyerId },
-  });
-
-  const ordersWithItems = orders.map((order) => {
-    const orderItems = (order.orderItemsRel || []).map((oi) => ({
-      id: oi.id,
-      productId: oi.productId ?? null,
-      subtotal: decimalToNumber(oi.subtotal),
-      packageType: oi.packageType,
-      piecesPerPackage: oi.piecesPerPackage,
-      packageQuantity: oi.packageQuantity,
-      pricePerPackage: oi.pricePerPackage ? decimalToNumber(oi.pricePerPackage) : null,
-      productName: oi.product?.name || oi.productNameSnapshot || 'Unknown Product',
-      category: oi.product?.productType || oi.productTypeSnapshot || 'Uncategorized',
-      brand: oi.product?.brand || 'Unknown Brand',
-      description: oi.product?.description || '',
-      images: oi.product?.images || [],
-      productDeleted: !oi.product,
-      productNameSnapshot: oi.productNameSnapshot || null,
-      productSkuSnapshot: oi.productSkuSnapshot || null,
-      productTypeSnapshot: oi.productTypeSnapshot || null,
-      variantNameSnapshot: oi.variantNameSnapshot || null,
-      offerApplied: oi.offerApplied || false,
-      offerBadgeSnapshot: oi.offerBadgeSnapshot || null,
-      offerNameSnapshot: oi.offerNameSnapshot || null,
-      offerIdSnapshot: oi.offerIdSnapshot || null,
-      originalPriceSnapshot: oi.originalPriceSnapshot ? decimalToNumber(oi.originalPriceSnapshot) : null,
-      discountPercentage: oi.discountPercentage ? decimalToNumber(oi.discountPercentage) : null,
-      discountAmount: oi.discountAmount ? decimalToNumber(oi.discountAmount) : null,
-      promotionDetailsSnapshot: oi.promotionDetailsSnapshot || null,
-      moqSnapshot: oi.moqSnapshot || null,
-    }));
-
-    return {
-      ...order,
-      subtotal: decimalToNumber((order as { subtotal?: unknown }).subtotal),
-      discounts: decimalToNumber((order as { discounts?: unknown }).discounts),
-      shippingFee: decimalToNumber((order as { shippingFee?: unknown }).shippingFee),
-      totalAmount: decimalToNumber((order as { totalAmount?: unknown }).totalAmount),
-      returnCreditAmount:
-        (order as { returnCreditAmount?: unknown }).returnCreditAmount == null
-          ? null
-          : decimalToNumber((order as { returnCreditAmount?: unknown }).returnCreditAmount),
-      orderItems,
-    };
-  });
-
-  const buyerVisibleOrders = await applyBuyerPriceVisibility(ordersWithItems);
-
-  return NextResponse.json(
-    {
-      orders: buyerVisibleOrders,
-      pagination: {
-        page,
-        limit,
-        total,
-        pages: Math.ceil(total / limit),
-      },
-    },
-    { headers },
-  );
-      }),
-  );
 }
 
 const ORDER_NOT_EDITABLE = 'ORDER_NOT_EDITABLE';

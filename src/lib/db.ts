@@ -7,6 +7,16 @@ import { AsyncLocalStorage } from 'async_hooks'
 import { NextRequest } from 'next/server'
 import { logDatabaseAccess, checkDatabaseQueryRateLimit } from './db-security'
 import { getClientIp } from '@/utils/rateLimiter'
+import {
+  applyDbRlsGuc as applyDbRlsGucImpl,
+  createRlsAwareTransaction,
+  runInRlsTransaction,
+  runWithOptionalRlsTransaction as runQueryWithOptionalRls,
+  type DbSecurityContext,
+  type RlsTxOptions,
+} from './rlsTransaction'
+
+export type { DbSecurityContext, RlsTxOptions } from './rlsTransaction'
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
@@ -14,41 +24,7 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
  * Request context for database security (rate limiting, logging)
  * Stored in AsyncLocalStorage so Prisma middleware can access it
  */
-interface DbSecurityContext {
-  userId?: number | null
-  /** dashboard = User.id; marketplace = MarketplaceUser.id; sales = sales agent user id */
-  principalType?: 'dashboard' | 'marketplace' | 'sales'
-  /** When true, SET app.bypass_rls for trusted batch jobs (never from request input). */
-  bypassRls?: boolean
-  /**
-   * Closed-storefront distributor User.id for marketplace/sales JWTs.
-   * Stashed so GraphQL resolvers can scope catalog/orders if Apollo context
-   * missed Buyer membership under RLS.
-   */
-  storefrontDistributorId?: number | null
-  ip?: string
-  userAgent?: string
-  requestHeaders?: Record<string, string>
-  /** Skip per-query Redis rate limiting (e.g. for endpoints that already enforce route-level rate limiting) */
-  skipRateLimit?: boolean
-}
-
 const dbSecurityContext = new AsyncLocalStorage<DbSecurityContext>()
-/** Depth of RLS-aware transactions; avoids wrapping queries that already have SET LOCAL. */
-const rlsTxDepth = new AsyncLocalStorage<number>()
-/** Active RLS transaction client — nested prisma calls must reuse this connection. */
-const rlsTxClient = new AsyncLocalStorage<Prisma.TransactionClient>()
-
-function getRlsTxOptions(): { maxWait: number; timeout: number } {
-  const maxWaitRaw = Number.parseInt(process.env.DB_RLS_TX_MAX_WAIT_MS || '15000', 10);
-  const timeoutRaw = Number.parseInt(process.env.DB_RLS_TX_TIMEOUT_MS || '60000', 10);
-  return {
-    maxWait: Number.isFinite(maxWaitRaw) && maxWaitRaw >= 5_000 ? maxWaitRaw : 15_000,
-    // Marketplace catalog includes regularly exceed Prisma's 5s default under laku_app.
-    // Never allow a configured value below 60s — empty/wrong Vercel env was masking this.
-    timeout: Number.isFinite(timeoutRaw) && timeoutRaw >= 60_000 ? timeoutRaw : 60_000,
-  };
-}
 
 /**
  * Set database security context for current async execution.
@@ -74,14 +50,6 @@ export function runWithDbSecurityContext<T>(
  */
 export function getDbSecurityContext(): DbSecurityContext | undefined {
   return dbSecurityContext.getStore()
-}
-
-function getRlsTxDepth(): number {
-  return rlsTxDepth.getStore() ?? 0
-}
-
-function prismaModelDelegateKey(model: string): string {
-  return model.charAt(0).toLowerCase() + model.slice(1)
 }
 
 // Ensure PgBouncer-friendly URL (no prepared statement cache) when using pooler
@@ -193,69 +161,13 @@ const basePrisma = globalForPrisma.prisma ?? new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
 })
 
-function shouldBindRlsGuc(context: DbSecurityContext | undefined = getDbSecurityContext()): boolean {
-  return process.env.DB_APPLY_RLS_GUC === 'true' && context != null;
-}
-
-function runOnRlsTxClient<T>(
-  tx: Prisma.TransactionClient,
-  operation: string,
-  model: string | undefined,
-  args: unknown,
-  query: (args: unknown) => Promise<T>,
-): Promise<T> {
-  if (model) {
-    const delegate = (tx as unknown as Record<string, unknown>)[prismaModelDelegateKey(model)] as
-      | Record<string, (opArgs: unknown) => Promise<T>>
-      | undefined;
-    const method = delegate?.[operation];
-    if (typeof method === 'function') {
-      return method.call(delegate, args);
-    }
-  }
-  const raw = (tx as unknown as Record<string, unknown>)[operation] as
-    | ((opArgs: unknown) => Promise<T>)
-    | undefined;
-  if (typeof raw === 'function') {
-    return raw.call(tx, args);
-  }
-  // Fallback: should be rare; prefer failing closed over skipping GUC.
-  return query(args);
-}
-
-async function runWithOptionalRlsTransaction<T>(
-  operation: string,
-  model: string | undefined,
-  args: unknown,
-  query: (args: unknown) => Promise<T>,
-  /** Capture ALS at query entry — do not re-read after awaits (serverless pool gaps). */
-  boundContext?: DbSecurityContext,
-): Promise<T> {
-  const context = boundContext ?? getDbSecurityContext();
-  if (!shouldBindRlsGuc(context)) {
-    return query(args);
-  }
-
-  // Reuse the request-scoped RLS transaction when present (SET LOCAL already applied).
-  const existingTx = rlsTxClient.getStore();
-  if (existingTx) {
-    return runOnRlsTxClient(existingTx, operation, model, args, query);
-  }
-
-  // Never run unscoped under laku_app: FORCE RLS + empty GUCs returns zero rows
-  // (buyers saw empty orders while sales/dashboard principal still worked).
-  // PgBouncer transaction mode: SET LOCAL only sticks inside the same transaction
-  // as the query. Wrap each top-level operation so prod can use laku_app safely.
-  return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
-    return basePrisma.$transaction(async (tx) => {
-      await applyDbRlsGuc(tx, context);
-      return rlsTxClient.run(tx, () => runOnRlsTxClient(tx, operation, model, args, query));
-    }, getRlsTxOptions());
-  });
-}
-
-// Extend Prisma with security features (rate limiting, logging, timeout)
-export const prisma = basePrisma.$extends({
+// Extend Prisma with security features (rate limiting, logging, timeout).
+// `$transaction` is overridden so every interactive TX SET LOCALs RLS GUCs once —
+// matching how modules already call prisma.$transaction / runInteractiveTransaction.
+const prismaQueryExtended = basePrisma.$extends({
+  client: {
+    $transaction: createRlsAwareTransaction(basePrisma, getDbSecurityContext),
+  },
   query: {
     $allOperations: async ({
       operation,
@@ -299,7 +211,8 @@ export const prisma = basePrisma.$extends({
       
       try {
         // Pass the context captured above so SET LOCAL still works if ALS drops mid-await.
-        const result = await runWithOptionalRlsTransaction(
+        const result = await runQueryWithOptionalRls(
+          basePrisma,
           operation,
           model,
           args,
@@ -368,7 +281,9 @@ export const prisma = basePrisma.$extends({
       }
     },
   },
-}) as PrismaClient;
+});
+
+export const prisma = prismaQueryExtended as unknown as PrismaClient;
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma
@@ -376,32 +291,12 @@ if (process.env.NODE_ENV !== 'production') {
 
 type RlsSqlClient = Pick<PrismaClient, '$executeRaw'> | Pick<Prisma.TransactionClient, '$executeRaw'>
 
-/**
- * Push context into Postgres GUCs used by RLS policies (SET LOCAL when
- * already inside a transaction; otherwise session-level set_config).
- * Enabled when DB_APPLY_RLS_GUC=true (required before switching DATABASE_URL to laku_app).
- */
+/** Push context into Postgres GUCs used by RLS policies. */
 export async function applyDbRlsGuc(
   client: RlsSqlClient = prisma,
   boundContext: DbSecurityContext | undefined = getDbSecurityContext(),
 ): Promise<void> {
-  if (process.env.DB_APPLY_RLS_GUC !== 'true') return;
-  const context = boundContext ?? getDbSecurityContext();
-  const userId =
-    context?.userId != null && Number.isInteger(context.userId) && context.userId > 0
-      ? String(context.userId)
-      : '';
-  const principalType = context?.principalType ?? '';
-  const bypass = context?.bypassRls ? 'on' : '';
-  // is_local=true ≈ SET LOCAL (transaction-scoped). Outside a transaction PG warns
-  // and the setting has no effect — wrap critical work in withDbRlsTransaction or use
-  // session-mode pooling / DIRECT_URL when enabling laku_app.
-  await client.$executeRaw`
-    SELECT
-      set_config('app.user_id', ${userId}, true),
-      set_config('app.principal_type', ${principalType}, true),
-      set_config('app.bypass_rls', ${bypass}, true)
-  `;
+  await applyDbRlsGucImpl(client, boundContext ?? getDbSecurityContext());
 }
 
 /**
@@ -410,38 +305,20 @@ export async function applyDbRlsGuc(
  */
 export async function withDbRlsTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: RlsTxOptions,
 ): Promise<T> {
-  const context = getDbSecurityContext();
-  const existingTx = rlsTxClient.getStore();
-  if (existingTx) {
-    return fn(existingTx);
-  }
-  return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
-    return basePrisma.$transaction(async (tx) => {
-      await applyDbRlsGuc(tx, context);
-      return rlsTxClient.run(tx, () => fn(tx));
-    }, getRlsTxOptions());
-  });
+  return runInRlsTransaction(basePrisma, getDbSecurityContext(), fn, options);
 }
 
 /**
- * Bind all `prisma.*` calls inside `fn` to one RLS transaction (one SET LOCAL).
- * Use around GraphQL/resolvers that issue many related reads under laku_app.
+ * @deprecated Prefer per-query binding or withDbRlsTransaction / prisma.$transaction.
+ * Holding one long interactive TX around mixed reads/writes caused order create timeouts.
  */
 export async function runWithDbRlsBound<T>(fn: () => Promise<T>): Promise<T> {
   if (process.env.DB_APPLY_RLS_GUC !== 'true') {
     return fn();
   }
-  if (rlsTxClient.getStore()) {
-    return fn();
-  }
-  const context = getDbSecurityContext();
-  return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
-    return basePrisma.$transaction(async (tx) => {
-      await applyDbRlsGuc(tx, context);
-      return rlsTxClient.run(tx, fn);
-    }, getRlsTxOptions());
-  });
+  return runInRlsTransaction(basePrisma, getDbSecurityContext(), async () => fn());
 }
 
 export type DbSecurityContextOptions = {
