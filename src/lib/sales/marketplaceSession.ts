@@ -267,6 +267,7 @@ export async function getAuthenticatedSalesAgent(req: NextRequest): Promise<Sale
     setDbSecurityContext({
       userId: distributorId,
       principalType: 'dashboard',
+      bypassRls: true,
       skipRateLimit: true,
     });
   }
@@ -302,6 +303,7 @@ export async function resolveSalesSession(
   setDbSecurityContext({
     userId: distributorId,
     principalType: 'dashboard',
+    bypassRls: true,
     skipRateLimit: true,
   });
 

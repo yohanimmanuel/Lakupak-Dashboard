@@ -32,6 +32,29 @@ export async function getOrdersHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
     }
 
+    const { runWithDbSecurityContext } = await import('@/lib/db');
+    return runWithDbSecurityContext(
+      {
+        userId: actor.userId,
+        principalType: actor.kind === 'marketplace' ? 'marketplace' : 'dashboard',
+        bypassRls: true,
+        skipRateLimit: true,
+      },
+      () => getOrdersHandlerWithActor(request, actor, headers),
+    );
+  } catch (error) {
+    console.error('[getOrdersHandler] Failed to fetch orders:', error);
+    return NextResponse.json({ error: 'Failed to fetch orders' }, { status: 500, headers });
+  }
+}
+
+async function getOrdersHandlerWithActor(
+  request: NextRequest,
+  actor: OrdersGetActor,
+  headers: HeadersInit,
+) {
+  try {
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const archivedFlag = searchParams.get('archived');

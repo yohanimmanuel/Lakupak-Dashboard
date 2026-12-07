@@ -40,7 +40,17 @@ export async function GET(request: NextRequest) {
     const rateLimitResponse = await orderQueryRateLimiter(request, tokenUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    return await getMobileMarketplaceOrders(request, tokenUserId, auth.distributorId);
+    const { runWithDbSecurityContext } = await import('@/lib/db');
+    return runWithDbSecurityContext(
+      {
+        userId: tokenUserId,
+        principalType: 'marketplace',
+        bypassRls: true,
+        skipRateLimit: true,
+        storefrontDistributorId: auth.distributorId,
+      },
+      () => getMobileMarketplaceOrders(request, tokenUserId, auth.distributorId),
+    );
   } catch (error) {
     return NextResponse.json(
       { error: 'Failed to fetch orders' },
@@ -58,7 +68,17 @@ export async function POST(request: NextRequest) {
     const salesAuth = await getAuthenticatedSalesAgent(request);
     if (salesAuth.ok) {
       const { createSalesAgentOrder } = await import('@/lib/sales/placeMarketplaceOrder');
-      const response = await createSalesAgentOrder(request, salesAuth.session);
+      const { runWithDbSecurityContext } = await import('@/lib/db');
+      const response = await runWithDbSecurityContext(
+        {
+          userId: salesAuth.session.distributorId,
+          principalType: 'dashboard',
+          bypassRls: true,
+          skipRateLimit: true,
+          storefrontDistributorId: salesAuth.session.distributorId,
+        },
+        () => createSalesAgentOrder(request, salesAuth.session),
+      );
       auditOrder(request, {
         action: 'create',
         actorId: salesAuth.session.loginId,
@@ -85,7 +105,18 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await orderCreationRateLimiter(request, tokenUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    const response = await createMobileMarketplaceOrders(request, tokenUserId);
+    // Keep marketplace bypass GUC alive for the whole create (enterWith alone can drop).
+    const { runWithDbSecurityContext } = await import('@/lib/db');
+    const response = await runWithDbSecurityContext(
+      {
+        userId: tokenUserId,
+        principalType: 'marketplace',
+        bypassRls: true,
+        skipRateLimit: true,
+        storefrontDistributorId: auth.distributorId,
+      },
+      () => createMobileMarketplaceOrders(request, tokenUserId),
+    );
 
     // Best-effort: capture the created order id from the response for the audit trail.
     let createdOrderId: string | undefined;

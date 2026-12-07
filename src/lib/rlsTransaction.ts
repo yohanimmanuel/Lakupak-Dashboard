@@ -128,8 +128,15 @@ export async function runInRlsTransaction<T>(
 
   const txOptions = getRlsTxOptions(options);
 
-  if (!shouldBindRlsGuc(context)) {
+  // Local/dev (DB_APPLY_RLS_GUC unset): behave like plain Prisma — no GUC dance.
+  if (process.env.DB_APPLY_RLS_GUC !== 'true') {
     return basePrisma.$transaction((tx) => fn(tx), txOptions);
+  }
+
+  // Prod under laku_app: never open a TX without GUCs (FORCE RLS → empty reads / failed writes).
+  if (!context) {
+    console.error('[RLS] interactive transaction started without DbSecurityContext');
+    throw new Error('Database security context missing');
   }
 
   return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
@@ -152,7 +159,16 @@ export async function runWithOptionalRlsTransaction<T>(
   query: (args: unknown) => Promise<T>,
   context: DbSecurityContext | undefined,
 ): Promise<T> {
-  if (!shouldBindRlsGuc(context)) {
+  // Local/dev: no GUC binding.
+  if (process.env.DB_APPLY_RLS_GUC !== 'true') {
+    return query(args);
+  }
+
+  // Prod: unscoped queries under FORCE RLS look like "no data" / create failures.
+  if (!context) {
+    console.error(
+      `[RLS] ${model || 'unknown'}.${operation} ran without DbSecurityContext under DB_APPLY_RLS_GUC`,
+    );
     return query(args);
   }
 

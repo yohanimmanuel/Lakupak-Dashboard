@@ -516,10 +516,8 @@ async function handler(request: NextRequest) {
       let rlsUserId: number | null = null;
       let rlsPrincipal: 'dashboard' | 'marketplace' = 'dashboard';
       let storefrontDistributorId: number | null = null;
-      // Marketplace/sales GraphQL is still app-scoped (requireMarketplaceUser +
-      // distributorIds). Buyer membership lookups under FORCE RLS are flaky when
-      // Apollo's async context drops ALS, so bypass RLS for those principals only.
-      // Dashboard keeps full RLS (GUC-bound).
+      // Authenticated GraphQL is already app-scoped (userId / distributorIds filters).
+      // Bypass FORCE RLS after auth so prod matches local postgres behavior.
       let bypassRls = false;
       if (marketplaceAuth.ok) {
         rlsUserId = marketplaceAuth.userId;
@@ -527,13 +525,16 @@ async function handler(request: NextRequest) {
         storefrontDistributorId = marketplaceAuth.distributorId;
         bypassRls = true;
       } else if (salesAuth?.ok) {
-        // Sales catalog/orders are scoped to the distributor tenant.
         rlsUserId = salesAuth.session.distributorId;
         rlsPrincipal = 'dashboard';
         storefrontDistributorId = salesAuth.session.distributorId;
         bypassRls = true;
-      } else {
+      } else if (dashboardUserId) {
         rlsUserId = dashboardUserId;
+        rlsPrincipal = 'dashboard';
+        bypassRls = true;
+      } else {
+        rlsUserId = null;
         rlsPrincipal = 'dashboard';
       }
 

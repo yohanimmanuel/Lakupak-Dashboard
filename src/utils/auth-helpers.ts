@@ -41,9 +41,12 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
         enforceTokenVersion: true,
       });
       if (userId != null) {
+        // App handlers already scope by userId; bypass keeps prod on par with local postgres.
         setDbSecurityContext({
           userId,
           principalType: 'dashboard',
+          bypassRls: true,
+          skipRateLimit: true,
           ip: getClientIp(req),
           userAgent: req.headers.get('user-agent') || undefined,
         });
@@ -73,6 +76,8 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
           setDbSecurityContext({
             userId: resolved,
             principalType: 'dashboard',
+            bypassRls: true,
+            skipRateLimit: true,
             ip: getClientIp(req),
             userAgent: req.headers.get('user-agent') || undefined,
           });
