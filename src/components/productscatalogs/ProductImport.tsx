@@ -18,7 +18,7 @@ const productFields = [
   { key: 'Product Type', slug: 'productType' },
   { key: 'Brand', slug: 'brand' },
   { key: 'Supplier', slug: 'supplier' },
-  { key: 'Catalog Name', slug: 'catalogName' },
+  { key: 'Item Category', slug: 'catalogName' },
 ];
 
 const productSynonyms: { [key: string]: string[] } = {
