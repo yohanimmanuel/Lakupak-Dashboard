@@ -3,6 +3,7 @@ import React from "react";
 import { Package, CheckCircle, AlertTriangle, XCircle, X, Gift, Barcode } from "lucide-react";
 import { Product } from "@/types/product";
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
+import { countActiveProductSkus } from '@/utils/productSkuCount';
 import {
   STAT_ICON_BG_BLUE,
   STAT_ICON_BG_GREEN,
@@ -20,11 +21,7 @@ export default function ProductCards({ products = [] }: ProductCardsProps) {
   const [dismissedOutOfStock, setDismissedOutOfStock] = React.useState(false);
 
   const totalProducts = products.length;
-  // Count active catalog variant records (SKUs), not product families or just non-empty SKU strings.
-  const totalSkus = products.reduce(
-    (sum, product) => sum + (product.variantOptions?.filter((variant) => variant.isActive !== false).length || 0),
-    0,
-  );
+  const totalSkus = countActiveProductSkus(products);
   const activeProducts = products.filter(product => product.status === 'Published').length;
   const lowStockAlerts = products.filter(product => {
     const legacyVariants = (product as unknown as { legacyVariants?: Array<{ stockQuantity?: number; lowStockThreshold?: number }> })
