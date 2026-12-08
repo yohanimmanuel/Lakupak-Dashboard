@@ -1352,7 +1352,7 @@ export default function LandingPage() {
           id="home"
           className="relative overflow-hidden pb-16 pt-24 sm:pt-28 sm:pb-20 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]"
         >
-          <AuthDecorativeBackground variant="light" />
+          <AuthDecorativeBackground variant="dotted" />
           <DistributionHeroBackground variant="home" />
 
           <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center">
