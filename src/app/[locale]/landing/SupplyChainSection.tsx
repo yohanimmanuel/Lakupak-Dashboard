@@ -410,7 +410,7 @@ export function SupplyChainSection() {
         </div>
 
         <div
-          className="mt-8 grid grid-cols-1 border-t border-gray-200 sm:grid-cols-2 lg:grid-cols-5"
+          className="mt-8 grid grid-cols-1 items-start border-t border-gray-200 sm:grid-cols-2 lg:grid-cols-5"
           onMouseEnter={() => hold(true)}
           onMouseLeave={() => hold(false)}
           onFocus={() => hold(true)}
@@ -428,7 +428,7 @@ export function SupplyChainSection() {
                 type="button"
                 onClick={() => goTo(index)}
                 aria-pressed={on}
-                className={`-mt-px border-t-2 px-4 py-5 text-left transition-colors sm:px-4 ${index === 3 ? 'lg:-translate-y-3' : ''} ${
+                className={`-mt-px border-t-2 px-4 py-5 text-left transition-colors sm:px-4 self-start ${
                   on ? 'border-[#0a61d7]' : 'border-transparent hover:border-gray-300'
                 }`}
               >
