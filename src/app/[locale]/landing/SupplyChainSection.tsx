@@ -431,7 +431,7 @@ export function SupplyChainSection() {
                 type="button"
                 onClick={() => goTo(index)}
                 aria-pressed={on}
-                className={`-mt-px border-t-2 px-4 py-5 text-left transition-colors sm:px-4 ${
+                className={`-mt-px border-t-2 px-4 py-5 text-left transition-colors sm:px-4 ${index === 3 ? 'lg:-translate-y-3' : ''} ${
                   on ? 'border-[#0a61d7]' : 'border-transparent hover:border-gray-300'
                 }`}
               >
