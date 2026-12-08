@@ -412,23 +412,27 @@ export function SupplyChainSection() {
           </div>
         </div>
 
-        <div className="mx-auto mt-8 w-full max-w-5xl">
+        <div className="mx-auto mt-4 w-full max-w-4xl">
           <div className="flex min-h-[320px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-6">
             <div
               key={active}
               className={`relative shrink-0 overflow-hidden rounded-xl border border-gray-200/70 bg-[#f7f9fc] animate-fade-in ${
                 active === 3
-                  ? 'h-[292px] w-[148px] sm:h-[300px] sm:w-[164px]'
-                  : 'h-[180px] w-full sm:h-[260px] sm:w-[48%]'
+                  ? 'h-[260px] w-full sm:h-[280px] sm:w-[154px]'
+                  : 'h-[190px] w-full sm:h-[250px] sm:w-[44%]'
               }`}
+              style={{
+                backgroundImage: 'radial-gradient(rgba(10,97,215,0.16) 1px, transparent 1px)',
+                backgroundSize: '18px 18px',
+              }}
             >
               <Image
                 src={CHAIN_IMAGES[active]}
                 alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
                 fill
                 priority
-                sizes={active === 3 ? '(min-width: 640px) 164px, 148px' : '(min-width: 640px) 560px, 48vw'}
-                className={active === 3 ? 'object-cover object-top' : 'object-cover'}
+                sizes={active === 3 ? '(min-width: 640px) 154px, 100vw' : '(min-width: 640px) 400px, 100vw'}
+                className={active === 3 ? 'object-contain p-2 mix-blend-multiply' : 'object-contain p-3 mix-blend-multiply'}
               />
             </div>
             <div key={`stage-copy-${active}`} className="min-w-0 flex-1 animate-fade-in">
