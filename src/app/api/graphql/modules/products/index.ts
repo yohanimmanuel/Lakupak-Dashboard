@@ -377,7 +377,7 @@ export const productsTypeDefs = /* GraphQL */ `
     description: String!
     productType: String!
     brand: String!
-    supplier: String!
+    supplier: String
     catalogName: String
     currency: String
   }
@@ -397,7 +397,7 @@ export const productsTypeDefs = /* GraphQL */ `
       description: String!
       productType: String!
       brand: String!
-      supplier: String!
+      supplier: String
       status: String
     merchandisingCategorySlug: String
     catalogName: String
@@ -938,7 +938,7 @@ const buildProductData = ({
   description: string;
   productType: string;
   brand: string;
-  supplier: string;
+  supplier?: string | null;
   status?: string | null;
   merchandisingCategorySlug?: string | null;
   catalogName?: string | null;
@@ -962,7 +962,7 @@ const buildProductData = ({
     description: description.trim(),
     productType: productType.trim(),
     brand: brand.trim(),
-    supplier: supplier.trim(),
+    supplier: String(supplier ?? '').trim(),
     status: finalStatus,
     marketplaceStatus: finalMarketplaceStatus,
     merchandisingCategorySlug: normalizeMerchandisingCategorySlug(merchandisingCategorySlug),
@@ -1192,7 +1192,7 @@ export const createProduct = async (args: {
   description: string;
   productType: string;
   brand: string;
-  supplier: string;
+  supplier?: string | null;
   status?: string | null;
   merchandisingCategorySlug?: string | null;
   catalogName?: string | null;
@@ -1235,7 +1235,7 @@ export const createProduct = async (args: {
     description,
     productType,
     brand,
-    supplier,
+    supplier = '',
     status = 'Draft',
     merchandisingCategorySlug,
     catalogName,
@@ -1262,7 +1262,7 @@ export const createProduct = async (args: {
     description,
     productType,
     brand,
-    supplier,
+    supplier: supplier ?? '',
     images,
     returnPolicyDays,
     stockLevels: stockLevels ?? [{ name: 'Pieces', piecesPerUnit: 1 }],
@@ -1418,7 +1418,7 @@ type BulkDraftProductInput = {
   description: string;
   productType: string;
   brand: string;
-  supplier: string;
+  supplier?: string | null;
   catalogName?: string | null;
   currency?: string | null;
 };
@@ -2228,10 +2228,9 @@ const findMarketplacePublishBlocker = (product: MarketplacePublishCandidate): st
     !product.name?.trim() ||
     !product.description?.trim() ||
     !product.productType?.trim() ||
-    !product.brand?.trim() ||
-    !product.supplier?.trim()
+    !product.brand?.trim()
   ) {
-    return 'Product must have name, description, category, brand, and supplier filled';
+    return 'Product must have name, description, category, and brand filled';
   }
 
   if (!product.images || product.images.length === 0) {

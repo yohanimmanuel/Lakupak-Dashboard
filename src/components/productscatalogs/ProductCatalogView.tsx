@@ -504,7 +504,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-2">
-                    {tCatalog('generalInfo.supplier')}<span className="text-red-500 ml-1">*</span>
+                    {tCatalog('generalInfo.supplier')}
                   </label>
                   <div className="relative" ref={supplierDropdownRef}>
                     <button
@@ -540,6 +540,21 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                           </div>
                         </div>
                         <div className="max-h-56 overflow-y-auto">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleInputChange('supplier', '');
+                              setShowSupplierDropdown(false);
+                              setSupplierSearch('');
+                            }}
+                            className={`block w-full px-3 py-2 text-left text-xs hover:bg-gray-100 ${
+                              !formData.supplier
+                                ? 'font-semibold text-[#0a61d7]'
+                                : 'text-gray-500'
+                            }`}
+                          >
+                            {tCatalog('generalInfo.supplierNone')}
+                          </button>
                           {filteredSupplierOptions.length === 0 ? (
                             <div className="px-3 py-3 text-xs text-gray-500">
                               {supplierOptions.length === 0 ? (

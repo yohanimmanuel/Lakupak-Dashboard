@@ -1,12 +1,12 @@
 import { ProductFormData } from '@/types/product';
 
-/** Text a product must have before it can be saved. */
+/** Text a product must have before it can be saved. Supplier is optional (min 0). */
 export const PRODUCT_REQUIRED_TEXT = {
   name: { min: 2, max: 200 },
   description: { min: 1, max: 4000 },
   productType: { min: 1, max: 80 },
   brand: { min: 1, max: 120 },
-  supplier: { min: 1, max: 200 },
+  supplier: { min: 0, max: 200 },
 } as const;
 
 export type ProductRequiredTextField = keyof typeof PRODUCT_REQUIRED_TEXT;
@@ -18,7 +18,8 @@ export function productRequiredTextError(
   if (typeof value !== 'string') return 'invalid';
   const trimmed = value.trim();
   const { min, max } = PRODUCT_REQUIRED_TEXT[field];
-  if (trimmed.length === 0) return 'required';
+  // Optional fields (min 0) may be blank; still enforce max length when set.
+  if (trimmed.length === 0) return min > 0 ? 'required' : null;
   if (trimmed.length < min) return 'tooShort';
   if (trimmed.length > max) return 'tooLong';
   return null;

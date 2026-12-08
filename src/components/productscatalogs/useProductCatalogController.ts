@@ -502,7 +502,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       cancelled = true;
     };
   }, [user?.id]);
-  // Load CRM suppliers for match-dropdown (import/create suppliers first, then link products).
+  // Load CRM suppliers for optional match-dropdown (product or supplier can come first).
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
@@ -1164,7 +1164,6 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       { field: 'description', value: formData.description, nameKey: 'description' },
       { field: 'productType', value: formData.productType, nameKey: 'productType' },
       { field: 'brand', value: formData.brand, nameKey: 'brand' },
-      { field: 'supplier', value: formData.supplier, nameKey: 'supplier' },
       { field: 'images', value: formData.images, nameKey: 'images' },
     ];
     const variantValidation =
@@ -1402,7 +1401,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           $description: String!
           $productType: String!
           $brand: String!
-          $supplier: String!
+          $supplier: String
           $status: String
           $catalogName: String
           $stockUnit: String
