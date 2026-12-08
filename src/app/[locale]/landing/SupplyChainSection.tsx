@@ -266,17 +266,17 @@ export function SupplyChainSection() {
       ref={sectionRef}
       id="platform"
       data-build="2"
-      className="relative overflow-hidden border-y border-[#121826] bg-[#070b12] py-16 text-white sm:py-20"
+      className="relative overflow-hidden border-y border-gray-200 bg-[#f7f9fc] py-16 text-gray-900 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#7eb0ff]">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0a61d7]">
             {t('platformMessage.mapLabel')}
           </p>
-          <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
+          <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-gray-900 sm:text-4xl lg:text-[2.75rem]">
             {t('platformMessage.title')}
           </h2>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#b7c3d4] sm:text-lg">
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg">
             {t('platformMessage.subtitle')}
           </p>
         </Reveal>
@@ -288,7 +288,7 @@ export function SupplyChainSection() {
                 aria-hidden
                 className="pointer-events-none absolute inset-0"
                 style={{
-                  backgroundImage: 'radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)',
+                  backgroundImage: 'radial-gradient(rgba(100,116,139,0.16) 1px, transparent 1px)',
                   backgroundSize: '20px 20px',
                   maskImage: 'radial-gradient(ellipse at center, black 42%, transparent 80%)',
                   WebkitMaskImage: 'radial-gradient(ellipse at center, black 42%, transparent 80%)',
@@ -309,11 +309,11 @@ export function SupplyChainSection() {
                     </feMerge>
                   </filter>
                 </defs>
-                <path d={ROUTE} fill="none" stroke="rgba(148,184,255,0.18)" strokeWidth="10" strokeLinecap="round" />
+                <path d={ROUTE} fill="none" stroke="rgba(10,97,215,0.12)" strokeWidth="10" strokeLinecap="round" />
                 <path
                   d={ROUTE}
                   fill="none"
-                  stroke="rgba(186,204,230,0.55)"
+                  stroke="rgba(100,116,139,0.45)"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -322,7 +322,7 @@ export function SupplyChainSection() {
                   <path
                     d={ROUTE}
                     fill="none"
-                    stroke="#9ec5ff"
+                    stroke="#0a61d7"
                     strokeWidth="2.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -345,8 +345,8 @@ export function SupplyChainSection() {
                         width="16"
                         height="16"
                         rx="2"
-                        fill={on ? '#0a61d7' : '#0c1424'}
-                        stroke={on ? '#dbeafe' : passed ? '#3b6cb5' : 'rgba(255,255,255,0.35)'}
+                        fill={on ? '#0a61d7' : '#ffffff'}
+                        stroke={on ? '#dbeafe' : passed ? '#0a61d7' : '#cbd5e1'}
                         strokeWidth={on ? 1.6 : 1.2}
                       />
                     </g>
@@ -354,7 +354,7 @@ export function SupplyChainSection() {
                 })}
 
                 <g transform={`translate(${pose.x} ${pose.y})`} opacity={pose.opacity}>
-                  <ellipse cx="2" cy="4" rx="48" ry="6" fill="#0a61d7" opacity="0.35" />
+                  <ellipse cx="2" cy="4" rx="48" ry="6" fill="#0a61d7" opacity="0.18" />
                   <rect x="-62" y="-56" width="84" height="44" rx="3.5" fill="#0a61d7" stroke="#e7f0ff" strokeWidth="1.5" />
                   <rect x="-62" y="-38" width="84" height="7" fill="#3d82f0" />
                   <rect x="-50" y="-50" width="18" height="9" rx="1.2" fill="#dbeafe" />
@@ -362,12 +362,12 @@ export function SupplyChainSection() {
                   <path d="M30 -44 H40 L52 -28 H30 Z" fill="#7eb6ff" />
                   <rect x="56" y="-24" width="4" height="5" rx="1" fill="#fde68a" />
                   <g transform={`rotate(${pose.traveled * 2.2} -32 0)`}>
-                    <circle cx="-32" cy="0" r="8.5" fill="#070b12" stroke="#e5e7eb" strokeWidth="2" />
+                    <circle cx="-32" cy="0" r="8.5" fill="#334155" stroke="#ffffff" strokeWidth="2" />
                     <circle cx="-32" cy="0" r="2" fill="#cbd5e1" />
                     <path d="M-32 -5.5 V5.5 M-37.5 0 H-26.5" stroke="#94a3b8" strokeWidth="1" />
                   </g>
                   <g transform={`rotate(${pose.traveled * 2.2} 26 0)`}>
-                    <circle cx="26" cy="0" r="8.5" fill="#070b12" stroke="#e5e7eb" strokeWidth="2" />
+                    <circle cx="26" cy="0" r="8.5" fill="#334155" stroke="#ffffff" strokeWidth="2" />
                     <circle cx="26" cy="0" r="2" fill="#cbd5e1" />
                     <path d="M26 -5.5 V5.5 M20.5 0 H31.5" stroke="#94a3b8" strokeWidth="1" />
                   </g>
@@ -394,13 +394,13 @@ export function SupplyChainSection() {
                     }}
                   >
                     <span
-                      className={`block text-[10px] font-semibold tracking-[0.18em] ${on ? 'text-[#9ec5ff]' : 'text-[#6e829c]'}`}
+                      className={`block text-[10px] font-semibold tracking-[0.18em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}
                     >
                       {String(n).padStart(2, '0')}
                     </span>
                     <span
                       className={`mt-0.5 block text-[11px] font-semibold uppercase leading-snug tracking-[0.12em] ${
-                        on ? 'text-white' : 'text-[#9aabbf]'
+                        on ? 'text-gray-900' : 'text-gray-500'
                       }`}
                     >
                       {t(`platformMessage.chain.${n}.station`)}
@@ -413,7 +413,7 @@ export function SupplyChainSection() {
         </div>
 
         <div
-          className="mt-8 grid grid-cols-1 border-t border-white/10 sm:grid-cols-2 lg:grid-cols-5"
+          className="mt-8 grid grid-cols-1 border-t border-gray-200 sm:grid-cols-2 lg:grid-cols-5"
           onMouseEnter={() => hold(true)}
           onMouseLeave={() => hold(false)}
           onFocus={() => hold(true)}
@@ -432,19 +432,19 @@ export function SupplyChainSection() {
                 onClick={() => goTo(index)}
                 aria-pressed={on}
                 className={`-mt-px border-t-2 px-4 py-5 text-left transition-colors sm:px-4 ${
-                  on ? 'border-[#5b9dff]' : 'border-transparent hover:border-white/20'
+                  on ? 'border-[#0a61d7]' : 'border-transparent hover:border-gray-300'
                 }`}
               >
-                <span className={`block text-[11px] font-semibold tracking-[0.18em] ${on ? 'text-[#9ec5ff]' : 'text-[#6e829c]'}`}>
+                <span className={`block text-[11px] font-semibold tracking-[0.18em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}>
                   {String(n).padStart(2, '0')}
                 </span>
-                <span className={`mt-2 block text-[15px] font-bold leading-snug ${on ? 'text-white' : 'text-[#c5d0de]'}`}>
+                <span className={`mt-2 block text-[15px] font-bold leading-snug ${on ? 'text-gray-900' : 'text-gray-600'}`}>
                   {t(`platformMessage.chain.${n}.component`)}
                 </span>
-                <span className={`mt-1 block text-[11px] font-medium uppercase tracking-[0.12em] ${on ? 'text-[#9ec5ff]' : 'text-[#7d90a6]'}`}>
+                <span className={`mt-1 block text-[11px] font-medium uppercase tracking-[0.12em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}>
                   {t(`platformMessage.chain.${n}.station`)}
                 </span>
-                <span className={`mt-2 block text-sm leading-relaxed ${on ? 'text-[#d5deea]' : 'text-[#8b9bb0]'}`}>
+                <span className={`mt-2 block text-sm leading-relaxed ${on ? 'text-gray-600' : 'text-gray-500'}`}>
                   {t(`platformMessage.chain.${n}.desc`)}
                 </span>
               </button>
