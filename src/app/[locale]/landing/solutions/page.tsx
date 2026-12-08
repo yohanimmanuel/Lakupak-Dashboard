@@ -15,7 +15,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
-import { DistributionHeroBackground } from '../DistributionHeroBackground';
 import {
   createErrorBoundary,
   createTrackConversion,
@@ -61,7 +60,6 @@ export default function SolutionsPage() {
         {/* Hero — full-bleed under navbar */}
         <section className="relative overflow-hidden pb-16 sm:pb-20 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
           <AuthDecorativeBackground variant="dotted" />
-          <DistributionHeroBackground variant="solutions" />
 
           <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
             <Reveal className="mx-auto max-w-3xl">
