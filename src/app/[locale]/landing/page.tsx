@@ -743,7 +743,7 @@ function AutomationsSection() {
   ];
 
   return (
-    <section id="automations" className="py-16 sm:py-20 bg-[#f7f9fc]">
+    <section id="automations" className="py-16 sm:py-20 bg-white">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
