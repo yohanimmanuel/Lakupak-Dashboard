@@ -1,12 +1,21 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Reveal } from './Reveal';
 
 const VB_W = 1200;
 const VB_H = 430;
 const CHAIN = [1, 2, 3, 4, 5] as const;
+
+const CHAIN_IMAGES = [
+  '/Dashboardsupplier1.png',
+  '/Dashboardorders10.png',
+  '/Dashboardoffers.png',
+  '/Dashboardmarketplace6.png',
+  '/Dashboardsalesmanager.png',
+] as const;
 
 type Stop = { x: number; y: number; label: 'above' | 'below' };
 
@@ -350,25 +359,7 @@ export function SupplyChainSection() {
                   );
                 })}
 
-                <g transform={`translate(${pose.x} ${pose.y})`} opacity={pose.opacity}>
-                  <ellipse cx="2" cy="4" rx="48" ry="6" fill="#0a61d7" opacity="0.18" />
-                  <rect x="-62" y="-56" width="84" height="44" rx="3.5" fill="#0a61d7" stroke="#e7f0ff" strokeWidth="1.5" />
-                  <rect x="-62" y="-38" width="84" height="7" fill="#3d82f0" />
-                  <rect x="-50" y="-50" width="18" height="9" rx="1.2" fill="#dbeafe" />
-                  <path d="M22 -48 H42 L58 -26 V-12 H22 Z" fill="#f8fafc" stroke="#d7e6ff" strokeWidth="1.4" />
-                  <path d="M30 -44 H40 L52 -28 H30 Z" fill="#7eb6ff" />
-                  <rect x="56" y="-24" width="4" height="5" rx="1" fill="#fde68a" />
-                  <g transform={`rotate(${pose.traveled * 2.2} -32 0)`}>
-                    <circle cx="-32" cy="0" r="8.5" fill="#334155" stroke="#ffffff" strokeWidth="2" />
-                    <circle cx="-32" cy="0" r="2" fill="#cbd5e1" />
-                    <path d="M-32 -5.5 V5.5 M-37.5 0 H-26.5" stroke="#94a3b8" strokeWidth="1" />
-                  </g>
-                  <g transform={`rotate(${pose.traveled * 2.2} 26 0)`}>
-                    <circle cx="26" cy="0" r="8.5" fill="#334155" stroke="#ffffff" strokeWidth="2" />
-                    <circle cx="26" cy="0" r="2" fill="#cbd5e1" />
-                    <path d="M26 -5.5 V5.5 M20.5 0 H31.5" stroke="#94a3b8" strokeWidth="1" />
-                  </g>
-                </g>
+
               </svg>
 
               {STOPS.map((stop, index) => {
@@ -428,7 +419,7 @@ export function SupplyChainSection() {
                 type="button"
                 onClick={() => goTo(index)}
                 aria-pressed={on}
-                className={`-mt-px border-t-2 px-4 py-5 text-left transition-colors sm:px-4 self-start ${
+                className={`-mt-px w-full self-start border-t-2 px-4 py-5 text-left transition-colors sm:px-4 ${
                   on ? 'border-[#0a61d7]' : 'border-transparent hover:border-gray-300'
                 }`}
               >
@@ -444,6 +435,15 @@ export function SupplyChainSection() {
                 <span className={`mt-2 block text-sm leading-relaxed ${on ? 'text-gray-600' : 'text-gray-500'}`}>
                   {t(`platformMessage.chain.${n}.desc`)}
                 </span>
+                <div className="relative mt-4 h-16 w-full overflow-hidden rounded-lg border border-gray-200/80 bg-white/80">
+                  <Image
+                    src={CHAIN_IMAGES[index]}
+                    alt={`${t(`platformMessage.chain.${n}.component`)} preview`}
+                    fill
+                    sizes="(min-width: 1024px) 200px, (min-width: 640px) 40vw, 90vw"
+                    className="object-contain p-1.5"
+                  />
+                </div>
               </button>
             );
           })}
