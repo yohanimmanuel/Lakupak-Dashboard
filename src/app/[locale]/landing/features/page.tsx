@@ -15,7 +15,7 @@ export default function FeaturesHubPage() {
   return (
     <div className="min-h-screen bg-white text-gray-900">
       <section className="relative overflow-hidden pt-24 sm:pt-28 pb-14 sm:pb-16 bg-gradient-to-b from-white via-[#f8fbff] to-white">
-        <AuthDecorativeBackground variant="light" />
+        <AuthDecorativeBackground variant="dotted" />
         <DistributionHeroBackground variant="features" />
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <Reveal className="max-w-3xl">
