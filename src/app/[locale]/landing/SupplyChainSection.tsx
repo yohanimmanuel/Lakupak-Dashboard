@@ -374,40 +374,6 @@ export function SupplyChainSection() {
 
               </svg>
 
-              <div className="pointer-events-none absolute inset-0 z-10" aria-label="Active Lakupak workflow preview">
-                {CHAIN.map((n, index) => {
-                  if (index !== active) return null;
-                  const positions = [
-                    { left: '14%', top: '39%' },
-                    { left: '32%', top: '3%' },
-                    { left: '52%', top: '42%' },
-                    { left: '72%', top: '3%' },
-                    { left: '86%', top: '39%' },
-                  ] as const;
-                  const position = positions[index];
-                  const isMarketplace = index === 3;
-                  return (
-                    <div
-                      key={n}
-                      className={`absolute -translate-x-1/2 animate-fade-in overflow-hidden rounded-xl border border-white/90 shadow-[0_14px_34px_-14px_rgba(15,23,42,0.3)] ${
-                        isMarketplace
-                          ? 'h-[172px] w-[104px] sm:h-[194px] sm:w-[118px]'
-                          : 'h-[112px] w-[184px] sm:h-[132px] sm:w-[218px]'
-                      }`}
-                      style={{ left: position.left, top: position.top }}
-                    >
-                      <Image
-                        src={CHAIN_IMAGES[index]}
-                        alt={`${t(`platformMessage.chain.${n}.component`)} preview`}
-                        fill
-                        sizes={isMarketplace ? '(min-width: 1024px) 118px, 104px' : '(min-width: 1024px) 218px, 184px'}
-                        className={isMarketplace ? 'object-cover object-top' : 'object-cover'}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
               {STOPS.map((stop, index) => {
                 const n = CHAIN[index];
                 const on = index === active;
@@ -446,6 +412,39 @@ export function SupplyChainSection() {
           </div>
         </div>
 
+        <div className="mx-auto mt-8 w-full max-w-5xl">
+          <div className="flex min-h-[320px] items-center gap-6 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:gap-8 sm:p-6">
+            <div
+              key={active}
+              className={`relative shrink-0 overflow-hidden rounded-xl border border-gray-200/70 bg-[#f7f9fc] animate-fade-in ${
+                active === 3
+                  ? 'h-[292px] w-[148px] sm:h-[300px] sm:w-[164px]'
+                  : 'h-[220px] w-[48%] sm:h-[260px]'
+              }`}
+            >
+              <Image
+                src={CHAIN_IMAGES[active]}
+                alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
+                fill
+                priority
+                sizes={active === 3 ? '(min-width: 640px) 164px, 148px' : '(min-width: 640px) 560px, 48vw'}
+                className={active === 3 ? 'object-cover object-top' : 'object-cover'}
+              />
+            </div>
+            <div key={`stage-copy-${active}`} className="min-w-0 flex-1 animate-fade-in">
+              <p className="text-xs font-semibold tracking-[0.18em] text-[#0a61d7]">
+                {String(CHAIN[active]).padStart(2, '0')} / {t(`platformMessage.chain.${CHAIN[active]}.station`)}
+              </p>
+              <h3 className="mt-3 text-xl font-bold leading-tight text-gray-900 sm:text-2xl">
+                {t(`platformMessage.chain.${CHAIN[active]}.component`)}
+              </h3>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
+                {t(`platformMessage.chain.${CHAIN[active]}.desc`)}
+              </p>
+            </div>
+          </div>
+        </div>
+
         <div
           className="mt-8 grid grid-cols-1 items-start border-t border-gray-200 sm:grid-cols-2 lg:grid-cols-5"
           onMouseEnter={() => hold(true)}
@@ -465,22 +464,19 @@ export function SupplyChainSection() {
                 type="button"
                 onClick={() => goTo(index)}
                 aria-pressed={on}
-                className={`-mt-px w-full self-start border-t-2 px-4 py-5 text-left transition-colors sm:px-4 ${
+                aria-label={t(`platformMessage.chain.${n}.component`)}
+                className={`-mt-px flex min-h-[58px] w-full items-center gap-3 self-start border-t-2 px-4 py-4 text-left transition-colors sm:px-4 ${
                   on ? 'border-[#0a61d7]' : 'border-transparent hover:border-gray-300'
                 }`}
               >
-                <span className={`block text-[11px] font-semibold tracking-[0.18em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}>
+                <span className={`text-sm font-semibold tracking-[0.18em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}>
                   {String(n).padStart(2, '0')}
                 </span>
-                <span className={`mt-2 block text-[15px] font-bold leading-snug ${on ? 'text-gray-900' : 'text-gray-600'}`}>
-                  {t(`platformMessage.chain.${n}.component`)}
-                </span>
-                <span className={`mt-1 block text-[11px] font-medium uppercase tracking-[0.12em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}>
-                  {t(`platformMessage.chain.${n}.station`)}
-                </span>
-                <span className={`mt-2 block text-sm leading-relaxed ${on ? 'text-gray-600' : 'text-gray-500'}`}>
-                  {t(`platformMessage.chain.${n}.desc`)}
-                </span>
+                {on ? (
+                  <span className="text-sm font-semibold text-gray-900">
+                    {t(`platformMessage.chain.${n}.component`)}
+                  </span>
+                ) : null}
               </button>
             );
           })}
