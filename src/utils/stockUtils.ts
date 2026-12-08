@@ -18,16 +18,18 @@ const soldOnMarketplaceFlag = (record: Record<string, unknown> | null | undefine
   !record || !Object.prototype.hasOwnProperty.call(record, 'sellOnMarketplace') || record.sellOnMarketplace !== false;
 
 export const normalizeStockLevels = (raw: unknown): StockLevel[] => {
-  const pieceSource = Array.isArray(raw)
-    ? raw.find((candidate) => {
-        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
-        return String((candidate as Record<string, unknown>).name ?? '').trim().toLocaleLowerCase() === 'pieces';
-      }) as Record<string, unknown> | undefined
-    : undefined;
   if (!Array.isArray(raw)) return [{ ...PIECE_STOCK_LEVEL }];
-
-  const levels: StockLevel[] = [{ ...PIECE_STOCK_LEVEL, sellOnMarketplace: soldOnMarketplaceFlag(pieceSource) }];
-  const seen = new Set<string>(['pieces']);
+  // The first stock level is always one physical piece, regardless of its display name.
+  const first = raw[0] && typeof raw[0] === 'object' && !Array.isArray(raw[0])
+    ? raw[0] as Record<string, unknown>
+    : null;
+  const baseName = String(first?.name ?? '').trim() || 'Pieces';
+  const levels: StockLevel[] = [{
+    name: baseName,
+    piecesPerUnit: 1,
+    sellOnMarketplace: soldOnMarketplaceFlag(first),
+  }];
+  const seen = new Set<string>([baseName.toLocaleLowerCase()]);
   let previousPiecesPerUnit = 1;
 
   for (const candidate of raw) {
@@ -35,7 +37,7 @@ export const normalizeStockLevels = (raw: unknown): StockLevel[] => {
     const record = candidate as Record<string, unknown>;
     const name = String(record.name ?? '').trim();
     const key = name.toLocaleLowerCase();
-    if (!name || key === 'pieces' || seen.has(key)) continue;
+    if (!name || seen.has(key)) continue;
 
     const storedPiecesPerUnit = Number(record.piecesPerUnit);
     const hasRelativeRatio = record.unitsPerPreviousLevel !== undefined && record.unitsPerPreviousLevel !== null;
@@ -119,16 +121,17 @@ export const updateStockLevelRatio = (
 
 export const validateStockLevels = (raw: unknown): string | null => {
   if (!Array.isArray(raw) || raw.length === 0) {
-    return 'At least the Pieces stock level is required.';
+    return 'At least one base stock level is required.';
   }
   if (raw.length > 30) return 'A product can have at most 30 stock levels.';
 
   const first = raw[0] as Record<string, unknown> | null;
-  if (!first || String(first.name ?? '').trim() !== 'Pieces' || Number(first.piecesPerUnit) !== 1) {
-    return 'Pieces must be the first stock level and must equal exactly 1 piece.';
+  const baseName = String(first?.name ?? '').trim();
+  if (!first || !baseName || baseName.length > 40 || Number(first.piecesPerUnit) !== 1) {
+    return 'The base stock level must have a name of at most 40 characters and equal exactly 1 piece.';
   }
 
-  const seen = new Set<string>(['pieces']);
+  const seen = new Set<string>([baseName.toLocaleLowerCase()]);
   let previousPiecesPerUnit = 1;
   for (let index = 1; index < raw.length; index += 1) {
     const candidate = raw[index];
