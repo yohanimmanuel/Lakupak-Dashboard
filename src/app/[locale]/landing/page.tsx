@@ -7,7 +7,6 @@ import { useTranslations } from 'next-intl';
 import { Bell, Building2, MessageSquareText, Package } from 'lucide-react';
 import { measurePerformance, trackScrollDepth, lazyLoadSection } from '@/utils/performance';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
-import { DistributionHeroBackground } from './DistributionHeroBackground';
 import { FeatureMediaFrame } from './FeatureMediaFrame';
 import { Reveal } from './Reveal';
 import { SupplyChainSection } from './SupplyChainSection';
@@ -1353,7 +1352,6 @@ export default function LandingPage() {
           className="relative overflow-hidden pb-16 pt-24 sm:pt-28 sm:pb-20 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]"
         >
           <AuthDecorativeBackground variant="dotted" />
-          <DistributionHeroBackground variant="home" />
 
           <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center">
             <HeroStagger delayMs={0}>
