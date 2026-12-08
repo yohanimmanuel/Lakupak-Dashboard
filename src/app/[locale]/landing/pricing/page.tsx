@@ -147,7 +147,7 @@ export default function PricingPage() {
       <div className="min-h-screen bg-white text-gray-900">
         {/* Hero + plans share one full-bleed animated background under the navbar */}
         <section className="relative overflow-hidden pb-16 sm:pb-20 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
-          <AuthDecorativeBackground variant="light" />
+          <AuthDecorativeBackground variant="dotted" />
           <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[390px] overflow-hidden sm:h-[450px]">
             <DistributionHeroBackground variant="pricing" />
           </div>
