@@ -743,7 +743,7 @@ function AutomationsSection() {
   ];
 
   return (
-    <section id="automations" className="py-16 sm:py-20 bg-white">
+    <section id="automations" className="py-16 sm:py-20 bg-[#f7f9fc]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
@@ -1194,7 +1194,7 @@ function MarketplaceStorefrontSection() {
   const marketplaceStageClass = 'h-[500px] sm:h-[600px]';
 
   return (
-    <section id="marketplace-storefront" className="py-16 sm:py-20 bg-white border-t border-gray-200">
+    <section id="marketplace-storefront" className="py-16 sm:py-20 bg-[#f7f9fc] border-t border-gray-200">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
@@ -1597,7 +1597,7 @@ export default function LandingPage() {
 
         <MarketplaceStorefrontSection />
 
-        <section className="py-16 sm:py-20 bg-[#f7f9fc]">
+        <section className="py-16 sm:py-20 bg-white">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-12">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
