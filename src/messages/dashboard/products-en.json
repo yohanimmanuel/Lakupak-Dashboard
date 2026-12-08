@@ -131,6 +131,7 @@
   },
   "cards": {
     "totalProducts": "Total Products",
+    "totalSkus": "Total SKUs",
     "publishedProducts": "Published Products",
     "productsWithOffers": "Products with Offers",
     "lowStockAlert": "You have {count} product on low stock",
