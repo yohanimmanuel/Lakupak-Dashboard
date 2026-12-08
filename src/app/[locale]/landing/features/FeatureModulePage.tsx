@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 import { FeatureMediaFrame } from '../FeatureMediaFrame';
+import { DistributionHeroBackground } from '../DistributionHeroBackground';
 import { Reveal } from '../Reveal';
 import type { FeatureModuleSlug } from './modules';
 import { FEATURE_MODULES, featurePath, getFeatureModule } from './modules';
@@ -641,6 +642,7 @@ export function FeatureModulePage({
     <div className="min-h-screen bg-white text-gray-900">
       <section className="relative overflow-hidden pt-24 sm:pt-28 pb-14 sm:pb-16 bg-gradient-to-b from-white via-[#f8fbff] to-white">
         <AuthDecorativeBackground variant="light" />
+        <DistributionHeroBackground variant="features" />
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
           <Reveal className="mx-auto max-w-3xl">
             <div className="inline-flex items-center justify-center gap-2 text-sm font-medium text-[#0a61d7] mb-4">
