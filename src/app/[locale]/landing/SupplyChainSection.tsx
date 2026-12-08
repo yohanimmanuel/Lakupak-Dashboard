@@ -81,6 +81,7 @@ export function SupplyChainSection() {
   const t = useTranslations('landing');
   const rawId = useId().replace(/:/g, '');
   const glowId = `route-glow-${rawId}`;
+  const routeFadeId = `route-fade-${rawId}`;
   const pathRef = useRef<SVGPathElement>(null);
   const commandRef = useRef<number | null>(null);
   const pausedRef = useRef(false);
@@ -287,9 +288,9 @@ export function SupplyChainSection() {
           </p>
         </Reveal>
 
-        <div className="relative mt-10">
-          <div className="overflow-x-auto pb-1">
-            <div className="relative min-w-[880px]" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+        <div className="relative left-1/2 mt-10 w-screen -translate-x-1/2">
+          <div className="overflow-x-auto pb-1 md:overflow-hidden">
+            <div className="relative min-w-[880px] md:min-w-0 md:w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-0"
@@ -314,11 +315,21 @@ export function SupplyChainSection() {
                       <feMergeNode in="SourceGraphic" />
                     </feMerge>
                   </filter>
+                  <linearGradient id={`${routeFadeId}-gradient`} x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="white" stopOpacity="0" />
+                    <stop offset="8%" stopColor="white" stopOpacity="1" />
+                    <stop offset="92%" stopColor="white" stopOpacity="1" />
+                    <stop offset="100%" stopColor="white" stopOpacity="0" />
+                  </linearGradient>
+                  <mask id={routeFadeId} maskUnits="userSpaceOnUse" x="0" y="0" width={VB_W} height={VB_H}>
+                    <rect x="0" y="0" width={VB_W} height={VB_H} fill={`url(#${routeFadeId}-gradient)`} />
+                  </mask>
                 </defs>
-                <path d={ROUTE} fill="none" stroke="rgba(10,97,215,0.12)" strokeWidth="10" strokeLinecap="round" />
+                <path d={ROUTE} fill="none" stroke="rgba(10,97,215,0.12)" strokeWidth="10" strokeLinecap="round" mask={`url(#${routeFadeId})`} />
                 <path
                   d={ROUTE}
                   fill="none"
+                  mask={`url(#${routeFadeId})`}
                   stroke="rgba(100,116,139,0.45)"
                   strokeWidth="2"
                   strokeLinecap="round"
@@ -328,6 +339,7 @@ export function SupplyChainSection() {
                   <path
                     d={ROUTE}
                     fill="none"
+                    mask={`url(#${routeFadeId})`}
                     stroke="#0a61d7"
                     strokeWidth="2.75"
                     strokeLinecap="round"
@@ -366,11 +378,11 @@ export function SupplyChainSection() {
                 {CHAIN.map((n, index) => {
                   if (index !== active) return null;
                   const positions = [
-                    { left: '8%', top: '39%' },
-                    { left: '37%', top: '3%' },
-                    { left: '53%', top: '42%' },
-                    { left: '79%', top: '3%' },
-                    { left: '94%', top: '39%' },
+                    { left: '14%', top: '39%' },
+                    { left: '32%', top: '3%' },
+                    { left: '52%', top: '42%' },
+                    { left: '72%', top: '3%' },
+                    { left: '86%', top: '39%' },
                   ] as const;
                   const position = positions[index];
                   const isMarketplace = index === 3;
