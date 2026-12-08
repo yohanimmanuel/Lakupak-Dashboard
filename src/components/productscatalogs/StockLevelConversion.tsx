@@ -138,7 +138,7 @@ export default function StockLevelConversion({
               <div className="w-28 shrink-0">
                 <label className="mb-1 block text-[11px] font-medium text-gray-600">
                   {index === 0
-                    ? tCatalog('variants.piecesPerUnit')
+                    ? (allowBaseRename ? `${level.name || 'Base'} per base unit` : tCatalog('variants.piecesPerUnit'))
                     : explicitRatioLabels
                       ? `${levels[index - 1]?.name || 'Base'} per ${level.name || 'stock level'}`
                       : tCatalog('variants.stockRatioLabel', {
