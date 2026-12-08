@@ -7,7 +7,7 @@ import { Reveal } from './Reveal';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 
 const VB_W = 1200;
-const VB_H = 380;
+const VB_H = 340;
 const CHAIN = [1, 2, 3, 4, 5] as const;
 
 const CHAIN_IMAGES = [
@@ -22,11 +22,11 @@ type Stop = { x: number; y: number; label: 'above' | 'below' };
 
 /** Stations sit on flat stretches. Curves between them keep the van on a road. */
 const STOPS: Stop[] = [
-  { x: 108, y: 292, label: 'below' },
-  { x: 350, y: 176, label: 'above' },
-  { x: 592, y: 304, label: 'below' },
-  { x: 834, y: 168, label: 'above' },
-  { x: 1076, y: 284, label: 'below' },
+  { x: 108, y: 257, label: 'below' },
+  { x: 350, y: 155, label: 'above' },
+  { x: 592, y: 268, label: 'below' },
+  { x: 834, y: 148, label: 'above' },
+  { x: 1076, y: 250, label: 'below' },
 ];
 
 const HALF = 70;
@@ -280,16 +280,16 @@ export function SupplyChainSection() {
       className="relative overflow-hidden border-y border-gray-200 bg-[#f7f9fc] py-16 text-gray-900 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <Reveal className="max-w-3xl">
-          <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-gray-900 sm:text-4xl lg:text-[2.75rem]">
+        <Reveal className="grid max-w-6xl grid-cols-1 items-start gap-5 md:grid-cols-[1.15fr_0.85fr] md:gap-16">
+          <h2 className="mt-0 text-3xl font-bold leading-tight tracking-tight text-gray-900 sm:text-4xl lg:text-[2.75rem]">
             {t('platformMessage.title')}
           </h2>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg">
+          <p className="mt-0 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg md:pt-2">
             {t('platformMessage.subtitle')}
           </p>
         </Reveal>
 
-        <div className="relative left-1/2 mt-10 w-screen -translate-x-1/2">
+        <div className="relative left-1/2 mt-4 w-screen -translate-x-1/2">
           <div className="overflow-x-auto pb-1 md:overflow-hidden">
             <div className="relative min-w-[880px] md:min-w-0 md:w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
               <div
