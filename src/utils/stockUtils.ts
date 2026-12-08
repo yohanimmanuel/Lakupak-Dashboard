@@ -19,15 +19,21 @@ const soldOnMarketplaceFlag = (record: Record<string, unknown> | null | undefine
 
 export const normalizeStockLevels = (raw: unknown): StockLevel[] => {
   if (!Array.isArray(raw)) return [{ ...PIECE_STOCK_LEVEL }];
-  // The first stock level is always one physical piece, regardless of its display name.
+  // Legacy package-only arrays must still receive the compulsory Pieces base.
+  // A custom base name is valid only when the first level explicitly equals one piece.
   const first = raw[0] && typeof raw[0] === 'object' && !Array.isArray(raw[0])
     ? raw[0] as Record<string, unknown>
     : null;
-  const baseName = String(first?.name ?? '').trim() || 'Pieces';
+  const explicitBase = first && Number(first.piecesPerUnit) === 1 ? first : null;
+  const pieceSource = raw.find((candidate) =>
+    candidate && typeof candidate === 'object' && !Array.isArray(candidate) &&
+    String((candidate as Record<string, unknown>).name ?? '').trim().toLowerCase() === 'pieces',
+  ) as Record<string, unknown> | undefined;
+  const baseName = explicitBase ? String(explicitBase.name ?? '').trim() || 'Pieces' : 'Pieces';
   const levels: StockLevel[] = [{
     name: baseName,
     piecesPerUnit: 1,
-    sellOnMarketplace: soldOnMarketplaceFlag(first),
+    sellOnMarketplace: soldOnMarketplaceFlag(explicitBase ?? pieceSource),
   }];
   const seen = new Set<string>([baseName.toLocaleLowerCase()]);
   let previousPiecesPerUnit = 1;
