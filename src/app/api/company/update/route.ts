@@ -251,6 +251,12 @@ export async function PUT(req: NextRequest) {
       where: { id: companyIdParsed },
       data: updateData
     });
+
+    // Keep public marketplace path shop.lakupak.com/{slug} in sync with company name.
+    if (typeof updatedCompany.name === 'string' && updatedCompany.name.trim()) {
+      const { syncUserStorefrontSlug } = await import('@/lib/marketplace/storefrontSlug');
+      await syncUserStorefrontSlug(authenticatedUserId, updatedCompany.name);
+    }
     
     // Check if shipping-related fields were updated
     const shippingFieldsChanged = 

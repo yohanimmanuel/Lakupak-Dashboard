@@ -53,11 +53,30 @@ interface Company {
 interface MarketplaceMetrics {
   totalSales: number;
   totalOrders: number;
+  totalSold?: number;
   totalViews: number;
   totalFavorites?: number;
   totalAddedToCart?: number;
   cartAbandonedCount?: number;
   totalBuyers?: number;
+  thisMonth?: {
+    views: number;
+    cart: number;
+    favorites: number;
+    sold: number;
+  };
+  lastMonth?: {
+    views: number;
+    cart: number;
+    favorites: number;
+    sold: number;
+  };
+  momChange?: {
+    views: number | null;
+    cart: number | null;
+    favorites: number | null;
+    sold: number | null;
+  };
 }
 
 interface PaginationMetadata {
@@ -246,6 +265,7 @@ export default function MarketplacePage() {
           products={products}
           buyersCount={overallMetrics?.totalBuyers ?? 0}
           followersCount={followersCount}
+          distributorUserId={typeof user?.id === 'number' ? user.id : null}
         />
         </div>
 

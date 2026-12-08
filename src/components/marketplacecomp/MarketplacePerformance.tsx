@@ -24,13 +24,29 @@ interface Product {
   revenue: number;
 }
 
+type FunnelMomTotals = {
+  views: number;
+  cart: number;
+  favorites: number;
+  sold: number;
+};
+
 interface OverallMetrics {
   totalSales: number;
   totalOrders: number;
+  totalSold?: number;
   totalViews: number;
   totalFavorites?: number;
   totalAddedToCart?: number;
   cartAbandonedCount?: number;
+  thisMonth?: FunnelMomTotals;
+  lastMonth?: FunnelMomTotals;
+  momChange?: {
+    views: number | null;
+    cart: number | null;
+    favorites: number | null;
+    sold: number | null;
+  };
 }
 
 interface MarketplacePerformanceProps {
@@ -44,7 +60,7 @@ export default function MarketplacePerformance({
   userCurrency = 'IDR',
   overallMetrics: apiOverallMetrics
 }: MarketplacePerformanceProps) {
-  const { tShared, tPerformance, translateSortOption } = useMarketplaceTranslations();
+  const { tShared, tPerformance, tCommon, translateSortOption } = useMarketplaceTranslations();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [sortBy, setSortBy] = useState<'views' | 'sales' | 'revenue'>('views');
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
@@ -88,25 +104,43 @@ export default function MarketplacePerformance({
     let totalAddedToCart: number;
     let totalSalesAmount: number;
     let totalOrdersCount: number;
+    let totalSoldUnits: number;
     let totalFavorites: number;
     let totalAbandoned: number;
+    let momChange: OverallMetrics['momChange'];
+    let thisMonth: OverallMetrics['thisMonth'];
+    let lastMonth: OverallMetrics['lastMonth'];
+
+    const productSoldSum = publishedProducts.reduce((sum, p) => sum + p.sales, 0);
 
     if (useApi) {
       // Use API data for all available metrics (overall totals from API when present)
       totalViews = apiOverallMetrics.totalViews;
       totalSalesAmount = apiOverallMetrics.totalSales;
       totalOrdersCount = apiOverallMetrics.totalOrders;
+      // Sold in funnel/table = package units, not order count
+      totalSoldUnits =
+        typeof apiOverallMetrics.totalSold === 'number'
+          ? apiOverallMetrics.totalSold
+          : productSoldSum;
       totalAddedToCart = apiOverallMetrics.totalAddedToCart ?? publishedProducts.reduce((sum, p) => sum + p.addedToCart, 0);
       totalFavorites = apiOverallMetrics.totalFavorites ?? publishedProducts.reduce((sum, p) => sum + p.favorites, 0);
       totalAbandoned = apiOverallMetrics.cartAbandonedCount ?? publishedProducts.reduce((sum, p) => sum + p.cartAbandoned, 0);
+      momChange = apiOverallMetrics.momChange;
+      thisMonth = apiOverallMetrics.thisMonth;
+      lastMonth = apiOverallMetrics.lastMonth;
     } else {
       // Compute all metrics from products
       totalViews = publishedProducts.reduce((sum, p) => sum + p.views, 0);
       totalAddedToCart = publishedProducts.reduce((sum, p) => sum + p.addedToCart, 0);
       totalSalesAmount = publishedProducts.reduce((sum, p) => sum + p.revenue, 0);
-      totalOrdersCount = publishedProducts.reduce((sum, p) => sum + p.sales, 0);
+      totalOrdersCount = productSoldSum;
+      totalSoldUnits = productSoldSum;
       totalFavorites = publishedProducts.reduce((sum, p) => sum + p.favorites, 0);
       totalAbandoned = publishedProducts.reduce((sum, p) => sum + p.cartAbandoned, 0);
+      momChange = undefined;
+      thisMonth = undefined;
+      lastMonth = undefined;
     }
 
     // Calculate rates from the chosen totals (consistent source)
@@ -119,11 +153,15 @@ export default function MarketplacePerformance({
       totalAddedToCart,
       totalSalesAmount,
       totalOrdersCount,
+      totalSoldUnits,
       totalFavorites,
       totalAbandoned,
       conversionRate,
       cartConversionRate,
       abandonmentRate,
+      momChange,
+      thisMonth,
+      lastMonth,
     };
   }, [publishedProducts, apiOverallMetrics]);
 
@@ -155,97 +193,185 @@ export default function MarketplacePerformance({
     setCurrentPage((prev) => Math.min(prev + 1, totalPages));
   };
 
+  const funnelSteps = useMemo(() => {
+    const views = overallMetrics.totalViews;
+    const cart = overallMetrics.totalAddedToCart;
+    const favourites = overallMetrics.totalFavorites;
+    const sold = overallMetrics.totalSoldUnits;
+    const baseline = Math.max(views, cart, favourites, sold, 1);
+    const mom = overallMetrics.momChange;
+    const thisMonth = overallMetrics.thisMonth;
+    const lastMonth = overallMetrics.lastMonth;
+
+    const steps = [
+      {
+        key: 'views' as const,
+        label: tPerformance('journeyViews'),
+        value: views,
+        fill: '#f4c4b0',
+        momPct: mom?.views ?? null,
+        thisMonthValue: thisMonth?.views,
+        lastMonthValue: lastMonth?.views,
+      },
+      {
+        key: 'cart' as const,
+        label: tPerformance('journeyCart'),
+        value: cart,
+        fill: '#f05a28',
+        momPct: mom?.cart ?? null,
+        thisMonthValue: thisMonth?.cart,
+        lastMonthValue: lastMonth?.cart,
+      },
+      {
+        key: 'favourites' as const,
+        label: tPerformance('journeyFavorites'),
+        value: favourites,
+        fill: '#f05a28',
+        momPct: mom?.favorites ?? null,
+        thisMonthValue: thisMonth?.favorites,
+        lastMonthValue: lastMonth?.favorites,
+      },
+      {
+        key: 'sold' as const,
+        label: tPerformance('journeySold'),
+        value: sold,
+        fill: '#f05a28',
+        momPct: mom?.sold ?? null,
+        thisMonthValue: thisMonth?.sold,
+        lastMonthValue: lastMonth?.sold,
+      },
+    ];
+
+    return steps.map((step) => ({
+      ...step,
+      heightPct: Math.max(10, Math.min(100, (step.value / baseline) * 100)),
+    }));
+  }, [overallMetrics, tPerformance]);
+
   return (
     <div className="space-y-3">
-      {/* Overall Metrics Cards */}
-      <div className="grid grid-cols-1 gap-3 @3xl/main:grid-cols-2 @5xl/main:grid-cols-3">
-        <div className="bg-white rounded-lg border border-[#e6e6e6] p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-gray-600">{tPerformance('totalSales')}</span>
-            <DollarSign className="w-4 h-4 text-green-500" />
+      {/* Stats (3) + Funnel (5) */}
+      <div className="grid grid-cols-1 gap-3 @5xl/main:grid-cols-8">
+        <div className="flex min-w-0 flex-col gap-3 @5xl/main:col-span-3">
+          <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm text-gray-600">{tPerformance('totalSales')}</span>
+              <DollarSign className="h-4 w-4 text-green-500" />
+            </div>
+            <p className="text-2xl font-bold text-gray-900">
+              {formatCurrency(overallMetrics.totalSalesAmount, userCurrency)}
+            </p>
+            <p className="mt-1 text-xs text-gray-500">
+              {tShared('ordersCount', { count: overallMetrics.totalOrdersCount })}
+            </p>
           </div>
-          <p className="text-2xl font-bold text-gray-900">
-            {formatCurrency(overallMetrics.totalSalesAmount, userCurrency)}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            {tShared('ordersCount', { count: overallMetrics.totalOrdersCount })}
-          </p>
+
+          <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm text-gray-600">{tPerformance('totalViews')}</span>
+              <Eye className="h-4 w-4 text-[#0a61d7]" />
+            </div>
+            <p className="text-2xl font-bold text-gray-900">
+              {overallMetrics.totalViews.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-gray-500">{tPerformance('productPageViews')}</p>
+          </div>
+
+          <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm text-gray-600">{tPerformance('conversionRate')}</span>
+              <TrendingUp className="h-4 w-4 text-[#0a61d7]" />
+            </div>
+            <p className="text-2xl font-bold text-gray-900">
+              {overallMetrics.conversionRate.toFixed(1)}%
+            </p>
+            <p className="mt-1 text-xs text-gray-500">
+              {tShared('conversionFromViews', {
+                orders: overallMetrics.totalOrdersCount,
+                views: overallMetrics.totalViews.toLocaleString(),
+              })}
+            </p>
+          </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-[#e6e6e6] p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-gray-600">{tPerformance('totalViews')}</span>
-            <Eye className="w-4 h-4 text-blue-500" />
-          </div>
-          <p className="text-2xl font-bold text-gray-900">
-            {overallMetrics.totalViews.toLocaleString()}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            {tPerformance('productPageViews')}
-          </p>
-        </div>
-
-        <div className="bg-white rounded-lg border border-[#e6e6e6] p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-gray-600">{tPerformance('conversionRate')}</span>
-            <TrendingUp className="w-4 h-4 text-purple-500" />
-          </div>
-          <p className="text-2xl font-bold text-gray-900">
-            {overallMetrics.conversionRate.toFixed(1)}%
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            {tShared('conversionFromViews', {
-              orders: overallMetrics.totalOrdersCount,
-              views: overallMetrics.totalViews.toLocaleString(),
+        <div className="min-w-0 overflow-visible rounded-lg border border-[#e6e6e6] bg-white p-4 @5xl/main:col-span-5">
+          <h3 className="mb-4 text-lg font-semibold text-gray-900">
+            {tPerformance('customerJourney')}
+          </h3>
+          <div className="flex h-[280px] items-end gap-2 px-1 sm:gap-3">
+            {funnelSteps.map((step) => {
+              const momPct = step.momPct;
+              const momUp = momPct != null && momPct >= 0;
+              const na = tCommon('notAvailable');
+              const thisPart =
+                typeof step.thisMonthValue === 'number'
+                  ? step.thisMonthValue.toLocaleString()
+                  : null;
+              const lastPart =
+                typeof step.lastMonthValue === 'number'
+                  ? step.lastMonthValue.toLocaleString()
+                  : null;
+              const comparisonText =
+                thisPart != null || lastPart != null
+                  ? `${thisPart ?? na} ${tCommon('thisMonth')} ${tCommon('monthComparisonVs')} ${lastPart ?? na} ${tCommon('vsLastMonth')}`
+                  : null;
+              return (
+                <div
+                  key={step.key}
+                  className="group/funnel relative flex min-w-0 flex-1 flex-col items-center outline-none"
+                  tabIndex={comparisonText ? 0 : undefined}
+                >
+                  <div className="relative flex h-[240px] w-full flex-col justify-end">
+                    {momPct != null && (
+                      <div
+                        className={`absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1 whitespace-nowrap rounded-full border border-[#e6e6e6] bg-white px-2.5 py-1 text-xs font-semibold shadow-sm ${
+                          momUp ? 'text-green-600' : 'text-red-600'
+                        }`}
+                      >
+                        {momUp ? '↑' : '↓'}{' '}
+                        {tPerformance('funnelDropOff', { percent: Math.abs(momPct).toFixed(1) })}
+                      </div>
+                    )}
+                    {comparisonText ? (
+                      <div
+                        role="tooltip"
+                        className="pointer-events-none absolute bottom-[calc(100%+0.35rem)] left-1/2 z-50 hidden min-w-[12rem] max-w-[18rem] -translate-x-1/2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-left text-xs font-medium leading-snug text-gray-700 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.35)] group-hover/funnel:block group-focus-within/funnel:block"
+                      >
+                        {comparisonText}
+                      </div>
+                    ) : null}
+                    <div
+                      className="relative flex h-full w-full cursor-default items-end overflow-hidden rounded-t-2xl"
+                      style={{
+                        backgroundImage:
+                          'repeating-linear-gradient(-45deg, #f3f4f6 0, #f3f4f6 1px, transparent 1px, transparent 6px)',
+                        backgroundColor: '#fafafa',
+                      }}
+                    >
+                      <div
+                        className="flex w-full items-end justify-center rounded-t-2xl px-2 pb-3 pt-4 transition-opacity group-hover/funnel:opacity-95"
+                        style={{
+                          height: `${step.heightPct}%`,
+                          backgroundColor: step.fill,
+                          minHeight: step.value > 0 ? '2.75rem' : '1rem',
+                        }}
+                      >
+                        <span
+                          className={`text-center text-sm font-bold leading-tight ${
+                            step.key === 'views' ? 'text-gray-800' : 'text-white'
+                          }`}
+                        >
+                          {step.value.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="mt-2.5 text-center text-xs font-medium text-gray-700">
+                    {step.label}
+                  </span>
+                </div>
+              );
             })}
-          </p>
-        </div>
-      </div>
-
-      {/* Funnel Visualization - bar width capped at 100% to prevent overflow */}
-      <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 min-w-0 overflow-hidden">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">{tPerformance('customerJourney')}</h3>
-        <div className="space-y-3">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium text-gray-900">{tPerformance('journeyViews')}</span>
-                <span className="text-sm font-semibold text-gray-900">{overallMetrics.totalViews.toLocaleString()}</span>
-              </div>
-              <div className="w-full min-w-0 bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div className="bg-blue-500 h-3 rounded-full max-w-full" style={{ width: '100%' }} />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium text-gray-900">{tPerformance('journeyAddedToCart')}</span>
-                <span className="text-sm font-semibold text-gray-900">{overallMetrics.totalAddedToCart.toLocaleString()}</span>
-              </div>
-              <div className="w-full min-w-0 bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div 
-                  className="bg-purple-500 h-3 rounded-full max-w-full"
-                  style={{ width: `${Math.min(100, overallMetrics.totalViews > 0 ? (overallMetrics.totalAddedToCart / overallMetrics.totalViews) * 100 : 0)}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium text-gray-900">{tPerformance('journeyPurchases')}</span>
-                <span className="text-sm font-semibold text-gray-900">{overallMetrics.totalOrdersCount.toLocaleString()}</span>
-              </div>
-              <div className="w-full min-w-0 bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div 
-                  className="bg-green-500 h-3 rounded-full max-w-full"
-                  style={{ width: `${Math.min(100, overallMetrics.totalViews > 0 ? (overallMetrics.totalOrdersCount / overallMetrics.totalViews) * 100 : 0)}%` }}
-                />
-              </div>
-            </div>
           </div>
         </div>
       </div>

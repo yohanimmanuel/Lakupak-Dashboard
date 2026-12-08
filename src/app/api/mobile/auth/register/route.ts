@@ -288,9 +288,14 @@ export async function POST(req: NextRequest) {
       tv: user.tokenVersion ?? 0,
     }, '30d');
 
+    const { ensureUserStorefrontSlug } = await import('@/lib/marketplace/storefrontSlug');
+    const storefrontSlug = await ensureUserStorefrontSlug(invitingDistributor.id);
+
     return NextResponse.json({
       token,
       membershipAccess: membership.access,
+      storefrontSlug: storefrontSlug || null,
+      distributorId: invitingDistributor.id,
       user: {
         id: user.id,
         name: user.name || 'User',

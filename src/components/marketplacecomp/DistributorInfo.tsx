@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Store, Truck, Package, Clock, Settings, Users } from 'lucide-react';
-import { generateSlug } from '@/utils/slugUtils';
+import { buildDistributorStorefrontUrl } from '@/lib/marketplace/storefrontUrl';
 import { useMarketplaceTranslations } from '@/hooks/useMarketplaceTranslations';
 
 interface Product {
@@ -29,6 +29,8 @@ export interface DistributorInfoProps {
   products?: Product[];
   buyersCount?: number;
   followersCount?: number;
+  /** Dashboard user id — used with company name for the public storefront URL. */
+  distributorUserId?: number | null;
 }
 
 const SHIPPING_OPTION_KEYS = [
@@ -43,6 +45,7 @@ export default function DistributorInfo({
   products = [],
   buyersCount = 0,
   followersCount = 0,
+  distributorUserId = null,
 }: DistributorInfoProps) {
   const { tDistributor, tShared, translateShippingOption } = useMarketplaceTranslations();
 
@@ -51,7 +54,36 @@ export default function DistributorInfo({
   const distributorPhone = company?.businessPhone || tShared('notSet');
   const distributorEmail = company?.businessEmail || tShared('notSet');
 
-  const distributorSlug = generateSlug(distributorName);
+  const [storefrontSlug, setStorefrontSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof distributorUserId !== 'number' || distributorUserId <= 0) {
+      setStorefrontSlug(null);
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/user/marketplace-storefront-slug', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { slug?: string | null } | null) => {
+        if (!cancelled) setStorefrontSlug(data?.slug ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setStorefrontSlug(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [distributorUserId]);
+
+  const marketplaceUrl = useMemo(() => {
+    if (storefrontSlug || company?.name) {
+      return buildDistributorStorefrontUrl({
+        slug: storefrontSlug,
+        companyName: company?.name,
+      });
+    }
+    return null;
+  }, [storefrontSlug, company?.name]);
 
   const buyersLabel = useMemo(() => `${buyersCount}`, [buyersCount]);
   const followersLabel = useMemo(() => `${followersCount}`, [followersCount]);
@@ -123,9 +155,18 @@ export default function DistributorInfo({
               </div>
               <div>
                 <p className="text-xs text-gray-600 mb-1">{tDistributor('marketplaceUrl')}</p>
-                <p className="text-sm font-semibold text-[#0a61d7]">
-                  laku.marketplace/{distributorSlug || 'your-distributor'}
-                </p>
+                {marketplaceUrl ? (
+                  <a
+                    href={marketplaceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-sm font-semibold text-[#0a61d7] hover:underline"
+                  >
+                    {marketplaceUrl}
+                  </a>
+                ) : (
+                  <p className="text-sm font-semibold text-gray-500">{tShared('notSet')}</p>
+                )}
               </div>
               <div>
                 <p className="text-xs text-gray-600 mb-1">{tDistributor('contactPhone')}</p>

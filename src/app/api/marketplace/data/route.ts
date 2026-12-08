@@ -86,6 +86,11 @@ export async function GET(request: NextRequest) {
     const since = new Date();
     since.setDate(since.getDate() - timeRangeDays[timeRange]);
 
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+
     // 4b. Parse and validate pagination parameters
     const parsedPage = parseInt(searchParams.get('page') || '1', 10);
     const parsedLimit = parseInt(searchParams.get('limit') || '1000', 10);
@@ -102,8 +107,22 @@ export async function GET(request: NextRequest) {
       select: { productId: true },
     }).then((rows) => rows.map((p) => p.productId));
 
+    const emptyProductFilter = ['__none__'];
+    const activityProductFilter =
+      sellerProductIds.length > 0 ? sellerProductIds : emptyProductFilter;
+
     // 6. Fetch all data in parallel (activities filtered by productId = seller's products)
-    const [products, productCount, company, orders, userActivities] = await Promise.all([
+    const [
+      products,
+      productCount,
+      company,
+      orders,
+      userActivities,
+      thisMonthActivities,
+      lastMonthActivities,
+      thisMonthSoldItems,
+      lastMonthSoldItems,
+    ] = await Promise.all([
       // 1. Fetch products with variant options (paginated)
       prisma.product.findMany({
         where: {
@@ -178,6 +197,43 @@ export async function GET(request: NextRequest) {
             },
           })
         : Promise.resolve([]),
+
+      // Calendar this month / last month for funnel MoM badges
+      sellerProductIds.length > 0
+        ? prisma.userActivity.findMany({
+            where: {
+              productId: { in: sellerProductIds },
+              createdAt: { gte: thisMonthStart },
+            },
+            select: { activityType: true },
+          })
+        : Promise.resolve([]),
+      sellerProductIds.length > 0
+        ? prisma.userActivity.findMany({
+            where: {
+              productId: { in: sellerProductIds },
+              createdAt: { gte: lastMonthStart, lte: lastMonthEnd },
+            },
+            select: { activityType: true },
+          })
+        : Promise.resolve([]),
+      prisma.orderItem.findMany({
+        where: {
+          productId: { in: activityProductFilter },
+          order: { userId: parsedUserId, orderDate: { gte: thisMonthStart } },
+        },
+        select: { packageQuantity: true },
+      }),
+      prisma.orderItem.findMany({
+        where: {
+          productId: { in: activityProductFilter },
+          order: {
+            userId: parsedUserId,
+            orderDate: { gte: lastMonthStart, lte: lastMonthEnd },
+          },
+        },
+        select: { packageQuantity: true },
+      }),
     ]);
 
     // Calculate overall metrics
@@ -209,14 +265,11 @@ export async function GET(request: NextRequest) {
     // Added to Cart = adds minus removals, so it decreases when customer removes from cart
     const totalAddedToCart = Math.max(0, totalCartAddedCount - totalCartAbandonedCount);
 
-    // Get all product IDs for fetching order items
-    const productIds = products.map(p => p.productId);
-
-    // Fetch order items within the selected time range (aligned with overall order metrics)
-    const orderItems = productIds.length > 0
+    // Order items for all seller products (totals) — map onto the loaded page below
+    const orderItems = sellerProductIds.length > 0
       ? await prisma.orderItem.findMany({
           where: {
-            productId: { in: productIds },
+            productId: { in: sellerProductIds },
             order: {
               userId: parsedUserId,
               orderDate: { gte: since },
@@ -287,7 +340,7 @@ export async function GET(request: NextRequest) {
       metrics.addedToCart = Math.max(0, metrics.addedToCart - metrics.cartAbandoned);
     });
 
-    // Aggregate order items per product
+    // Aggregate order items per product (sold = package quantity, matches table TERJUAL)
     orderItems.forEach(item => {
       const productId = item.productId;
       if (!productId) return;
@@ -298,9 +351,61 @@ export async function GET(request: NextRequest) {
       const quantity = Number(item.packageQuantity) || 0;
       const pricePerPackage = Number(item.pricePerPackage) || 0;
 
-      metrics.sales++;
+      metrics.sales += quantity;
       metrics.revenue += quantity * pricePerPackage;
     });
+
+    const totalSold = orderItems.reduce(
+      (sum, item) => sum + (Number(item.packageQuantity) || 0),
+      0,
+    );
+
+    const summarizeActivities = (rows: { activityType: string }[]) => {
+      const views = rows.filter((a) => a.activityType === 'viewed').length;
+      const favorites = rows.filter((a) => a.activityType === 'favorite').length;
+      const cartAdded = rows.filter((a) => a.activityType === 'cart_added').length;
+      const cartAbandoned = rows.filter((a) => a.activityType === 'cart_abandoned').length;
+      return {
+        views,
+        favorites,
+        cart: Math.max(0, cartAdded - cartAbandoned),
+      };
+    };
+
+    const thisMonthActivity = summarizeActivities(thisMonthActivities);
+    const lastMonthActivity = summarizeActivities(lastMonthActivities);
+    const thisMonthSold = thisMonthSoldItems.reduce(
+      (sum, item) => sum + (Number(item.packageQuantity) || 0),
+      0,
+    );
+    const lastMonthSold = lastMonthSoldItems.reduce(
+      (sum, item) => sum + (Number(item.packageQuantity) || 0),
+      0,
+    );
+
+    const pctChange = (current: number, previous: number): number | null => {
+      if (previous <= 0) return current > 0 ? 100 : null;
+      return ((current - previous) / previous) * 100;
+    };
+
+    const thisMonth = {
+      views: thisMonthActivity.views,
+      cart: thisMonthActivity.cart,
+      favorites: thisMonthActivity.favorites,
+      sold: thisMonthSold,
+    };
+    const lastMonth = {
+      views: lastMonthActivity.views,
+      cart: lastMonthActivity.cart,
+      favorites: lastMonthActivity.favorites,
+      sold: lastMonthSold,
+    };
+    const momChange = {
+      views: pctChange(thisMonth.views, lastMonth.views),
+      cart: pctChange(thisMonth.cart, lastMonth.cart),
+      favorites: pctChange(thisMonth.favorites, lastMonth.favorites),
+      sold: pctChange(thisMonth.sold, lastMonth.sold),
+    };
 
     // Build final products array with metrics
     const productsWithMetrics = products.map(product => {
@@ -336,11 +441,15 @@ export async function GET(request: NextRequest) {
       overallMetrics: {
         totalSales,
         totalOrders,
+        totalSold,
         totalBuyers,
         totalViews,
         totalFavorites,
         totalAddedToCart,
         cartAbandonedCount: totalCartAbandonedCount,
+        thisMonth,
+        lastMonth,
+        momChange,
       },
       pagination: {
         totalCount: productCount,

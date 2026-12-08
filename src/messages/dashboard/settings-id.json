@@ -177,7 +177,7 @@
     "preferredDeliveryDays": "Hari Pengiriman Preferensi",
     "specialDeliveryInstructions": "Instruksi Pengiriman Khusus",
     "defaultDeliveryLeadTimeDays": "Estimasi waktu pengiriman default (hari)",
-    "generatedStoreUrlDescription": "Ini adalah URL publik toko marketplace Anda, dihasilkan dari nama perusahaan.",
+    "generatedStoreUrlDescription": "Tautan publik storefront marketplace Anda di shop.lakupak.com. Bagikan ke retailer agar mereka dapat membuka katalog Anda.",
     "referralCode": "Kode Referral Marketplace",
     "referralCodeDescription": "Bagikan kode ini ke retailer Anda. Mereka memasukkannya saat daftar atau masuk ke marketplace, dan hanya melihat produk yang Anda izinkan.",
     "referralCodePlaceholder": "contoh: TOKOMAJU-2026",

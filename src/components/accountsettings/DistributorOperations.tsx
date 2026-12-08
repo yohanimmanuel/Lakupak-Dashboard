@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Building2, Upload, X, Edit3, Save, AlertCircle, CheckCircle, MapPin, Phone, Mail, Shield, Clock, Truck, ChevronDown } from 'lucide-react';
 import { useUserStore } from '@/store/userStore';
 import { uploadToCloudinaryDirect } from '@/utils/cloudinaryDirect';
-import { generateSlug } from '@/utils/slugUtils';
+import { buildDistributorStorefrontUrl } from '@/lib/marketplace/storefrontUrl';
 import { useSettingsTranslations } from '@/hooks/useSettingsTranslations';
 import MarketplaceReferralCodeField from './MarketplaceReferralCodeField';
 
@@ -137,6 +137,7 @@ export default function DistributorOperations() {
   });
 
   const referralCodeRef = useRef('');
+  const [storefrontSlug, setStorefrontSlug] = useState<string | null>(null);
 
   const [originalData, setOriginalData] = useState<CompanyProfileData>({
     companyName: '',
@@ -170,6 +171,30 @@ export default function DistributorOperations() {
   // Dropdown states
   const [showIndustryDropdown, setShowIndustryDropdown] = useState(false);
   const [showCompanySizeDropdown, setShowCompanySizeDropdown] = useState(false);
+
+  const marketplaceStoreUrl = useMemo(
+    () =>
+      buildDistributorStorefrontUrl({
+        slug: storefrontSlug,
+        companyName: formData.companyName,
+      }),
+    [storefrontSlug, formData.companyName],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/user/marketplace-storefront-slug', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { slug?: string | null } | null) => {
+        if (!cancelled) setStorefrontSlug(data?.slug ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setStorefrontSlug(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, formData.companyName]);
 
   useEffect(() => {
     if (user) {
@@ -828,9 +853,20 @@ export default function DistributorOperations() {
               <p className="text-[11px] text-gray-500 mb-2">
                 {tDistributor('generatedStoreUrlDescription')}
               </p>
-              <div className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg bg-gray-50 text-[#0a61d7] font-semibold break-all">
-                {tDistributor('storeUrlPrefix')}{generateSlug(formData.companyName || tDistributor('storeUrlFallbackName')) || tDistributor('storeUrlFallbackSlug')}
-              </div>
+              {storefrontSlug || formData.companyName.trim() ? (
+                <a
+                  href={marketplaceStoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block w-full break-all rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:underline"
+                >
+                  {marketplaceStoreUrl}
+                </a>
+              ) : (
+                <div className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-500">
+                  {tDistributor('storeUrlFallbackSlug')}
+                </div>
+              )}
             </div>
 
             <MarketplaceReferralCodeField

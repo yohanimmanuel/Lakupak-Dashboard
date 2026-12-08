@@ -62,11 +62,16 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      const { ensureUserStorefrontSlug } = await import('@/lib/marketplace/storefrontSlug');
+      const storefrontSlug = await ensureUserStorefrontSlug(salesLogin.agent.distributorId);
+
       return NextResponse.json(
         {
           token: salesLogin.token,
           actor: 'sales',
           membershipAccess: 'active',
+          storefrontSlug: storefrontSlug || null,
+          distributorId: salesLogin.agent.distributorId,
           user: salesLogin.user,
           salesAgent: salesLogin.agent,
           buyers: salesLogin.buyers,

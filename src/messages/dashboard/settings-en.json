@@ -177,7 +177,7 @@
     "preferredDeliveryDays": "Preferred Delivery Days",
     "specialDeliveryInstructions": "Special Delivery Instructions",
     "defaultDeliveryLeadTimeDays": "Default delivery lead time (days)",
-    "generatedStoreUrlDescription": "This is the public URL of your marketplace store, generated from your company name.",
+    "generatedStoreUrlDescription": "Public link to your marketplace storefront on shop.lakupak.com. Share it with retailers so they can open your catalogue.",
     "referralCode": "Marketplace Referral Code",
     "referralCodeDescription": "Share this code with your retailers. They enter it when signing up or logging in to the marketplace, and only see your authorised products.",
     "referralCodePlaceholder": "e.g. TOKOMAJU-2026",
