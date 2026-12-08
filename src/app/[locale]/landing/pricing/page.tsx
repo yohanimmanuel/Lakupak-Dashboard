@@ -14,7 +14,6 @@ import {
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
-import { DistributionHeroBackground } from '../DistributionHeroBackground';
 import { usePagePerformanceTracking, createTrackConversion, createErrorBoundary } from '@/utils/landing-enhancements';
 import {
   ANNUAL_SAVINGS_PERCENT,
@@ -149,7 +148,6 @@ export default function PricingPage() {
         <section className="relative overflow-hidden pb-16 sm:pb-20 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
           <AuthDecorativeBackground variant="dotted" />
           <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[390px] overflow-hidden sm:h-[450px]">
-            <DistributionHeroBackground variant="pricing" />
           </div>
 
           <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
