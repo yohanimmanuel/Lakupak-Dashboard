@@ -131,6 +131,7 @@
   },
   "cards": {
     "totalProducts": "Total Produk",
+    "totalSkus": "Total SKU",
     "publishedProducts": "Produk Dipublikasikan",
     "productsWithOffers": "Produk dengan Penawaran",
     "lowStockAlert": "Anda memiliki {count} produk dengan stok menipis",

@@ -1,8 +1,9 @@
 'use client';
 import React from "react";
-import { Package, CheckCircle, AlertTriangle, XCircle, X, Gift } from "lucide-react";
+import { Package, CheckCircle, AlertTriangle, XCircle, X, Gift, Barcode } from "lucide-react";
 import { Product } from "@/types/product";
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
+import { countActiveProductSkus } from '@/utils/productSkuCount';
 import {
   STAT_ICON_BG_BLUE,
   STAT_ICON_BG_GREEN,
@@ -20,6 +21,7 @@ export default function ProductCards({ products = [] }: ProductCardsProps) {
   const [dismissedOutOfStock, setDismissedOutOfStock] = React.useState(false);
 
   const totalProducts = products.length;
+  const totalSkus = countActiveProductSkus(products);
   const activeProducts = products.filter(product => product.status === 'Published').length;
   const lowStockAlerts = products.filter(product => {
     const legacyVariants = (product as unknown as { legacyVariants?: Array<{ stockQuantity?: number; lowStockThreshold?: number }> })
@@ -64,6 +66,12 @@ export default function ProductCards({ products = [] }: ProductCardsProps) {
       color: STAT_ICON_BG_GREEN,
     },
     {
+      label: tCards('totalSkus'),
+      value: totalSkus,
+      icon: <Barcode className={`w-6 h-6 ${STAT_ICON_BLUE}`} />,
+      color: STAT_ICON_BG_BLUE,
+    },
+    {
       label: tCards('productsWithOffers'),
       value: productsWithOffers,
       icon: <Gift className={`w-6 h-6 ${STAT_ICON_BLUE}`} />,
@@ -73,7 +81,7 @@ export default function ProductCards({ products = [] }: ProductCardsProps) {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-4">
-      <div className="grid grid-cols-1 gap-3 @3xl/main:grid-cols-2 @5xl/main:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @3xl/main:grid-cols-2 @5xl/main:grid-cols-4">
         {stats.map((stat) => (
           <div
             key={stat.label}
