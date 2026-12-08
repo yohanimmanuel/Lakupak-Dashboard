@@ -424,14 +424,16 @@ export function SupplyChainSection() {
               }`}
             >
               <AuthDecorativeBackground variant="dotted" />
-              <Image
-                src={CHAIN_IMAGES[active]}
-                alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
-                fill
-                priority
-                sizes={active === 3 ? '(min-width: 640px) 154px, 100vw' : '(min-width: 640px) 400px, 100vw'}
-                className={active === 3 ? 'object-contain p-2 mix-blend-multiply' : 'object-contain p-3 mix-blend-multiply'}
-              />
+              <div className="absolute inset-2 overflow-hidden rounded-lg bg-white shadow-sm sm:inset-2.5">
+                <Image
+                  src={CHAIN_IMAGES[active]}
+                  alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
+                  fill
+                  priority
+                  sizes={active === 3 ? '(min-width: 640px) 154px, 100vw' : '(min-width: 640px) 400px, 100vw'}
+                  className={active === 3 ? 'object-contain p-2' : 'object-contain p-3'}
+                />
+              </div>
             </div>
             <div key={`stage-copy-${active}`} className="min-w-0 flex-1 animate-fade-in">
               <p className="text-xs font-semibold tracking-[0.18em] text-[#0a61d7]">
