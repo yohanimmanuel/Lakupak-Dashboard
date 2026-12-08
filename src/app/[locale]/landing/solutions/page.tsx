@@ -60,7 +60,7 @@ export default function SolutionsPage() {
       <div className="min-h-screen bg-white text-gray-900">
         {/* Hero — full-bleed under navbar */}
         <section className="relative overflow-hidden pb-16 sm:pb-20 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
-          <AuthDecorativeBackground variant="light" />
+          <AuthDecorativeBackground variant="dotted" />
           <DistributionHeroBackground variant="solutions" />
 
           <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
