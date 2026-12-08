@@ -31,7 +31,7 @@ const BUYER_FIELD =
   /\b(segment|segmen|subchannel|sub[\s-]?channel|main[\s-]?channel|saluran|channel|retail(?:er)?\s*gt|retail(?:er)?\s*mt|business\s*type|tipe\s*bisnis)\b/i;
 const BUYER_NOUN = /\b(buyer|buyers|pembeli|client|klien)\b/i;
 const ANALYZE =
-  /\b(analy[sz]e|analisis|analisa|insight|performance|performa|trend|tren|margin|revenue|pendapatan|omzet|sales\s+mix|top\s+product|berapa|how\s+many|ringkas|summary|ringkasan|compare|banding(?:kan)?|growth|pertumbuhan|slow(?:\s*moving)?|bestseller|terlaris|unpaid|belum\s*bayar|outstanding|pipeline|forecast|proyeksi|why|kenapa|mengapa|recommend|rekomendasi|saran|opportunity|peluang|risk|risiko|healthy|sehat|lemah|weak|strong|kuat)\b/i;
+  /\b(analy[sz]e|analisis|analisa|insight|performance|performa|trend|tren|margin|revenue|pendapatan|omzet|sku(?:s)?|variants?|varian|sales\s+mix|top\s+product|berapa|how\s+many|ringkas|summary|ringkasan|compare|banding(?:kan)?|growth|pertumbuhan|slow(?:\s*moving)?|bestseller|terlaris|unpaid|belum\s*bayar|outstanding|pipeline|forecast|proyeksi|why|kenapa|mengapa|recommend|rekomendasi|saran|opportunity|peluang|risk|risiko|healthy|sehat|lemah|weak|strong|kuat)\b/i;
 
 function lastUserBlob(message: string, history: AssistantHistoryRow[]): string {
   const prior = history
