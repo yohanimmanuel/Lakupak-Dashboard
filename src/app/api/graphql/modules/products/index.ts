@@ -161,7 +161,7 @@ export const productsTypeDefs = /* GraphQL */ `
     supplier: String!
     status: String!
     merchandisingCategorySlug: String
-    catalogName: String
+    itemCategory: String
     stockUnit: String
     stockLevels: [JSONObject!]
     sellingPriceUnit: String
@@ -378,7 +378,7 @@ export const productsTypeDefs = /* GraphQL */ `
     productType: String!
     brand: String!
     supplier: String
-    catalogName: String
+    itemCategory: String
     currency: String
   }
 
@@ -400,7 +400,7 @@ export const productsTypeDefs = /* GraphQL */ `
       supplier: String
       status: String
     merchandisingCategorySlug: String
-    catalogName: String
+    itemCategory: String
     stockUnit: String
       stockLevels: [JSONObject!]
       sellingPriceUnit: String
@@ -426,7 +426,7 @@ export const productsTypeDefs = /* GraphQL */ `
       supplier: String
       status: String
     merchandisingCategorySlug: String
-    catalogName: String
+    itemCategory: String
     stockUnit: String
       stockLevels: [JSONObject!]
       sellingPriceUnit: String
@@ -631,7 +631,7 @@ export const mapProduct = (
     supplier: product.supplier,
     status: product.status,
     merchandisingCategorySlug: (product as { merchandisingCategorySlug?: string | null }).merchandisingCategorySlug ?? null,
-    catalogName: product.catalogName ?? null,
+    itemCategory: product.itemCategory ?? null,
     stockUnit: (product as { stockUnit?: string | null }).stockUnit ?? 'Pieces',
     // Prisma returns JsonValue here, not the domain StockLevel[] type.
     // Normalize at the boundary so legacy/malformed JSON cannot leak to clients.
@@ -921,7 +921,7 @@ const buildProductData = ({
   supplier,
   status,
   merchandisingCategorySlug,
-  catalogName,
+  itemCategory,
   stockUnit,
   stockLevels,
   sellingPriceUnit,
@@ -941,7 +941,7 @@ const buildProductData = ({
   supplier?: string | null;
   status?: string | null;
   merchandisingCategorySlug?: string | null;
-  catalogName?: string | null;
+  itemCategory?: string | null;
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   sellingPriceUnit?: string | null;
@@ -966,7 +966,7 @@ const buildProductData = ({
     status: finalStatus,
     marketplaceStatus: finalMarketplaceStatus,
     merchandisingCategorySlug: normalizeMerchandisingCategorySlug(merchandisingCategorySlug),
-    catalogName: catalogName?.trim() || '',
+    itemCategory: itemCategory?.trim() || '',
     // VariantOption.stockQuantity and lowStockThreshold are always absolute piece counts.
     stockUnit: 'Pieces',
     stockLevels: toPrismaStockLevelsJson(stockLevels),
@@ -1195,7 +1195,7 @@ export const createProduct = async (args: {
   supplier?: string | null;
   status?: string | null;
   merchandisingCategorySlug?: string | null;
-  catalogName?: string | null;
+  itemCategory?: string | null;
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   sellingPriceUnit?: string | null;
@@ -1238,7 +1238,7 @@ export const createProduct = async (args: {
     supplier = '',
     status = 'Draft',
     merchandisingCategorySlug,
-    catalogName,
+    itemCategory,
     stockUnit,
     stockLevels,
     sellingPriceUnit = 'Pieces',
@@ -1291,7 +1291,7 @@ export const createProduct = async (args: {
     supplier,
     status,
     merchandisingCategorySlug,
-    catalogName,
+    itemCategory,
     stockUnit,
     stockLevels: effectiveStockLevels,
     sellingPriceUnit,
@@ -1419,7 +1419,7 @@ type BulkDraftProductInput = {
   productType: string;
   brand: string;
   supplier?: string | null;
-  catalogName?: string | null;
+  itemCategory?: string | null;
   currency?: string | null;
 };
 
@@ -1499,7 +1499,7 @@ export const updateProduct = async (args: {
   supplier?: string | null;
   status?: string | null;
   merchandisingCategorySlug?: string | null;
-  catalogName?: string | null;
+  itemCategory?: string | null;
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   sellingPriceUnit?: string | null;
@@ -1543,7 +1543,7 @@ export const updateProduct = async (args: {
     supplier,
     status,
     merchandisingCategorySlug,
-    catalogName,
+    itemCategory,
     stockUnit,
     stockLevels,
     sellingPriceUnit,
@@ -1659,7 +1659,7 @@ export const updateProduct = async (args: {
       String(merchandisingCategorySlug),
     );
   }
-  if (catalogName !== undefined) cleanUpdateData.catalogName = String(catalogName);
+  if (itemCategory !== undefined) cleanUpdateData.itemCategory = String(itemCategory);
   if (sellingPriceUnit !== undefined) cleanUpdateData.sellingPriceUnit = normalizePriceAnchorUnit(sellingPriceUnit, effectiveStockLevels);
   else if (stockLevels !== undefined) cleanUpdateData.sellingPriceUnit = normalizePriceAnchorUnit(productBeforeUpdate.sellingPriceUnit, effectiveStockLevels);
   if (purchasePriceUnit !== undefined) cleanUpdateData.purchasePriceUnit = normalizePriceAnchorUnit(purchasePriceUnit, effectiveStockLevels);

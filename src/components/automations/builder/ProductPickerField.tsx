@@ -30,7 +30,7 @@ const PRODUCTS_QUERY = `
         brand
         supplier
         status
-        catalogName
+        itemCategory
         images
         halalCertified
         bpomApproved

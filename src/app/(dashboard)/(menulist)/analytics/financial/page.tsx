@@ -59,7 +59,7 @@ const FINANCIAL_ANALYTICS_PAGE_QUERY = `
         brand
         supplier
         status
-        catalogName
+        itemCategory
         images
         stockQuantity
         lowStockThreshold

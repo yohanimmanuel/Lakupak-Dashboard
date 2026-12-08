@@ -63,7 +63,7 @@ export async function buildDistributorAgentContext(userId: number): Promise<stri
         description: true,
         productType: true,
         merchandisingCategorySlug: true,
-        catalogName: true,
+        itemCategory: true,
         marketplaceStatus: true,
         status: true,
         bpomApproved: true,
@@ -209,7 +209,7 @@ export async function buildDistributorAgentContext(userId: number): Promise<stri
         description: p.description,
         productType: p.productType,
         merchandisingCategorySlug: p.merchandisingCategorySlug,
-        catalogName: p.catalogName,
+        itemCategory: p.itemCategory,
         assurance: {
           bpomApproved: p.bpomApproved ?? false,
           halalCertified: p.halalCertified ?? false,

@@ -64,7 +64,7 @@ describe('marketplace orders after membership revoke', () => {
         brand: 'TestBrand',
         supplier: 'TestSupplier',
         status: 'Published',
-        catalogName: 'Default',
+        itemCategory: 'Default',
         images: [],
         marketplaceStatus: 'Published',
         userId: distributor.id,

@@ -13,7 +13,7 @@ export const isFormDataEqual = (a: ProductFormData, b: ProductFormData): boolean
     a.brand === b.brand &&
     a.supplier === b.supplier &&
     a.status === b.status &&
-    a.catalogName === b.catalogName &&
+    a.itemCategory === b.itemCategory &&
     a.stockUnit === b.stockUnit &&
     JSON.stringify(a.stockLevels) === JSON.stringify(b.stockLevels) &&
     a.sellingPriceUnit === b.sellingPriceUnit &&

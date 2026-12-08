@@ -99,7 +99,7 @@ function salvageCreateProductFromAssistant(raw: string): ProductFormFill | null 
     productType: quotedField(raw, 'productType'),
     brand: quotedField(raw, 'brand'),
     supplier: quotedField(raw, 'supplier'),
-    catalogName: quotedField(raw, 'catalogName'),
+    itemCategory: quotedField(raw, 'itemCategory') || quotedField(raw, 'catalogName'),
     description: quotedField(raw, 'description'),
     variants: options.length ? [{ variantType: quotedField(raw, 'variantType') || 'Flavor', options }] : [],
     stockLevels: [],
@@ -169,7 +169,7 @@ function firstJsonObject(text: string): unknown {
 }
 
 /**
- * Fills description, supplier, brand, category, catalog name, and public variants
+ * Fills description, supplier, brand, category, item category, and public variants
  * when the user did not provide them. Values they already typed are kept.
  */
 export async function enrichProductFill(
@@ -187,7 +187,7 @@ export async function enrichProductFill(
     (!fill.supplier && !skipSupplier) ||
     (!fill.brand && !skipBrand) ||
     (!fill.productType && !skipCategory) ||
-    (!fill.catalogName && !skipDescription) ||
+    (!fill.itemCategory && !skipDescription) ||
     (fill.variants.length === 0 && !skipVariants);
   if (!needsLookup) return fill;
 
@@ -203,7 +203,7 @@ export async function enrichProductFill(
           role: 'system',
           content: [
             'Look up this consumer product and return one JSON object only.',
-            'Prefill public facts the distributor may not know: description, brand, supplier (the manufacturer or brand owner), catalogName, productType, and common variants.',
+            'Prefill public facts the distributor may not know: description, brand, supplier (the manufacturer or brand owner), itemCategory, productType, and common variants.',
             'description is 2 to 4 factual sentences in ' + (locale === 'id' ? 'Indonesian' : 'English') + '. No prices.',
             'productType must be one of: ' + categories + '.',
             'variants is an array of {variantType, options}. Use the common public options. Do not invent prices, SKU, or stock.',
@@ -232,7 +232,7 @@ export async function enrichProductFill(
       brand: fill.brand || (skipBrand ? '' : lookedUp.brand),
       supplier: fill.supplier || (skipSupplier ? '' : lookedUp.supplier),
       productType: fill.productType || (skipCategory ? '' : lookedUp.productType),
-      catalogName: fill.catalogName || lookedUp.catalogName || lookedUp.brand,
+      itemCategory: fill.itemCategory || lookedUp.itemCategory || lookedUp.brand,
       halalCertified: /\bhalal\b/i.test(userText) ? fill.halalCertified : lookedUp.halalCertified,
       bpomApproved: /\bbpom\b/i.test(userText) ? fill.bpomApproved : lookedUp.bpomApproved,
       variants,
@@ -407,7 +407,7 @@ function mergeProductFills(base: ProductFormFill, extra: ProductFormFill): Produ
     productType: base.productType || extra.productType,
     brand: base.brand || extra.brand,
     supplier: base.supplier || extra.supplier,
-    catalogName: base.catalogName || extra.catalogName,
+    itemCategory: base.itemCategory || extra.itemCategory,
     variants: base.variants.length ? base.variants : extra.variants,
     combinations: extraHasNumbers ? extra.combinations : base.combinations,
     stockLevels: extra.stockLevels.length ? extra.stockLevels : base.stockLevels,
@@ -565,7 +565,7 @@ export async function resolveDescribedProduct(
     productType: '',
     brand: '',
     supplier: '',
-    catalogName: '',
+    itemCategory: '',
     status: 'Draft' as const,
     existingProductCode: '',
     existingStatus: '' as const,

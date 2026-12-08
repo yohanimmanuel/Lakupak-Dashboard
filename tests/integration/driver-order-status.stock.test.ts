@@ -63,7 +63,7 @@ async function seedShippedOrderWithFleet(opts: {
       brand: 'TestBrand',
       supplier: 'TestSupplier',
       status: 'Published',
-        catalogName: 'Default',
+        itemCategory: 'Default',
       images: [],
       marketplaceStatus: 'Published',
       userId: distributor.id,

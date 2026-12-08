@@ -204,7 +204,7 @@ describe('receipt-only supplier/product relationship (integration)', () => {
       brand: 'Test',
       supplier: supplier.name,
       status: 'Published',
-      catalogName: 'Default',
+      itemCategory: 'Default',
       images: ['https://example.com/receipt-only-widget.jpg'],
       variantOptions: [{
         variantName: 'Default',

@@ -39,7 +39,7 @@ describe('buyer profile after return accept', () => {
         brand: 'Sosro',
         supplier: 'Supplier',
         status: 'Published',
-        catalogName: 'Default',
+        itemCategory: 'Default',
         images: [],
         marketplaceStatus: 'Published',
         userId: distributor.id,

@@ -81,7 +81,7 @@ Field: **Product ID** (otomatis `LKP-`), **Brand**, **Type**, **Product Name**, 
 ### Varian, stok, dan gambar
 
 - **Upload Images:** drag and drop, hingga **10** gambar
-- **Product Settings:** Product Type, **Product Category (by Channel)**, **Catalog Name**
+- **Product Settings:** Product Type, **Product Category (by Channel)**, **Item Category**
 - **Product Variants:** tentukan tipe dan opsi varian (mis. Ukuran: S, M, L)
 - **Variation Lists:** tabel setiap kombinasi dengan **SKU**, harga jual/beli, **MOQ**, **Stock Qty**, **Low Threshold**, dan status per baris
 - **Quick Action: Apply To All** menyalin SKU, harga, MOQ, dan stok ke semua baris

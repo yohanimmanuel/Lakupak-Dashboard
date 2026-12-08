@@ -518,7 +518,7 @@ const CUSTOMER_ANALYTICS_QUERY = `
         brand
         supplier
         status
-        catalogName
+        itemCategory
         images
         variantOptions {
           id

@@ -34,7 +34,7 @@ export default function ViewProductPage() {
               brand
               supplier
               status
-              catalogName
+              itemCategory
               stockUnit
               stockLevels
               sellingPriceUnit

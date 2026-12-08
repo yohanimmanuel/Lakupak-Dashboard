@@ -95,7 +95,7 @@ export default function EditProductPage() {
               brand
               supplier
               status
-              catalogName
+              itemCategory
               stockUnit
               stockLevels
               sellingPriceUnit

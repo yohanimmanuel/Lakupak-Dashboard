@@ -28,7 +28,7 @@ export type ProductFormFill = {
   productType: string;
   brand: string;
   supplier: string;
-  catalogName: string;
+  itemCategory: string;
   status: 'Draft' | 'Published';
   /** Catalog productId when this fill updates a product the distributor already has. */
   existingProductCode: string;
@@ -194,7 +194,7 @@ export function sanitizeProductFill(fill: ProductFormFill): ProductFormFill {
     productType: clip(fill.productType, 80),
     brand: clip(fill.brand, 120),
     supplier: clip(fill.supplier, 120),
-    catalogName: clip(fill.catalogName, 120),
+    itemCategory: clip(fill.itemCategory, 120),
     status,
     existingProductCode: clip(fill.existingProductCode, 64),
     existingStatus,
@@ -250,7 +250,7 @@ export function productFillFromJson(value: unknown): ProductFormFill | null {
     productType: clip(row.productType ?? row.category, 80),
     brand: clip(row.brand, 120),
     supplier: clip(row.supplier, 120),
-    catalogName: clip(row.catalogName, 120),
+    itemCategory: clip(row.itemCategory ?? row.catalogName, 120),
     status: row.status === 'Published' ? 'Published' : 'Draft',
     existingProductCode: '',
     existingStatus: '',

@@ -96,7 +96,7 @@ export interface Product {
   supplier: string;
   status: 'Draft' | 'Published';
   merchandisingCategorySlug?: string;
-  catalogName: string;
+  itemCategory: string;
   images: string[];
   // Product assurance
   halalCertified?: boolean;
@@ -179,7 +179,7 @@ export interface ProductImportRow {
   'Selling Price': string;
   'Status': string;
   'Product Category': string;
-  'Catalog Name': string;
+  'Item Category': string;
   'Discount': string;
   'Discount Type': string;
 }
@@ -199,7 +199,7 @@ export interface ProductFormData {
   supplier: string;
   status: 'Draft' | 'Published';
   merchandisingCategorySlug?: string;
-  catalogName: string;
+  itemCategory: string;
   images: string[];
   /** Flexible package equivalents. Pieces is compulsory and always has ratio 1. */
   stockLevels: StockLevel[];

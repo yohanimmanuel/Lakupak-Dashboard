@@ -90,7 +90,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     brand: product?.brand || '',
     supplier: product?.supplier || '',
     status: product?.status || 'Draft',
-    catalogName: product?.catalogName || '',
+    itemCategory: product?.itemCategory || '',
     stockUnit: 'Pieces',
     stockLevels: normalizeStockLevels(product?.stockLevels),
     sellingPriceUnit: product?.sellingPriceUnit || 'Pieces',
@@ -399,7 +399,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         brand: product.brand || '',
         supplier: product.supplier || '',
         status: product.status || 'Draft',
-        catalogName: product.catalogName || '',
+        itemCategory: product.itemCategory || '',
         stockUnit: 'Pieces',
         stockLevels: normalizeStockLevels(product.stockLevels),
         sellingPriceUnit: product.sellingPriceUnit || 'Pieces',
@@ -453,7 +453,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         brand: product?.brand || '',
         supplier: product?.supplier || '',
         status: product?.status || 'Draft',
-        catalogName: product?.catalogName || '',
+        itemCategory: product?.itemCategory || '',
         stockUnit: 'Pieces',
         stockLevels: normalizeStockLevels(product?.stockLevels),
         sellingPriceUnit: product?.sellingPriceUnit || 'Pieces',
@@ -1403,7 +1403,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           $brand: String!
           $supplier: String
           $status: String
-          $catalogName: String
+          $itemCategory: String
           $stockUnit: String
           $stockLevels: [JSONObject!]
           $sellingPriceUnit: String
@@ -1426,7 +1426,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
             brand: $brand
             supplier: $supplier
             status: $status
-            catalogName: $catalogName
+            itemCategory: $itemCategory
             stockUnit: $stockUnit
             stockLevels: $stockLevels
             sellingPriceUnit: $sellingPriceUnit
@@ -1458,7 +1458,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           $brand: String
           $supplier: String
           $status: String
-          $catalogName: String
+          $itemCategory: String
           $stockUnit: String
           $stockLevels: [JSONObject!]
           $sellingPriceUnit: String
@@ -1482,7 +1482,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
             brand: $brand
             supplier: $supplier
             status: $status
-            catalogName: $catalogName
+            itemCategory: $itemCategory
             stockUnit: $stockUnit
             stockLevels: $stockLevels
             sellingPriceUnit: $sellingPriceUnit
@@ -1525,9 +1525,9 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           returnPolicyDays: payload.returnPolicyDays || 7,
           currency: user.currency || 'IDR',
         };
-        // Only include catalogName if it exists
-        if (payload.catalogName) {
-          createVariables.catalogName = payload.catalogName;
+        // Only include itemCategory if it exists
+        if (payload.itemCategory) {
+          createVariables.itemCategory = payload.itemCategory;
         }
         // Only include variantDefinitions if provided and not empty
         const variantDefs = payload.variantDefinitions;
@@ -1589,9 +1589,9 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           setSaving(false);
           return;
         }
-        // Include catalogName only if it exists
-        if (payload.catalogName) {
-          updateVariables.catalogName = payload.catalogName;
+        // Include itemCategory only if it exists
+        if (payload.itemCategory) {
+          updateVariables.itemCategory = payload.itemCategory;
         }
         // Always send variant arrays (including empty) so deletions persist in the DB.
         updateVariables.variantDefinitions = Array.isArray(payload.variantDefinitions)

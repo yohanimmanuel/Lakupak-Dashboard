@@ -310,7 +310,7 @@
       "lowStockThreshold": "Ambang Bawah (Opsional)",
       "moq": "MOQ (Pieces, Opsional)",
       "productCategory": "Kategori Produk / Saluran Penjualan (Opsional)",
-      "catalogName": "Kategori Item (Opsional)"
+      "itemCategory": "Kategori Item (Opsional)"
     },
     "productGuideTitle": "Impor data utama produk",
     "productGuideOverview": "Buat draf produk menggunakan informasi tingkat produk saja. SKU varian, harga, jumlah stok, dan pengaturan kemasan dikelola terpisah di Daftar Varian katalog.",
@@ -487,8 +487,8 @@
       "productType": "Jenis Produk",
       "productCategoryByChannel": "Kategori Produk (per Saluran)",
       "productCategoryPlaceholder": "mis., Grosir, Eceran",
-      "catalogName": "Kategori Item",
-      "catalogNamePlaceholder": "mis., Kebutuhan Harian",
+      "itemCategory": "Kategori Item",
+      "itemCategoryPlaceholder": "mis., Kebutuhan Harian",
       "filterHint": "Semua input Jenis Produk akan ditambahkan sebagai filter baru."
     },
     "stockSummary": {

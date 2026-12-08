@@ -117,8 +117,8 @@ export function sanitizeProductData(data: Partial<ProductFormData>): Partial<Pro
   if (typeof data.status === 'string') {
     sanitized.status = data.status.trim() as 'Draft' | 'Published';
   }
-  if (typeof data.catalogName === 'string') {
-    sanitized.catalogName = data.catalogName.trim();
+  if (typeof data.itemCategory === 'string') {
+    sanitized.itemCategory = data.itemCategory.trim();
   }
 
 

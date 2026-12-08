@@ -963,15 +963,15 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-2">
-                    {tCatalog('settings.catalogName')}
+                    {tCatalog('settings.itemCategory')}
                   </label>
                   <input
                     type="text"
-                    value={formData.catalogName}
-                    onChange={(e) => handleInputChange('catalogName', e.target.value)}
+                    value={formData.itemCategory}
+                    onChange={(e) => handleInputChange('itemCategory', e.target.value)}
                     disabled={isViewMode}
                     className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0a61d7] focus:border-transparent disabled:bg-gray-50 text-black"
-                    placeholder={tCatalog('settings.catalogNamePlaceholder')}
+                    placeholder={tCatalog('settings.itemCategoryPlaceholder')}
                   />
                 </div>
                 

@@ -58,7 +58,7 @@ export async function createPublishedColorProduct(opts: {
     brand: 'TestBrand',
     supplier: 'TestSupplier',
     status: 'Published',
-    catalogName: 'Default',
+    itemCategory: 'Default',
     images: ['https://example.com/product.jpg'],
     variantDefinitions: colorVariantDefinitions(colors),
     variantOptions: colorVariantOptionsPayload(colors),

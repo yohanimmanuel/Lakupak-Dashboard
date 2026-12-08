@@ -81,7 +81,7 @@ Fields include **Product ID** (auto `LKP-`), **Brand**, **Type** (category dropd
 ### Variants, stock, and images
 
 - **Upload Images:** drag and drop, up to **10** images (JPG, PNG, GIF, max 5MB each)
-- **Product Settings:** Product Type, **Product Category (by Channel)**, **Catalog Name**
+- **Product Settings:** Product Type, **Product Category (by Channel)**, **Item Category**
 - **Product Variants:** define variant types and options (e.g. Size: S, M, L)
 - **Variation Lists:** table of every combination with **SKU**, **Selling Price**, **Purchase Price**, **MOQ**, **Stock Qty**, **Low Threshold**, and per-row status (**In Stock**, **Low Stock**, **Out of Stock**)
 - **Quick Action: Apply To All** copies applicable prices, MOQ, and stock values across rows; each variant retains its own SKU identity

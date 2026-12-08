@@ -62,7 +62,7 @@ export default function FavouriteProducts({
               brand
               supplier
               status
-              catalogName
+              itemCategory
               images
               variantOptions {
                 id

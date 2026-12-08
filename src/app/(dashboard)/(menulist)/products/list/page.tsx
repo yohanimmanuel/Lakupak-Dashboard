@@ -67,7 +67,7 @@ export default function ProductsListPage() {
           brand
           supplier
           status
-          catalogName
+          itemCategory
           images
           halalCertified
           bpomApproved
@@ -315,7 +315,7 @@ export default function ProductsListPage() {
           productType: product['Product Type'] || '',
           brand: product['Brand'] || '',
           supplier: product['Supplier'] || '',
-          catalogName: product['Catalog Name'] || null,
+          itemCategory: product['Item Category'] || null,
           currency: userCurrency,
         })),
       });
@@ -348,14 +348,14 @@ export default function ProductsListPage() {
 
   const handleExport = () => {
     // Export products data to XLSX
-    const headers = ['Product Name', 'Description', 'Product Type', 'Brand', 'Supplier', 'Catalog Name'];
+    const headers = ['Product Name', 'Description', 'Product Type', 'Brand', 'Supplier', 'Item Category'];
     const rows = products.map((product) => [
       product.name || '',
       product.description || '',
       product.productType || '',
       product.brand || '',
       product.supplier || '',
-      product.catalogName || '',
+      product.itemCategory || '',
     ]);
     
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);

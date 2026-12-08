@@ -310,7 +310,7 @@
       "lowStockThreshold": "Low Stock Threshold (Optional)",
       "moq": "MOQ (Pieces, Optional)",
       "productCategory": "Product Category / Sales Channel (Optional)",
-      "catalogName": "Item Category (Optional)"
+      "itemCategory": "Item Category (Optional)"
     },
     "productGuideTitle": "Product master import",
     "productGuideOverview": "Create draft product records using product-level information only. Variant SKUs, prices, stock quantities and package settings are managed separately in the Product Catalog's Variant List.",
@@ -487,8 +487,8 @@
       "productType": "Product Type",
       "productCategoryByChannel": "Product Category (by Channel)",
       "productCategoryPlaceholder": "e.g., Wholesale, Retail",
-      "catalogName": "Item Category",
-      "catalogNamePlaceholder": "e.g., Daily Essentials",
+      "itemCategory": "Item Category",
+      "itemCategoryPlaceholder": "e.g., Daily Essentials",
       "filterHint": "All Product Types input will be added as a new filter."
     },
     "stockSummary": {

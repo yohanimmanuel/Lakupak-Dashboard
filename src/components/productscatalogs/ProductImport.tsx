@@ -18,7 +18,7 @@ const productFields = [
   { key: 'Product Type', slug: 'productType' },
   { key: 'Brand', slug: 'brand' },
   { key: 'Supplier', slug: 'supplier' },
-  { key: 'Item Category', slug: 'catalogName' },
+  { key: 'Item Category', slug: 'itemCategory' },
 ];
 
 const productSynonyms: { [key: string]: string[] } = {
@@ -27,7 +27,13 @@ const productSynonyms: { [key: string]: string[] } = {
   'Product Type': ['category', 'kategori', 'jenis', 'type', 'product type'],
   'Brand': ['brand', 'merek', 'brand name'],
   'Supplier': ['supplier', 'vendor', 'pemasok', 'supplier name'],
-  'Catalog Name': ['catalog name', 'nama katalog'],
+  'Item Category': [
+    'item category',
+    'kategori item',
+    'catalog name',
+    'nama katalog',
+    'catalog',
+  ],
 };
 
 function generateProductId() {

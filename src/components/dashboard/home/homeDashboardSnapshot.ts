@@ -91,7 +91,7 @@ export const DASHBOARD_SNAPSHOT_QUERY = `
         brand
         supplier
         status
-        catalogName
+        itemCategory
         images
         halalCertified
         bpomApproved
@@ -522,7 +522,7 @@ export function normalizeProduct(raw: Record<string, unknown>): Product | null {
     brand: parseString(raw.brand, '—'),
     supplier: parseString(raw.supplier, '—'),
     status: normalizedStatus,
-    catalogName: parseString(raw.catalogName, 'Default'),
+    itemCategory: parseString(raw.itemCategory, 'Default'),
     images: Array.isArray(raw.images)
       ? raw.images.filter((img): img is string => typeof img === 'string')
       : [],
