@@ -289,33 +289,22 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       }
       // Load combinations — catalog sellingPrice is the source of truth (offers do not rewrite it)
       const loadedCombinations: Combination[] = product.variantOptions.map((option: VariantOption): Combination => {
-        // Draft imports persist blank prices as 0; show them empty so edits match manual drafts.
-        const blankIfZero = (raw: unknown) => {
-          const scaled = scaleAnchoredPrice(
-            raw,
-            1,
-            getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.purchasePriceUnit),
-            userCurrency,
-          );
-          const parsed = Number(scaled);
-          return scaled !== '' && Number.isFinite(parsed) && parsed <= 0 ? '' : scaled;
-        };
-        const blankIfZeroSelling = (raw: unknown) => {
-          const scaled = scaleAnchoredPrice(
-            raw,
-            1,
-            getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit),
-            userCurrency,
-          );
-          const parsed = Number(scaled);
-          return scaled !== '' && Number.isFinite(parsed) && parsed <= 0 ? '' : scaled;
-        };
         const base: Combination = {
           id: `combination-${option.id}`,
           variantName: option.variantName,
           sku: option.sku || '',
-          purchasePrice: blankIfZero(option.purchasePrice),
-          sellingPrice: blankIfZeroSelling(option.sellingPrice),
+          purchasePrice: scaleAnchoredPrice(
+            option.purchasePrice,
+            1,
+            getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.purchasePriceUnit),
+            userCurrency,
+          ),
+          sellingPrice: scaleAnchoredPrice(
+            option.sellingPrice,
+            1,
+            getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit),
+            userCurrency,
+          ),
           moq: option.moq,
           moqByStockLevel: option.moqByStockLevel ?? {},
           segmentPrices: scaleSegmentPrices(option.segmentPrices, 1, getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit), userCurrency),
@@ -1356,11 +1345,6 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       const serializeComboPrice = (raw: unknown, anchorUnit: string): string => {
         const text = String(raw ?? '').trim();
         if (!text && status !== 'Published') return '';
-        // Keep draft placeholders blank instead of re-saving DB zeros that block updates.
-        if (status !== 'Published') {
-          const parsed = Number(text.replace(/,/g, ''));
-          if (Number.isFinite(parsed) && parsed <= 0) return '';
-        }
         return priceToPieceValue(text, getPriceAnchorPieces(formData.stockLevels, anchorUnit), priceCurrency);
       };
       // Submit the new variant structure

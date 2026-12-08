@@ -88,8 +88,8 @@ export function isFiniteNonNegativeNumber(value: unknown): boolean {
 }
 
 /**
- * Prices must be parseable, finite, and greater than zero (empty / "abc" / 0 / negatives rejected),
- * matching getProductCompletion and the publishMarketplaceProduct mutation.
+ * Prices must be parseable, finite, and non-negative (empty / "abc" / negatives rejected).
+ * Zero is allowed for both selling and purchase price.
  */
 export function isCompleteCombination(combo: Combination, currencyCode?: string): boolean {
   const purchaseRaw = String(combo.purchasePrice ?? '').trim();
@@ -101,9 +101,9 @@ export function isCompleteCombination(combo: Combination, currencyCode?: string)
 
   return (
     Number.isFinite(purchase) &&
-    purchase > 0 &&
+    purchase >= 0 &&
     Number.isFinite(selling) &&
-    selling > 0 &&
+    selling >= 0 &&
     isFiniteNonNegativeNumber(combo.stockQuantity) &&
     isFiniteNonNegativeNumber(combo.lowStockThreshold)
   );

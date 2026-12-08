@@ -98,13 +98,11 @@ function assertProductPayload(input: {
         option.sellingPrice === undefined || option.sellingPrice === null
           ? ''
           : String(option.sellingPrice).trim();
-      // Empty strings and stored 0s (from draft import placeholders) count as unset.
-      const purchase = purchaseRaw === '' ? 0 : persistedVariantPrice(purchaseRaw, input.currency);
-      const selling = sellingRaw === '' ? 0 : persistedVariantPrice(sellingRaw, input.currency);
-      const purchaseUnset = purchaseRaw === '' || purchase <= 0;
-      const sellingUnset = sellingRaw === '' || selling <= 0;
-      if (purchaseUnset && sellingUnset) return false;
-      return purchase > 0 && selling > 0;
+      // Empty is incomplete for publish; explicit 0 is allowed.
+      if (purchaseRaw === '' || sellingRaw === '') return false;
+      const purchase = persistedVariantPrice(purchaseRaw, input.currency);
+      const selling = persistedVariantPrice(sellingRaw, input.currency);
+      return Number.isFinite(purchase) && purchase >= 0 && Number.isFinite(selling) && selling >= 0;
     });
     if (!pricesReady) rejectProductInput('Each variant needs a price and package size.');
   }
@@ -2258,9 +2256,11 @@ const findMarketplacePublishBlocker = (product: MarketplacePublishCandidate): st
     return 'Every product variant must have its own SKU';
   }
 
-  const allVariantsComplete = variantOptions.every(
-    (variant) => parseMoney(variant.purchasePrice) > 0 && parseMoney(variant.sellingPrice) > 0,
-  );
+  const allVariantsComplete = variantOptions.every((variant) => {
+    const purchase = parseMoney(variant.purchasePrice);
+    const selling = parseMoney(variant.sellingPrice);
+    return Number.isFinite(purchase) && purchase >= 0 && Number.isFinite(selling) && selling >= 0;
+  });
   if (!allVariantsComplete) {
     return 'All product variants must have complete pricing (purchase price and selling price)';
   }

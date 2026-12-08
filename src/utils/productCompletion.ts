@@ -55,7 +55,8 @@ export interface CombinationLike {
  * Options for the catalog completion display, shared by the ProductCatalog editor
  * and ProductTable so both report the same percentage and missing fields.
  */
-export const CATALOG_COMPLETION_OPTIONS = { requirePositivePrice: true } as const;
+/** Catalog allows Rp 0 selling/purchase prices; only empty/invalid prices count as incomplete. */
+export const CATALOG_COMPLETION_OPTIONS = { requirePositivePrice: false } as const;
 
 /** Parse a variant price from GraphQL numbers or currency-formatted strings. Empty → null. */
 function resolveVariantPrice(
