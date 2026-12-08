@@ -1,10 +1,22 @@
 'use client';
 import React, { useState } from 'react';
-import { X, FileText, Eye, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import {
+  X,
+  FileText,
+  Eye,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { ProductImportRow, ProductImportResult } from '@/types/product';
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
 import ImportStartPanel, { getDuplicateImportMappingErrors } from '@/components/imports/ImportStartPanel';
+import ImportSelectionCheckbox from '@/components/clientmanagement/ImportSelectionCheckbox';
+
+const PREVIEW_PAGE_SIZE = 10;
 
 type ProductImportProps = {
   open: boolean;
@@ -53,6 +65,8 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
   const [fileHeaders, setFileHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<{ [key: string]: string }>({});
   const [importing, setImporting] = useState(false);
+  const [selectedRowIndices, setSelectedRowIndices] = useState<Set<number>>(new Set());
+  const [previewPage, setPreviewPage] = useState(1);
 
   const getFieldLabel = (slug: string) => tImport(`productFields.${slug}` as Parameters<typeof tImport>[0]);
 
@@ -74,6 +88,24 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
     setMapping({});
     setError('');
     setImporting(false);
+    setSelectedRowIndices(new Set());
+    setPreviewPage(1);
+  };
+
+  const toggleRowSelection = (index: number) => {
+    setSelectedRowIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  const toggleAllRowSelection = () => {
+    setSelectedRowIndices((prev) => {
+      if (prev.size === rows.length) return new Set();
+      return new Set(rows.map((_, index) => index));
+    });
   };
 
   const handleFile = (file?: File) => {
@@ -127,6 +159,8 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
       setFileHeaders(fileHeadersRow);
       setRows(dataRows);
       setMapping(autoMapping);
+      setSelectedRowIndices(new Set());
+      setPreviewPage(1);
       setStep(1);
       } catch { setError('The file could not be read. Check that it is a valid Excel or CSV file.'); }
     };
@@ -161,6 +195,17 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
     });
   };
 
+  const mappedRows = getMappedRows();
+  const selectedMappedRows = mappedRows.filter((_, index) => selectedRowIndices.has(index));
+  const allRowsSelected = rows.length > 0 && selectedRowIndices.size === rows.length;
+  const someRowsSelected = selectedRowIndices.size > 0 && !allRowsSelected;
+  const totalPreviewPages = Math.max(1, Math.ceil(mappedRows.length / PREVIEW_PAGE_SIZE));
+  const safePreviewPage = Math.min(previewPage, totalPreviewPages);
+  const previewFrom = mappedRows.length === 0 ? 0 : (safePreviewPage - 1) * PREVIEW_PAGE_SIZE + 1;
+  const previewTo = Math.min(safePreviewPage * PREVIEW_PAGE_SIZE, mappedRows.length);
+  const pageStartIndex = (safePreviewPage - 1) * PREVIEW_PAGE_SIZE;
+  const pagedPreviewRows = mappedRows.slice(pageStartIndex, pageStartIndex + PREVIEW_PAGE_SIZE);
+
   const validateRows = () => {
     const required = ['Product Name', 'Description', 'Product Type', 'Brand'];
     const mappingErrors = getDuplicateImportMappingErrors(mapping, Object.fromEntries(productFields.map((field) => [field.key, field.slug])));
@@ -181,15 +226,20 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
     const errors = validateRows();
     if (errors.length) { setError(errors.join(' ')); return; }
     setError('');
+    setSelectedRowIndices(new Set(rows.map((_, index) => index)));
+    setPreviewPage(1);
     setStep(2);
   };
 
   const handleImport = async () => {
-    const mappedRows = getMappedRows();
+    if (selectedMappedRows.length === 0) {
+      setError(tImport('importNoneSelected'));
+      return;
+    }
     setImporting(true);
     setError('');
     try {
-      await onImportAction(mappedRows);
+      await onImportAction(selectedMappedRows);
       resetState();
       onCloseAction();
     } catch {
@@ -313,6 +363,8 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
                   setFilename('');
                   setFileHeaders([]);
                   setMapping({});
+                  setSelectedRowIndices(new Set());
+                  setPreviewPage(1);
                 }}
               >
                 {tImport('back')}
@@ -330,15 +382,44 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
         )}
 
         {step === 2 && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             {draftNotice}
-            <div className="flex items-center gap-2 mb-2 text-black">
-              <Eye className="w-4 h-4 text-[#0a61d7]" /> {tImport('previewProducts', { count: rows.length })}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-black">
+              <div className="flex items-center gap-2">
+                <Eye className="w-4 h-4 text-[#0a61d7]" />
+                {tImport('previewRowsSelected', {
+                  selected: selectedRowIndices.size,
+                  total: rows.length,
+                })}
+              </div>
+              <div className="flex items-center gap-2">
+                <ImportSelectionCheckbox
+                  checked={allRowsSelected}
+                  indeterminate={someRowsSelected}
+                  onToggle={toggleAllRowSelection}
+                  ariaLabel={allRowsSelected ? tImport('deselectAll') : tImport('selectAll')}
+                />
+                <button
+                  type="button"
+                  className="text-sm text-gray-700 font-medium hover:text-black"
+                  onClick={toggleAllRowSelection}
+                >
+                  {allRowsSelected ? tImport('deselectAll') : tImport('selectAll')}
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto rounded-lg border border-[#e6e6e6]">
               <table className="min-w-full text-xs font-medium text-left bg-white">
                 <thead>
                   <tr className="text-gray-500 bg-gray-100 whitespace-nowrap">
+                    <th className="py-2 px-3 font-medium uppercase w-12">
+                      <ImportSelectionCheckbox
+                        checked={allRowsSelected}
+                        indeterminate={someRowsSelected}
+                        onToggle={toggleAllRowSelection}
+                        ariaLabel={allRowsSelected ? tImport('deselectAll') : tImport('selectAll')}
+                      />
+                    </th>
                     {productFields.map((f) => (
                       <th key={f.key} className="py-2 px-3 font-medium uppercase">
                         {getFieldLabel(f.slug)}
@@ -347,17 +428,69 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
                   </tr>
                 </thead>
                 <tbody>
-                  {getMappedRows().map((row, idx) => (
-                    <tr key={idx} className="whitespace-nowrap text-black">
-                      {productFields.map((f) => (
-                        <td key={f.key} className="py-2 px-3">
-                          {String(row[f.key as keyof ProductImportRow] ?? '')}
+                  {pagedPreviewRows.map((row, idx) => {
+                    const absoluteIndex = pageStartIndex + idx;
+                    const isSelected = selectedRowIndices.has(absoluteIndex);
+                    return (
+                      <tr
+                        key={`${safePreviewPage}-${absoluteIndex}`}
+                        onClick={() => toggleRowSelection(absoluteIndex)}
+                        className={`whitespace-nowrap text-black cursor-pointer ${
+                          isSelected ? 'hover:bg-blue-50/40' : 'opacity-50 bg-gray-50 hover:bg-gray-100'
+                        }`}
+                      >
+                        <td className="py-2 px-3">
+                          <ImportSelectionCheckbox
+                            checked={isSelected}
+                            onToggle={() => toggleRowSelection(absoluteIndex)}
+                            ariaLabel={tImport('selectRow', { index: absoluteIndex + 1 })}
+                          />
                         </td>
-                      ))}
-                    </tr>
-                  ))}
+                        {productFields.map((f) => (
+                          <td key={f.key} className="py-2 px-3">
+                            {String(row[f.key as keyof ProductImportRow] ?? '')}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p className="text-gray-600">
+                {tImport('previewShowing', {
+                  from: previewFrom,
+                  to: previewTo,
+                  total: mappedRows.length,
+                })}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="p-2 rounded-lg border border-[#e6e6e6] hover:bg-gray-50 disabled:opacity-50"
+                  onClick={() => setPreviewPage((p) => Math.max(1, Math.min(p, totalPreviewPages) - 1))}
+                  disabled={safePreviewPage <= 1 || importing}
+                  aria-label={tImport('previousPage')}
+                >
+                  <ChevronLeft className="w-4 h-4 text-gray-600" />
+                </button>
+                <span className="min-w-[7rem] text-center text-gray-700 font-medium">
+                  {tImport('previewPage', {
+                    page: safePreviewPage,
+                    totalPages: totalPreviewPages,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  className="p-2 rounded-lg border border-[#e6e6e6] hover:bg-gray-50 disabled:opacity-50"
+                  onClick={() => setPreviewPage((p) => Math.min(totalPreviewPages, Math.max(1, p) + 1))}
+                  disabled={safePreviewPage >= totalPreviewPages || importing}
+                  aria-label={tImport('nextPage')}
+                >
+                  <ChevronRight className="w-4 h-4 text-gray-600" />
+                </button>
+              </div>
             </div>
             {error && (
               <div className="flex items-center gap-2 text-red-500 text-sm">
@@ -375,17 +508,18 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
               </button>
               <button
                 type="button"
-                className="px-4 py-2 rounded-lg bg-[#0a61d7] text-white font-semibold hover:bg-[#084ba6] flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="min-w-[220px] justify-center px-4 py-2 rounded-lg bg-[#0a61d7] text-white font-semibold hover:bg-[#084ba6] flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-[#0a61d7]"
                 onClick={handleImport}
-                disabled={importing}
+                disabled={importing || selectedRowIndices.size === 0}
               >
                 {importing ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> {tImport('importing')}
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" /> {tImport('importing')}
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" /> {tImport('importButton')}
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />{' '}
+                    {tImport('importButtonSelected', { count: selectedRowIndices.size })}
                   </>
                 )}
               </button>
