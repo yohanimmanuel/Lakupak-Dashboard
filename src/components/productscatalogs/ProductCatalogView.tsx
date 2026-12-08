@@ -1323,6 +1323,8 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
               isViewMode={isViewMode}
               isOfferConnected={isOfferConnected}
               showSummary
+              allowBaseRename
+              explicitRatioLabels
               onAddStockLevel={addStockLevel}
               onUpdateStockLevel={updateStockLevel}
               onRatioDraftChange={(index, value) => {
