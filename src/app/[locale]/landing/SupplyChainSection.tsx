@@ -7,7 +7,7 @@ import { Reveal } from './Reveal';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 
 const VB_W = 1200;
-const VB_H = 430;
+const VB_H = 380;
 const CHAIN = [1, 2, 3, 4, 5] as const;
 
 const CHAIN_IMAGES = [
@@ -389,7 +389,7 @@ export function SupplyChainSection() {
                     style={{
                       left: `${(stop.x / VB_W) * 100}%`,
                       top: above
-                        ? `${((stop.y - 52) / VB_H) * 100}%`
+                        ? `${((stop.y - 24) / VB_H) * 100}%`
                         : `${((stop.y + 16) / VB_H) * 100}%`,
                       transform: above ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
                     }}
@@ -413,7 +413,7 @@ export function SupplyChainSection() {
           </div>
         </div>
 
-        <div className="mx-auto mt-4 w-full max-w-4xl">
+        <div className="mx-auto mt-2 w-full max-w-4xl">
           <div className="flex min-h-[320px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-6">
             <div
               key={active}
@@ -424,14 +424,16 @@ export function SupplyChainSection() {
               }`}
             >
               <AuthDecorativeBackground variant="dotted" />
-              <Image
-                src={CHAIN_IMAGES[active]}
-                alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
-                fill
-                priority
-                sizes={active === 3 ? '(min-width: 640px) 154px, 100vw' : '(min-width: 640px) 400px, 100vw'}
-                className={active === 3 ? 'object-contain p-2 mix-blend-multiply' : 'object-contain p-3 mix-blend-multiply'}
-              />
+              <div className="absolute inset-2 overflow-hidden rounded-lg bg-white shadow-sm sm:inset-2.5">
+                <Image
+                  src={CHAIN_IMAGES[active]}
+                  alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
+                  fill
+                  priority
+                  sizes={active === 3 ? '(min-width: 640px) 154px, 100vw' : '(min-width: 640px) 400px, 100vw'}
+                  className={active === 3 ? 'object-contain p-2' : 'object-contain p-3'}
+                />
+              </div>
             </div>
             <div key={`stage-copy-${active}`} className="min-w-0 flex-1 animate-fade-in">
               <p className="text-xs font-semibold tracking-[0.18em] text-[#0a61d7]">
