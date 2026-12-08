@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Reveal } from './Reveal';
+import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 
 const VB_W = 1200;
 const VB_H = 430;
@@ -388,7 +389,7 @@ export function SupplyChainSection() {
                     style={{
                       left: `${(stop.x / VB_W) * 100}%`,
                       top: above
-                        ? `${((stop.y - 92) / VB_H) * 100}%`
+                        ? `${((stop.y - 52) / VB_H) * 100}%`
                         : `${((stop.y + 16) / VB_H) * 100}%`,
                       transform: above ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
                     }}
@@ -421,11 +422,8 @@ export function SupplyChainSection() {
                   ? 'h-[260px] w-full sm:h-[280px] sm:w-[154px]'
                   : 'h-[190px] w-full sm:h-[250px] sm:w-[44%]'
               }`}
-              style={{
-                backgroundImage: 'radial-gradient(rgba(10,97,215,0.16) 1px, transparent 1px)',
-                backgroundSize: '18px 18px',
-              }}
             >
+              <AuthDecorativeBackground variant="dotted" />
               <Image
                 src={CHAIN_IMAGES[active]}
                 alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
