@@ -22,6 +22,10 @@ type StockLevelConversionProps = {
   isViewMode?: boolean;
   isOfferConnected?: boolean;
   showSummary?: boolean;
+  /** Import preparation allows a custom label for the one-piece base level. */
+  allowBaseRename?: boolean;
+  /** Label conversion ratios as units of the previous stock level per current level. */
+  explicitRatioLabels?: boolean;
   title?: string;
   description?: string;
   onAddStockLevel(): void;
@@ -44,6 +48,8 @@ export default function StockLevelConversion({
   isViewMode = false,
   isOfferConnected = false,
   showSummary = true,
+  allowBaseRename = false,
+  explicitRatioLabels = false,
   title,
   description,
   onAddStockLevel,
@@ -123,7 +129,7 @@ export default function StockLevelConversion({
                 <input
                   type="text"
                   value={level.name}
-                  disabled={index === 0 || isViewMode || isOfferConnected}
+                  disabled={(index === 0 && !allowBaseRename) || isViewMode || isOfferConnected}
                   onChange={(event) => onUpdateStockLevel(index, { name: event.target.value })}
                   className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-2 text-xs text-black disabled:bg-gray-100"
                   placeholder={tCatalog('variants.stockLevelPlaceholder')}
@@ -132,8 +138,10 @@ export default function StockLevelConversion({
               <div className="w-28 shrink-0">
                 <label className="mb-1 block text-[11px] font-medium text-gray-600">
                   {index === 0
-                    ? tCatalog('variants.piecesPerUnit')
-                    : tCatalog('variants.stockRatioLabel', {
+                    ? (allowBaseRename ? `${level.name || 'Base'} per base unit` : tCatalog('variants.piecesPerUnit'))
+                    : explicitRatioLabels
+                      ? `${levels[index - 1]?.name || 'Base'} per ${level.name || 'stock level'}`
+                      : tCatalog('variants.stockRatioLabel', {
                         previous: levels[index - 1]?.name || 'previous level',
                         current: level.name || 'new level',
                       })}

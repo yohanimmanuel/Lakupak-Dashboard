@@ -90,6 +90,8 @@ export default function ImportVariantModal({
           isViewMode={false}
           isOfferConnected={isOfferConnected}
           showSummary={false}
+          allowBaseRename
+          explicitRatioLabels
           title={tCatalog('variants.stockLevelsTitle')}
           description={tCatalog('variants.stockLevelsHint')}
           onAddStockLevel={onAddStockLevel}
