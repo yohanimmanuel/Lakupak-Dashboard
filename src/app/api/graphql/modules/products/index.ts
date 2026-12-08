@@ -52,6 +52,20 @@ function assertProductPayload(input: {
   textMode: 'required' | 'present';
   publishing: boolean;
 }) {
+  // Draft saves must stay permissive so distributors can park incomplete products
+  // (imported rows, image-only edits, unfinished variants) without being blocked.
+  if (!input.publishing) {
+    if (input.images !== undefined) {
+      const imageError = productImagesError(input.images);
+      if (imageError) rejectProductInput(imageError);
+    }
+    if (input.returnPolicyDays !== undefined && input.returnPolicyDays !== null) {
+      const daysError = productReturnDaysError(input.returnPolicyDays);
+      if (daysError) rejectProductInput(daysError);
+    }
+    return;
+  }
+
   const textError = productTextFieldsError(
     {
       name: input.name,
@@ -73,26 +87,27 @@ function assertProductPayload(input: {
   }
   const options = input.variantOptions ?? [];
   if (options.length === 0) {
-    if (input.publishing) rejectProductInput('Variation list is required.');
+    rejectProductInput('Variation list is required.');
   } else {
     const pricesReady = options.every((option) => {
-      const purchaseMissing =
-        option.purchasePrice === undefined ||
-        option.purchasePrice === null ||
-        String(option.purchasePrice).trim() === '';
-      const sellingMissing =
-        option.sellingPrice === undefined ||
-        option.sellingPrice === null ||
-        String(option.sellingPrice).trim() === '';
-      // Draft may omit prices; publish (or partially filled rows) must be complete.
-      if (purchaseMissing && sellingMissing) return !input.publishing;
-      const purchase = persistedVariantPrice(option.purchasePrice, input.currency);
-      const selling = persistedVariantPrice(option.sellingPrice, input.currency);
+      const purchaseRaw =
+        option.purchasePrice === undefined || option.purchasePrice === null
+          ? ''
+          : String(option.purchasePrice).trim();
+      const sellingRaw =
+        option.sellingPrice === undefined || option.sellingPrice === null
+          ? ''
+          : String(option.sellingPrice).trim();
+      // Empty strings and stored 0s (from draft import placeholders) count as unset.
+      const purchase = purchaseRaw === '' ? 0 : persistedVariantPrice(purchaseRaw, input.currency);
+      const selling = sellingRaw === '' ? 0 : persistedVariantPrice(sellingRaw, input.currency);
+      const purchaseUnset = purchaseRaw === '' || purchase <= 0;
+      const sellingUnset = sellingRaw === '' || selling <= 0;
+      if (purchaseUnset && sellingUnset) return false;
       return purchase > 0 && selling > 0;
     });
     if (!pricesReady) rejectProductInput('Each variant needs a price and package size.');
   }
-  if (!input.publishing) return;
   if (options.some((option) => !String(option.sku ?? '').trim())) {
     rejectProductInput('Every product variant must have its own SKU before publishing.');
   }
@@ -1257,6 +1272,7 @@ export const createProduct = async (args: {
   validatePriceAnchorUnit(sellingPriceUnit, effectiveStockLevels, 'Selling price unit');
   validatePriceAnchorUnit(purchasePriceUnit, effectiveStockLevels, 'Purchase price unit');
 
+  const publishing = (status || 'Draft') === 'Published';
   assertProductPayload({
     name,
     description,
@@ -1269,8 +1285,8 @@ export const createProduct = async (args: {
     status,
     variantOptions,
     currency,
-    textMode: 'required',
-    publishing: (status || 'Draft') === 'Published',
+    textMode: publishing ? 'required' : 'present',
+    publishing,
   });
 
   let finalProductId = productId || generateUniqueProductId();
@@ -1429,17 +1445,13 @@ export const bulkCreateDraftProducts = async (args: { userId: number; products: 
   const failed: string[] = [];
   for (const [index, product] of args.products.entries()) {
     try {
-      // Reuse the canonical product validation, variant creation, and ownership rules.
+      // Draft import seeds product fields only — no placeholder Default variant with
+      // zero prices (those 0s blocked later draft edits until prices were completed).
       const created = await createProduct({
         ...product,
         userId: args.userId,
         status: 'Draft',
-        variantOptions: [{
-          variantName: 'Default', attributes: {}, sku: null, purchasePrice: '',
-          sellingPrice: '', originalSellingPrice: null, moq: null,
-          stockQuantity: 0, lowStockThreshold: 0, stockStatus: 'Out of Stock',
-          isDefault: true, isActive: true,
-        }],
+        variantOptions: [],
       }, { deferSideEffects: true });
       successful.push(created.productId);
     } catch {

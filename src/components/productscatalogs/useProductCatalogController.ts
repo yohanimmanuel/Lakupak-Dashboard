@@ -289,12 +289,33 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       }
       // Load combinations — catalog sellingPrice is the source of truth (offers do not rewrite it)
       const loadedCombinations: Combination[] = product.variantOptions.map((option: VariantOption): Combination => {
+        // Draft imports persist blank prices as 0; show them empty so edits match manual drafts.
+        const blankIfZero = (raw: unknown) => {
+          const scaled = scaleAnchoredPrice(
+            raw,
+            1,
+            getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.purchasePriceUnit),
+            userCurrency,
+          );
+          const parsed = Number(scaled);
+          return scaled !== '' && Number.isFinite(parsed) && parsed <= 0 ? '' : scaled;
+        };
+        const blankIfZeroSelling = (raw: unknown) => {
+          const scaled = scaleAnchoredPrice(
+            raw,
+            1,
+            getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit),
+            userCurrency,
+          );
+          const parsed = Number(scaled);
+          return scaled !== '' && Number.isFinite(parsed) && parsed <= 0 ? '' : scaled;
+        };
         const base: Combination = {
           id: `combination-${option.id}`,
           variantName: option.variantName,
           sku: option.sku || '',
-          purchasePrice: scaleAnchoredPrice(option.purchasePrice, 1, getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.purchasePriceUnit), userCurrency),
-          sellingPrice: scaleAnchoredPrice(option.sellingPrice, 1, getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit), userCurrency),
+          purchasePrice: blankIfZero(option.purchasePrice),
+          sellingPrice: blankIfZeroSelling(option.sellingPrice),
           moq: option.moq,
           moqByStockLevel: option.moqByStockLevel ?? {},
           segmentPrices: scaleSegmentPrices(option.segmentPrices, 1, getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit), userCurrency),
@@ -1238,6 +1259,9 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     return combinations.filter(combinationHasDraftData);
   };
   const collectProductErrors = (status: 'Draft' | 'Published') => {
+    // Save Draft never blocks — incomplete catalog rows are expected.
+    if (status === 'Draft') return {};
+
     const errors: Record<string, string> = {};
     for (const field of Object.keys(PRODUCT_REQUIRED_TEXT) as ProductRequiredTextField[]) {
       const code = productRequiredTextError(field, String(formData[field] ?? ''));
@@ -1252,28 +1276,25 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       const stockLevelsError = validateStockLevels(formData.stockLevels);
       if (stockLevelsError) errors.stockLevels = stockLevelsError;
     }
-    // Draft may be incomplete (empty/partial variants). Publish still requires a full matrix.
-    if (status === 'Published') {
-      if (variationMatrix.length === 0) {
-        errors.variants = tCatalog('validation.variationListRequired');
-      } else if (shouldPreserveDraftCombinations(validVariants, combinations)) {
-        // Axis cleared / unresolved drafts — do not publish until the matrix is consistent.
-        errors.variants = tCatalog('validation.variantsRequired');
-      } else if (!variationMatrixCoversOptions(validVariants, variationMatrix)) {
-        errors.variants = tCatalog('validation.variantsRequired');
-      } else if (!variationMatrix.every((combo) => isCompleteCombination(combo, priceCurrency))) {
-        errors.variants = tCatalog('validation.variantsRequired');
-      }
-      if (!formData.images?.length) errors.images = tCatalog('validation.imageRequired');
-      const totalStock = variationMatrix.reduce((sum, combo) => sum + combo.stockQuantity, 0);
-      const stockReady =
-        variationMatrix.every(
-          (combo) =>
-            isFiniteNonNegativeNumber(combo.stockQuantity) &&
-            isFiniteNonNegativeNumber(combo.lowStockThreshold),
-        ) && totalStock > 0;
-      if (!stockReady) errors.stock = tCatalog('validation.stockRequired');
+    if (variationMatrix.length === 0) {
+      errors.variants = tCatalog('validation.variationListRequired');
+    } else if (shouldPreserveDraftCombinations(validVariants, combinations)) {
+      // Axis cleared / unresolved drafts — do not publish until the matrix is consistent.
+      errors.variants = tCatalog('validation.variantsRequired');
+    } else if (!variationMatrixCoversOptions(validVariants, variationMatrix)) {
+      errors.variants = tCatalog('validation.variantsRequired');
+    } else if (!variationMatrix.every((combo) => isCompleteCombination(combo, priceCurrency))) {
+      errors.variants = tCatalog('validation.variantsRequired');
     }
+    if (!formData.images?.length) errors.images = tCatalog('validation.imageRequired');
+    const totalStock = variationMatrix.reduce((sum, combo) => sum + combo.stockQuantity, 0);
+    const stockReady =
+      variationMatrix.every(
+        (combo) =>
+          isFiniteNonNegativeNumber(combo.stockQuantity) &&
+          isFiniteNonNegativeNumber(combo.lowStockThreshold),
+      ) && totalStock > 0;
+    if (!stockReady) errors.stock = tCatalog('validation.stockRequired');
     return errors;
   };
   const productControlClass = (field: string) =>
@@ -1335,6 +1356,11 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       const serializeComboPrice = (raw: unknown, anchorUnit: string): string => {
         const text = String(raw ?? '').trim();
         if (!text && status !== 'Published') return '';
+        // Keep draft placeholders blank instead of re-saving DB zeros that block updates.
+        if (status !== 'Published') {
+          const parsed = Number(text.replace(/,/g, ''));
+          if (Number.isFinite(parsed) && parsed <= 0) return '';
+        }
         return priceToPieceValue(text, getPriceAnchorPieces(formData.stockLevels, anchorUnit), priceCurrency);
       };
       // Submit the new variant structure
