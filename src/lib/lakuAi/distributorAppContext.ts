@@ -1046,7 +1046,7 @@ export async function buildDistributorAppAssistantContext(
     purpose: 'distributor_dashboard_assistant',
     audience: 'logged_in_distributor',
     analysisCapability:
-      'Use analyticsWindows, marketplace, topProducts30d, catalogInsights, offers, and assortment to answer financial, trend, catalog, discount, product-retailer matching, and assortment penetration questions with concrete numbers. For questions asking how many SKUs or variants exist, answer with totals.activeSkus (also catalogInsights.totalSkus); this is the exact count of all active variant records across the distributor's full product catalog, not a sampled count. Distinguish product count from SKU/variant count. Give the full assessment in-chat. Never redirect the user to another page or path.',
+      'Use analyticsWindows, marketplace, topProducts30d, catalogInsights, offers, and assortment to answer financial, trend, catalog, discount, product-retailer matching, and assortment penetration questions with concrete numbers. For questions asking how many SKUs or variants exist, answer with totals.activeSkus (also catalogInsights.totalSkus); this is the exact count of all active variant records across the full distributor product catalog, not a sampled count. Distinguish product count from SKU/variant count. Give the full assessment in-chat. Never redirect the user to another page or path.',
     pricingSemantics: [
       'Judge margins by product type using marginAssessment / marginBenchmark (FMCG F&B typical ~5-10%; beauty/fashion/technology often 15%+; general merchandise 10%+).',
       'pricingMode=discount_already_in_current_price means the current unit price already includes the discount - do not apply the offer percentage/fixed amount again.',
