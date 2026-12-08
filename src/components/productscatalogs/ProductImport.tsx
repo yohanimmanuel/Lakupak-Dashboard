@@ -162,7 +162,7 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
   };
 
   const validateRows = () => {
-    const required = ['Product Name', 'Description', 'Product Type', 'Brand', 'Supplier'];
+    const required = ['Product Name', 'Description', 'Product Type', 'Brand'];
     const mappingErrors = getDuplicateImportMappingErrors(mapping, Object.fromEntries(productFields.map((field) => [field.key, field.slug])));
     if (mappingErrors.length) return mappingErrors;
     const errors: string[] = [];
@@ -247,7 +247,7 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
               { name: tImport('productGuideColumn1Name'), required: true, description: tImport('productGuideColumn1Description') },
               { name: tImport('productGuideColumn2Name'), required: true, description: tImport('productGuideColumn2Description') },
               { name: tImport('productGuideColumn3Name'), required: true, description: tImport('productGuideColumn3Description') },
-              { name: tImport('productGuideColumn4Name'), required: true, description: tImport('productGuideColumn4Description') },
+              { name: tImport('productGuideColumn4Name'), description: tImport('productGuideColumn4Description') },
               { name: tImport('productGuideColumn5Name'), description: tImport('productGuideColumn5Description') },
             ]}
             exampleRows={[

@@ -316,7 +316,7 @@
     "productGuideOverview": "Buat draf produk menggunakan informasi tingkat produk saja. SKU varian, harga, jumlah stok, dan pengaturan kemasan dikelola terpisah di Daftar Varian katalog.",
     "productGuideMatching": "Impor ini membuat produk baru dan tidak mencocokkan atau memperbarui produk yang ada. ID produk dibuat Lakupak. SKU varian, harga, MOQ, dan stok ditambahkan melalui impor varian produk.",
     "productGuideInstruction0": "Gunakan satu baris per produk. Jangan tambahkan baris terpisah untuk varian.",
-    "productGuideInstruction1": "Nama Produk, Deskripsi, Jenis Produk, Merek, dan Pemasok wajib diisi.",
+    "productGuideInstruction1": "Nama Produk, Deskripsi, Jenis Produk, dan Merek wajib diisi.",
     "productGuideInstruction2": "Isi informasi tingkat produk saja. Jangan sertakan SKU varian, harga, stok, atau MOQ.",
     "productGuideInstruction3": "Produk yang diimpor dibuat sebagai Draf. Lengkapi gambar, satuan stok, dan varian di katalog.",
     "productGuideColumn0Name": "Nama Produk",
@@ -328,7 +328,7 @@
     "productGuideColumn3Name": "Merek",
     "productGuideColumn3Description": "Nama merek atau produsen.",
     "productGuideColumn4Name": "Pemasok",
-    "productGuideColumn4Description": "Nama pemasok produk.",
+    "productGuideColumn4Description": "Nama pemasok produk. Boleh dikosongkan dan ditautkan nanti.",
     "productGuideColumn5Name": "Kategori Item",
     "productGuideColumn5Description": "Nama pengelompokan item opsional.",
     "exampleProductHint": "Templat memuat tiga contoh produk. Ganti dengan produk Anda. Jangan menambah SKU varian, harga, atau jumlah stok di file ini."
