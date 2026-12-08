@@ -434,7 +434,35 @@
     },
     "platformMessage": {
       "title": "Unify operations. See clearly. Act with focus.",
-      "subtitle": "Lakupak connects retailer relationships, catalogs, inventory, orders, offers, and sales activities so distributors stop piecing the business together by hand. When operations are connected, commercial visibility improves, sales execution becomes more efficient, order continuity is easier to maintain, and portfolio opportunities become easier to investigate through a private B2B storefront."
+      "subtitle": "Lakupak follows procurement from the manufacturer to the end consumer. Each stop is a handoff the platform keeps connected, so distributors see the chain instead of piecing the business together by hand.",
+      "mapLabel": "End-to-end procurement, from supplier to end consumer",
+      "chain": {
+        "1": {
+          "station": "Supplier / manufacturer",
+          "component": "Products",
+          "desc": "The catalog starts with what you source. Variants, stock, and manufacturer lines stay in one list before anything moves on."
+        },
+        "2": {
+          "station": "Distributor",
+          "component": "Orders",
+          "desc": "Purchasing, payment, and status run in one pipeline, so the distributor's handoff does not live in chats and spreadsheets."
+        },
+        "3": {
+          "station": "Wholesaler",
+          "component": "Offers",
+          "desc": "Each wholesale account keeps its own rate. A percentage, a fixed amount, or Buy X Get Y lands on that buyer's order."
+        },
+        "4": {
+          "station": "Retail",
+          "component": "Marketplace",
+          "desc": "Authorised retailers order from your private storefront, with your pricing, offers, and minimum quantities."
+        },
+        "5": {
+          "station": "End consumer",
+          "component": "Sales",
+          "desc": "Reps carry assigned products and targets into the shop, so the assortment that reaches the shelf is the one you meant to sell."
+        }
+      }
     },
     "features": {
       "selling": {

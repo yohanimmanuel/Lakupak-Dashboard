@@ -434,7 +434,35 @@
     },
     "platformMessage": {
       "title": "Satukan operasional. Lihat dengan jelas. Bertindak dengan fokus.",
-      "subtitle": "Lakupak menghubungkan hubungan retailer, katalog, inventori, pesanan, penawaran, dan aktivitas penjualan agar distributor berhenti merangkai bisnis secara manual. Ketika operasional terhubung, visibilitas komersial meningkat, eksekusi penjualan lebih efisien, kontinuitas pesanan lebih mudah dijaga, dan peluang portofolio lebih mudah diselidiki lewat etalase B2B privat."
+      "subtitle": "Lakupak mengikuti pengadaan dari produsen sampai konsumen akhir. Setiap pemberhentian adalah serah terima yang platform jaga tetap terhubung, agar distributor melihat rantainya, bukan merangkai bisnis secara manual.",
+      "mapLabel": "Pengadaan ujung ke ujung, dari pemasok sampai konsumen akhir",
+      "chain": {
+        "1": {
+          "station": "Pemasok / produsen",
+          "component": "Produk",
+          "desc": "Katalog dimulai dari barang yang Anda ambil. Varian, stok, dan lini produsen tersimpan dalam satu daftar sebelum apa pun bergerak lagi."
+        },
+        "2": {
+          "station": "Distributor",
+          "component": "Pesanan",
+          "desc": "Pembelian, pembayaran, dan status berjalan dalam satu pipeline, sehingga serah terima distributor tidak lagi hidup di chat dan spreadsheet."
+        },
+        "3": {
+          "station": "Grosir",
+          "component": "Penawaran",
+          "desc": "Setiap akun grosir menyimpan tarifnya sendiri. Persentase, nominal tetap, atau Beli X Gratis Y masuk ke pesanan pembeli itu."
+        },
+        "4": {
+          "station": "Ritel",
+          "component": "Marketplace",
+          "desc": "Retailer yang berwenang memesan dari etalase privat Anda, dengan harga, penawaran, dan jumlah minimum pesanan Anda."
+        },
+        "5": {
+          "station": "Konsumen akhir",
+          "component": "Penjualan",
+          "desc": "Sales membawa produk dan target yang ditugaskan ke toko, sehingga ragam barang yang sampai ke rak adalah yang memang ingin Anda jual."
+        }
+      }
     },
     "features": {
       "selling": {

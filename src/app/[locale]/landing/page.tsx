@@ -9,6 +9,7 @@ import { measurePerformance, trackScrollDepth, lazyLoadSection } from '@/utils/p
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 import { FeatureMediaFrame } from './FeatureMediaFrame';
 import { Reveal } from './Reveal';
+import { SupplyChainSection } from './SupplyChainSection';
 
 type SellingTab = 'clients' | 'products' | 'orders';
 type AutomationsTab = 'workflows' | 'triggers' | 'control';
@@ -388,7 +389,7 @@ function SellingSection() {
   const sellingStageClass = 'h-[500px] sm:h-[600px]';
 
   return (
-    <section id="features" className="py-16 sm:py-20 bg-white">
+    <section id="features" className="border-t border-gray-200 bg-white py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
@@ -1460,20 +1461,9 @@ export default function LandingPage() {
           <DistributorLogoMarquee />
         </section>
 
-        <section className="py-16 sm:py-20 bg-white border-t border-b border-gray-200">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="max-w-3xl">
-              <h2 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-gray-900 leading-tight">
-                {t('platformMessage.title')}
-            </h2>
-              <p className="mt-5 text-base sm:text-lg text-gray-600 leading-relaxed max-w-2xl">
-                {t('platformMessage.subtitle')}
-            </p>
-            </Reveal>
-          </div>
-        </section>
-
         <SellingSection />
+
+        <SupplyChainSection />
 
         {/* MVP pause: analytics feature section
         <SplitFeatureSection
