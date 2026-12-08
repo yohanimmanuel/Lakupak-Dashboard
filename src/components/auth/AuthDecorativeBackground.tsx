@@ -1,5 +1,5 @@
 type AuthDecorativeBackgroundProps = {
-  variant?: 'light' | 'blue';
+  variant?: 'light' | 'blue' | 'dotted';
 };
 
 export function AuthDecorativeBackground({ variant = 'light' }: AuthDecorativeBackgroundProps) {
@@ -27,8 +27,8 @@ export function AuthDecorativeBackground({ variant = 'light' }: AuthDecorativeBa
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(rgba(10,97,215,0.17) 1.1px, transparent 1.1px)',
-          backgroundSize: '22px 22px',
+            variant === 'dotted' ? 'radial-gradient(rgba(10,97,215,0.17) 1.1px, transparent 1.1px)' : 'linear-gradient(rgba(10,97,215,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(10,97,215,0.045) 1px, transparent 1px)',
+          backgroundSize: variant === 'dotted' ? '22px 22px' : '28px 28px',
         }}
       />
       <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-[#0a61d7]/[0.08] blur-3xl" />
