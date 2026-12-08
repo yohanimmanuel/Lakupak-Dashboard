@@ -413,13 +413,13 @@ export function SupplyChainSection() {
         </div>
 
         <div className="mx-auto mt-8 w-full max-w-5xl">
-          <div className="flex min-h-[320px] items-center gap-6 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:gap-8 sm:p-6">
+          <div className="flex min-h-[320px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-6">
             <div
               key={active}
               className={`relative shrink-0 overflow-hidden rounded-xl border border-gray-200/70 bg-[#f7f9fc] animate-fade-in ${
                 active === 3
                   ? 'h-[292px] w-[148px] sm:h-[300px] sm:w-[164px]'
-                  : 'h-[220px] w-[48%] sm:h-[260px]'
+                  : 'h-[180px] w-full sm:h-[260px] sm:w-[48%]'
               }`}
             >
               <Image
