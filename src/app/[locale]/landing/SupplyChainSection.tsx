@@ -362,6 +362,34 @@ export function SupplyChainSection() {
 
               </svg>
 
+              <div className="pointer-events-none absolute inset-0 z-10" aria-label="Lakupak workflow previews">
+                {CHAIN.map((n, index) => {
+                  const positions = [
+                    { left: '8%', top: '39%' },
+                    { left: '37%', top: '3%' },
+                    { left: '53%', top: '42%' },
+                    { left: '79%', top: '3%' },
+                    { left: '94%', top: '39%' },
+                  ] as const;
+                  const position = positions[index];
+                  return (
+                    <div
+                      key={n}
+                      className="absolute h-[58px] w-[112px] -translate-x-1/2 overflow-hidden rounded-lg border border-gray-200/90 bg-white/95 p-1 shadow-[0_10px_26px_-14px_rgba(15,23,42,0.28)] sm:h-[68px] sm:w-[136px] sm:rounded-xl sm:p-1.5"
+                      style={{ left: position.left, top: position.top }}
+                    >
+                      <Image
+                        src={CHAIN_IMAGES[index]}
+                        alt={`${t(`platformMessage.chain.${n}.component`)} preview`}
+                        fill
+                        sizes="(min-width: 1024px) 136px, 112px"
+                        className="object-contain p-1"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
               {STOPS.map((stop, index) => {
                 const n = CHAIN[index];
                 const on = index === active;
@@ -435,15 +463,6 @@ export function SupplyChainSection() {
                 <span className={`mt-2 block text-sm leading-relaxed ${on ? 'text-gray-600' : 'text-gray-500'}`}>
                   {t(`platformMessage.chain.${n}.desc`)}
                 </span>
-                <div className="relative mt-4 h-16 w-full overflow-hidden rounded-lg border border-gray-200/80 bg-white/80">
-                  <Image
-                    src={CHAIN_IMAGES[index]}
-                    alt={`${t(`platformMessage.chain.${n}.component`)} preview`}
-                    fill
-                    sizes="(min-width: 1024px) 200px, (min-width: 640px) 40vw, 90vw"
-                    className="object-contain p-1.5"
-                  />
-                </div>
               </button>
             );
           })}
