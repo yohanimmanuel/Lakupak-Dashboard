@@ -362,8 +362,9 @@ export function SupplyChainSection() {
 
               </svg>
 
-              <div className="pointer-events-none absolute inset-0 z-10" aria-label="Lakupak workflow previews">
+              <div className="pointer-events-none absolute inset-0 z-10" aria-label="Active Lakupak workflow preview">
                 {CHAIN.map((n, index) => {
+                  if (index !== active) return null;
                   const positions = [
                     { left: '8%', top: '39%' },
                     { left: '37%', top: '3%' },
@@ -372,18 +373,23 @@ export function SupplyChainSection() {
                     { left: '94%', top: '39%' },
                   ] as const;
                   const position = positions[index];
+                  const isMarketplace = index === 3;
                   return (
                     <div
                       key={n}
-                      className="absolute h-[58px] w-[112px] -translate-x-1/2 overflow-hidden rounded-lg border border-gray-200/90 bg-white/95 p-1 shadow-[0_10px_26px_-14px_rgba(15,23,42,0.28)] sm:h-[68px] sm:w-[136px] sm:rounded-xl sm:p-1.5"
+                      className={`absolute -translate-x-1/2 animate-fade-in overflow-hidden rounded-xl border border-white/90 shadow-[0_14px_34px_-14px_rgba(15,23,42,0.3)] ${
+                        isMarketplace
+                          ? 'h-[172px] w-[104px] sm:h-[194px] sm:w-[118px]'
+                          : 'h-[112px] w-[184px] sm:h-[132px] sm:w-[218px]'
+                      }`}
                       style={{ left: position.left, top: position.top }}
                     >
                       <Image
                         src={CHAIN_IMAGES[index]}
                         alt={`${t(`platformMessage.chain.${n}.component`)} preview`}
                         fill
-                        sizes="(min-width: 1024px) 136px, 112px"
-                        className="object-contain p-1"
+                        sizes={isMarketplace ? '(min-width: 1024px) 118px, 104px' : '(min-width: 1024px) 218px, 184px'}
+                        className={isMarketplace ? 'object-cover object-top' : 'object-cover'}
                       />
                     </div>
                   );
