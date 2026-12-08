@@ -7,7 +7,7 @@ import { Reveal } from './Reveal';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 
 const VB_W = 1200;
-const VB_H = 430;
+const VB_H = 380;
 const CHAIN = [1, 2, 3, 4, 5] as const;
 
 const CHAIN_IMAGES = [
@@ -389,7 +389,7 @@ export function SupplyChainSection() {
                     style={{
                       left: `${(stop.x / VB_W) * 100}%`,
                       top: above
-                        ? `${((stop.y - 52) / VB_H) * 100}%`
+                        ? `${((stop.y - 24) / VB_H) * 100}%`
                         : `${((stop.y + 16) / VB_H) * 100}%`,
                       transform: above ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
                     }}
@@ -413,7 +413,7 @@ export function SupplyChainSection() {
           </div>
         </div>
 
-        <div className="mx-auto mt-4 w-full max-w-4xl">
+        <div className="mx-auto mt-2 w-full max-w-4xl">
           <div className="flex min-h-[320px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-6">
             <div
               key={active}
