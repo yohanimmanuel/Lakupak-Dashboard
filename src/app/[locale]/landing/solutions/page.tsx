@@ -61,7 +61,7 @@ export default function SolutionsPage() {
         <section className="relative overflow-hidden pb-16 sm:pb-20 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
           <AuthDecorativeBackground variant="dotted" />
 
-          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
             <Reveal className="mx-auto max-w-3xl">
               <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-gray-900 leading-tight">
                 {t('hero.title')}
@@ -141,7 +141,7 @@ export default function SolutionsPage() {
 
         {/* Two audiences */}
         <section className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-12 max-w-2xl mx-auto">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('twocol.title')}
@@ -219,7 +219,7 @@ export default function SolutionsPage() {
 
         {/* Steps */}
         <section className="py-16 sm:py-20 bg-[#f7f9fc] border-y border-gray-200">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-12 max-w-2xl mx-auto">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('steps.title')}
@@ -245,7 +245,7 @@ export default function SolutionsPage() {
 
         {/* Testimonials */}
         <section className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-12">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('testimonials.title')}
