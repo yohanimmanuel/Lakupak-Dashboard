@@ -503,6 +503,10 @@
           "title": "Record outcomes",
           "desc": "Capture what was presented and ordered so the next visit starts from evidence, not a blank page."
         },
+        "5": {
+          "title": "Marketplace orders flow into Sales",
+          "desc": "Retailers order through your private Marketplace; each order returns to Dashboard for the sales team to track and follow up."
+        },
         "title": "Sales team that stays organized",
         "subtitle": "Add managers and reps, set favourite products and targets, and keep the people who sell for you in one place.",
         "placeholder": "Sales preview. Replace image"
