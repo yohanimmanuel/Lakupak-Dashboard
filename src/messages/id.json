@@ -503,6 +503,10 @@
           "title": "Catat hasil",
           "desc": "Rekam apa yang dipresentasikan dan dipesan agar kunjungan berikutnya dimulai dari bukti, bukan halaman kosong."
         },
+        "5": {
+          "title": "Pesanan Marketplace terhubung ke Penjualan",
+          "desc": "Retailer memesan melalui Marketplace privat Anda; setiap pesanan masuk ke Dashboard agar tim sales dapat memantau dan menindaklanjutinya."
+        },
         "title": "Tim penjualan yang tetap terorganisir",
         "subtitle": "Tambahkan manager dan sales, atur produk favorit serta target, dan simpan orang yang menjual untuk Anda di satu tempat.",
         "placeholder": "Pratinjau penjualan. Ganti gambar"
