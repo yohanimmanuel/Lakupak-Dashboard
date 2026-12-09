@@ -382,11 +382,8 @@ export default function ProductsListPage() {
         </div>
         {/* Action Buttons - full-width stack when AI panel compresses the page */}
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto" data-tour="products-actions">
-          <button
-            onClick={() => fetchProducts(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-50 @4xl/main:w-auto"
-          >
-            <RefreshCcw className="h-4 w-4" />
+          <button type="button" onClick={() => fetchProducts(true)} disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {tList('refresh')}
           </button>
           <button
