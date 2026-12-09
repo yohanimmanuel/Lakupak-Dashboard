@@ -257,6 +257,10 @@
         "3": {
           "title": "Marketplace orders in Sales",
           "desc": "Retailers order through your private Marketplace. Orders flow into Dashboard so the sales team can track purchases and follow up."
+        },
+        "4": {
+          "title": "Sales Conversion Engine",
+          "desc": "AI analysis connects Sales, Orders, and Clients to show who needs follow-up, why it matters, and the next action to turn demand into orders."
         }
       }
     },
