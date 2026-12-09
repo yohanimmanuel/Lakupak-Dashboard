@@ -43,6 +43,9 @@ export default function ProductsListPage() {
   const [isSlidingIn, setIsSlidingIn] = useState(false);
   const [isSlidingOut, setIsSlidingOut] = useState(false);
   const overlayTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const overlayEnterTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hasLoadedProductsRef = useRef(false);
+  const refreshInFlightRef = useRef(false);
   const suppressSocketRefreshRef = useRef(false);
 
   const withSuppressedAutoRefresh = useCallback(async (action: () => Promise<void>) => {
@@ -119,17 +122,19 @@ export default function ProductsListPage() {
     if (!user?.id) return;
 
     if (!silent) {
-      setLoading(true);
+      if (refreshInFlightRef.current) return;
+      refreshInFlightRef.current = true;
+      if (!hasLoadedProductsRef.current) setLoading(true);
 
+      if (overlayEnterTimeoutRef.current) clearTimeout(overlayEnterTimeoutRef.current);
       if (overlayTimeoutRef.current) {
         clearTimeout(overlayTimeoutRef.current);
       }
 
-      if (products.length > 0) {
-        setIsSlidingOut(false);
-        setIsSlidingIn(true);
-        setOverlayMessage(tList('refreshingOverlay'));
-      }
+      setShowOverlay(false);
+      setIsSlidingOut(false);
+      setIsSlidingIn(true);
+      setOverlayMessage(hasLoadedProductsRef.current ? tList('refreshingOverlay') : tList('loadingOverlay'));
     }
 
     try {
@@ -151,29 +156,30 @@ export default function ProductsListPage() {
 
       const productsData = data.products.nodes;
       setProducts(productsData);
+      hasLoadedProductsRef.current = true;
 
       if (!silent) {
         setOverlayMessage(tList('loadedOverlay', { count: productsData.length }));
       }
     } catch (error) {
       if (!silent) {
-        setProducts([]);
+        // Keep the previously loaded product table visible on a failed refresh.
         setOverlayMessage(tList('errorOverlay'));
       }
     } finally {
       if (!silent) {
         setLoading(false);
 
-        setTimeout(() => {
+        refreshInFlightRef.current = false;
+        overlayEnterTimeoutRef.current = setTimeout(() => {
           setIsSlidingIn(false);
           setShowOverlay(true);
-        }, 1500);
+        }, 300);
 
         overlayTimeoutRef.current = setTimeout(() => {
           setIsSlidingOut(true);
           setShowOverlay(false);
-
-          setTimeout(() => {
+          overlayEnterTimeoutRef.current = setTimeout(() => {
             setIsSlidingOut(false);
           }, 500);
         }, 2500);
@@ -190,9 +196,8 @@ export default function ProductsListPage() {
     
     // Cleanup timeout on unmount
     return () => {
-      if (overlayTimeoutRef.current) {
-        clearTimeout(overlayTimeoutRef.current);
-      }
+      if (overlayTimeoutRef.current) clearTimeout(overlayTimeoutRef.current);
+      if (overlayEnterTimeoutRef.current) clearTimeout(overlayEnterTimeoutRef.current);
     };
   }, [fetchProducts]); // Use fetchProducts instead of user?.id since fetchProducts is properly memoized
 
@@ -369,7 +374,7 @@ export default function ProductsListPage() {
     downloadXLSX(wb, filename);
   };
 
-  if (loading) {
+  if (loading && !hasLoadedProductsRef.current) {
     return <SkeletonTablePage statCards={4} rows={8} />;
   }
 
@@ -429,7 +434,7 @@ export default function ProductsListPage() {
           'translate-x-full opacity-0'
         }`}>
           <div className="flex items-center gap-3">
-            {loading ? (
+            {isSlidingIn && !showOverlay ? (
               <div className="w-5 h-5 border-2 border-[#0a61d7] border-t-transparent rounded-full animate-spin"></div>
             ) : (
               <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
