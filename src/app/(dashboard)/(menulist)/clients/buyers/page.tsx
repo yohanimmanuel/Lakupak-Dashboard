@@ -305,12 +305,9 @@ export default function BuyersPage() {
           <h2 className="mb-2 truncate text-2xl font-bold text-black">{tBuyers('title')}</h2>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-          <button
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 @4xl/main:w-auto"
-            onClick={fetchBuyers}
-            disabled={loading || isSlidingIn}
-          >
-            <RefreshCw className={`h-4 w-4 ${loading || isSlidingIn ? 'animate-spin' : ''}`} /> {tShared('refresh')}
+          <button type="button" onClick={fetchBuyers} disabled={loading || isSlidingIn} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto">
+            <RefreshCw className={`h-4 w-4 ${loading || isSlidingIn ? 'animate-spin' : ''}`} />
+            {tShared('refresh')}
           </button>
           <button
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 @4xl/main:w-auto"
