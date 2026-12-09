@@ -64,8 +64,8 @@ export const FEATURE_MODULES: FeatureModuleDef[] = [
     group: 'sell',
     icon: BadgeDollarSign,
     surfaces: ['dashboard'],
-    // Two team-management steps plus Marketplace order flow.
-    pointsCount: 3,
+    // Team management, Marketplace orders, and conversion follow-up.
+    pointsCount: 4,
     highlightsCount: 3,
   },
   {
