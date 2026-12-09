@@ -253,6 +253,10 @@
         "2": {
           "title": "Sales directory and teams",
           "desc": "Browse agents as individuals or group them into teams. Search and filter by role or status, then edit the roster without reconstructing it from chats."
+        },
+        "3": {
+          "title": "Marketplace orders in Sales",
+          "desc": "Retailers order through your private Marketplace. Orders flow into Dashboard so the sales team can track purchases and follow up."
         }
       }
     },
@@ -502,10 +506,6 @@
         "4": {
           "title": "Record outcomes",
           "desc": "Capture what was presented and ordered so the next visit starts from evidence, not a blank page."
-        },
-        "5": {
-          "title": "Marketplace orders flow into Sales",
-          "desc": "Retailers order through your private Marketplace; each order returns to Dashboard for the sales team to track and follow up."
         },
         "title": "Sales team that stays organized",
         "subtitle": "Add managers and reps, set favourite products and targets, and keep the people who sell for you in one place.",
