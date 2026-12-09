@@ -277,7 +277,7 @@ export default function ProductMarketplacePubs({
                               ? getProductCompletion(originalProduct, undefined, userCurrency, {
                                   requirePositiveStock: true,
                                   requirePositivePrice: true,
-                  allowMissingPurchasePrice: true,
+                                  allowMissingPurchasePrice: true,
                                 })
                               : null;
                             const missingFields = completion 
