@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useRef, useLayoutEffect, useCallback, useMemo, useEffect } from "react";
 import { useRouter } from 'next/navigation';
-import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, AlertCircle, Loader2, Users, User } from "lucide-react";
+import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, Loader2, Users, User } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { useUserStore } from '@/store/userStore';
 import { format } from 'date-fns';
@@ -72,16 +72,6 @@ const BUYER_MASTER_HEADERS = [
   'ID', 'Store Name', 'Owner', 'Phone', 'Email', 'Address', 'Main Channel', 'Sub-channel', 'Outlet Specifics', 'Status',
   'Created At', 'Preferred Delivery Days', 'Last Order Date', 'Last Visit Date', 'Shipment Success', 'Notes',
 ];
-
-/** Table-only urgency fields — detail/edit pages keep the fuller progress bar. */
-function buyerHasIncompleteTableData(buyer: Buyer): boolean {
-  return (
-    !String(buyer.storeName ?? '').trim() ||
-    !String(buyer.owner ?? '').trim() ||
-    !String(buyer.phone ?? '').trim() ||
-    !String(buyer.address ?? '').trim()
-  );
-}
 
 interface BuyerTableProps {
   buyers?: Buyer[];
@@ -900,29 +890,6 @@ export default function BuyerTable({
         </div>
       )}
 
-      {/* Missing Data Indicator - count across all filtered buyers, not only this page */}
-      {(() => {
-        const filteredBuyerIds = filteredBuyers.map((b) => b.id).filter((id) => id !== undefined);
-        const filteredOriginalBuyers = buyers.filter(
-          (b) => b.id && filteredBuyerIds.includes(b.id),
-        );
-
-        const missingDataCount = filteredOriginalBuyers.filter(buyerHasIncompleteTableData).length;
-        
-        return missingDataCount > 0 ? (
-          <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <p className="text-amber-700 text-sm flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>
-                <strong>{tShared('missing.dataCompletion')}</strong>{' '}
-                {tShared('missing.buyersIncomplete', { count: missingDataCount })}
-              </span>
-            </p>
-          </div>
-        ) : null;
-      })()}
-
-      {/* Enhanced Desktop Table */}
       <div className="overflow-x-auto hidden md:block rounded-lg">
           <table className="min-w-full text-sm text-left whitespace-nowrap text-xs">
             <thead className="bg-gray-100 text-gray-500 whitespace-nowrap">
@@ -968,22 +935,13 @@ export default function BuyerTable({
                 </tr>
               ) : (
               pagedBuyers.map((buyer: BuyerTableRow) => {
-              // Get the original buyer data to check for missing data
-              const originalBuyer = buyers.find(b => b.id === buyer.id);
-              
-              const hasIncompleteData = originalBuyer
-                ? buyerHasIncompleteTableData(originalBuyer)
-                : false;
-              
-              return (
+return (
               <tr 
                 key={String(buyer.id)} 
                 className={`border-b transition cursor-pointer ${
                   selectedBuyers.includes(String(buyer.id)) 
                     ? 'bg-blue-50' 
-                      : hasIncompleteData
-                      ? 'bg-amber-50' // Highlight incomplete rows with amber background
-                    : 'hover:bg-gray-50'
+                      : 'hover:bg-gray-50'
                 }`} 
                 onClick={(e) => handleRowClick(String(buyer.id), e)}
               >
@@ -1153,22 +1111,13 @@ export default function BuyerTable({
             
             <div className="flex flex-col gap-4">
               {pagedBuyers.map(buyer => {
-            // Get the original buyer data to check for missing data
-            const originalBuyer = buyers.find(b => b.id === buyer.id);
-            
-            const hasIncompleteData = originalBuyer
-              ? buyerHasIncompleteTableData(originalBuyer)
-              : false;
-            
-            return (
+return (
           <div 
             key={String(buyer.id)} 
             className={`rounded-lg border border-[#e6e6e6] p-4 flex flex-col gap-2 relative cursor-pointer transition ${
               selectedBuyers.includes(String(buyer.id)) 
                 ? 'bg-blue-50' 
-                    : hasIncompleteData
-                    ? 'bg-amber-50' // Highlight incomplete cards with amber background
-                : 'bg-white hover:bg-gray-50'
+                    : 'bg-white hover:bg-gray-50'
             }`}
             onClick={() => handleBuyerSelect(String(buyer.id))}
           >
