@@ -1181,7 +1181,7 @@ const supplierInsights = useMemo(() => {
               onDragOver={(event) => event.preventDefault()}
               aria-grabbed={draggingWidget === id}
               className={`${UNIFORM_WIDGET_LAYOUT} min-w-0 rounded-lg transition-all ${
-                id === 'conversion' ? '@4xl/main:col-span-2 min-h-[420px]' : ''
+                id === 'conversion' ? 'min-h-[420px]' : ''
               } ${
                 hoverWidget === id ? 'ring-2 ring-[#0a61d7]/60' : ''
               } ${draggingWidget === id ? 'opacity-75' : 'opacity-100'}`}
