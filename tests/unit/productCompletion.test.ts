@@ -17,6 +17,27 @@ const baseProduct: ProductLike = {
 };
 
 describe('productCompletion', () => {
+  describe('ProductTable bulk marketplace publishing', () => {
+    const productWithPrice = (purchasePrice: string | null, sellingPrice: string, stockQuantity: number): ProductLike => ({
+      ...baseProduct,
+      variantOptions: [{ purchasePrice, sellingPrice, stockQuantity, isActive: true }],
+    });
+
+    it('allows zero and missing purchase costs with positive selling price and stock', () => {
+      expect(isProductMarketplacePublishable(productWithPrice('0', '2000', 10), 'IDR')).toBe(true);
+      expect(isProductMarketplacePublishable(productWithPrice(null, '2000', 10), 'IDR')).toBe(true);
+    });
+
+    it('blocks zero selling price or zero total stock', () => {
+      expect(isProductMarketplacePublishable(productWithPrice('0', '0', 10), 'IDR')).toBe(false);
+      expect(isProductMarketplacePublishable(productWithPrice('0', '2000', 0), 'IDR')).toBe(false);
+    });
+
+    it('blocks negative purchase costs', () => {
+      expect(isProductMarketplacePublishable(productWithPrice('-1', '2000', 10), 'IDR')).toBe(false);
+    });
+  });
+
   describe('variantOptions mode (ProductTable)', () => {
     it('marks product complete and marketplace publishable when all variants have positive stock and valid pricing', () => {
       const product: ProductLike = {
