@@ -3,7 +3,7 @@
 import { SkeletonTeamPage } from '@/components/skeleton/SkeletonTeamPage';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCcw, Download, Plus, Check , RefreshCw } from 'lucide-react';
+import { Download, Plus, Check , RefreshCw } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import TeamList from '@/components/sales/TeamList';
 import { SalesAgent, SalesTeam } from '@/components/sales/TeamList';
