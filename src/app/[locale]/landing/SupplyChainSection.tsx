@@ -471,15 +471,17 @@ export function SupplyChainSection() {
                   ))}
                 </div>
               ) : (
-                <div className="relative mx-auto h-[78%] w-[90%] overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)]">
-                  <Image
-                    src={CHAIN_IMAGES[active]}
-                    alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
-                    fill
-                    priority
-                    sizes="(min-width: 640px) 360px, 90vw"
-                    className="object-contain p-1.5"
-                  />
+                <div className="flex h-full w-full items-center justify-center p-2 sm:p-3">
+                  <div className="relative h-[92%] w-[94%]">
+                    <Image
+                      src={CHAIN_IMAGES[active]}
+                      alt={`${t(`platformMessage.chain.${active}.component`)} preview`}
+                      fill
+                      priority
+                      sizes="(min-width: 640px) 420px, 94vw"
+                      className="object-contain"
+                    />
+                  </div>
                 </div>
               )}
             </FeatureMediaFrame>
