@@ -172,7 +172,7 @@ export default function AutomationPage() {
           <h2 className="mb-2 truncate text-2xl font-bold text-black">{tPage('title')}</h2>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto" data-tour="automation-actions">
-          <DashboardRefreshButton onRefresh={() => void dashboardRefresh.refresh(async () => { await () => fetchWorkflows('refresh')(); })} refreshing={dashboardRefresh.refreshing} label={tPage('refresh')} />
+          <DashboardRefreshButton onRefresh={() => void dashboardRefresh.refresh(async () => { await fetchWorkflows('refresh'); })} refreshing={dashboardRefresh.refreshing} label={tPage('refresh')} />
           <button
             type="button"
             onClick={() => router.push('/automation/new')}
