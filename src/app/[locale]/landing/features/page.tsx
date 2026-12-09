@@ -15,7 +15,7 @@ export default function FeaturesHubPage() {
     <div className="min-h-screen bg-white text-gray-900">
       <section className="relative overflow-hidden pt-24 sm:pt-28 pb-14 sm:pb-16 bg-gradient-to-b from-white via-[#f8fbff] to-white">
         <AuthDecorativeBackground variant="dotted" />
-        <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal className="max-w-3xl">
             <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-gray-900 leading-tight">
               {t('hub.title')}
@@ -35,7 +35,7 @@ export default function FeaturesHubPage() {
       </section>
 
       <section className="pb-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-14">
           {FEATURE_MENU_GROUPS.map((group) => {
             const items = FEATURE_MODULES.filter((m) => m.group === group);
             if (items.length === 0) return null;

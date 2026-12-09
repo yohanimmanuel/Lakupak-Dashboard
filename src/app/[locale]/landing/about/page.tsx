@@ -68,7 +68,7 @@ export default function AboutPage() {
       <div className="min-h-screen bg-white text-gray-900">
         {/* Hero — quiet, no decorative background animation */}
         <section className="relative overflow-hidden pb-14 sm:pb-16 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
-          <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 text-center">
+          <div className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
             <Reveal>
               <p className="text-sm font-semibold tracking-widest uppercase text-[#0a61d7] mb-4">Lakupak</p>
               <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-gray-900 leading-tight">
@@ -83,7 +83,7 @@ export default function AboutPage() {
 
         {/* Story */}
         <section className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <div className="space-y-6 text-[15px] sm:text-base text-gray-700 leading-relaxed">
               {storyBefore.map((n, i) => (
                 <Reveal key={n} delayMs={i * 40}>
@@ -118,7 +118,7 @@ export default function AboutPage() {
 
         {/* Mission / Vision / Beliefs / Why Laku — carousel */}
         <section className="py-16 sm:py-20 bg-[#f7f9fc] border-y border-gray-200">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <Reveal>
               <div className="relative">
                 <div className="overflow-hidden">
@@ -183,7 +183,7 @@ export default function AboutPage() {
 
         {/* Final CTA */}
         <section className="py-16 sm:py-20 bg-gradient-to-b from-[#0a61d7] to-[#084ba6]">
-          <Reveal className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 text-center">
+          <Reveal className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
             <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">{t('cta.title')}</h2>
             <p className="mt-4 text-base sm:text-lg text-blue-100 leading-relaxed">{t('cta.subtitle')}</p>
             <button

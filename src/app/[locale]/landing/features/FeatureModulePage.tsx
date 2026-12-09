@@ -641,7 +641,7 @@ export function FeatureModulePage({
     <div className="min-h-screen bg-white text-gray-900">
       <section className="relative overflow-hidden pt-24 sm:pt-28 pb-14 sm:pb-16 bg-gradient-to-b from-white via-[#f8fbff] to-white">
         <AuthDecorativeBackground variant="dotted" />
-        <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
           <Reveal className="mx-auto max-w-3xl">
             <div className="inline-flex items-center justify-center gap-2 text-sm font-medium text-[#0a61d7] mb-4">
               <Icon className="w-4 h-4" strokeWidth={1.75} />
@@ -674,7 +674,7 @@ export function FeatureModulePage({
       </section>
 
       <section className="border-y border-gray-200 bg-white py-12 sm:py-14">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <nav className="text-sm text-gray-500 mb-6" aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-1.5">
@@ -779,7 +779,7 @@ export function FeatureModulePage({
       </section>
 
       <section className="py-16 sm:py-20 bg-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-12 sm:mb-16 max-w-2xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
               {t('usesTitle')}
@@ -919,7 +919,7 @@ export function FeatureModulePage({
       </section>
 
       <section className="py-16 sm:py-20 bg-[#f7f9fc]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <p className="text-sm font-medium text-gray-500 mb-6">{t('hub.exploreMore')}</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">

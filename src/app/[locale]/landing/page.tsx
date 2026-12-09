@@ -390,7 +390,7 @@ function SellingSection() {
 
   return (
     <section id="features" className="border-t border-gray-200 bg-white py-16 sm:py-20">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
             {t('features.selling.title')}
@@ -744,7 +744,7 @@ function AutomationsSection() {
 
   return (
     <section id="automations" className="py-16 sm:py-20 bg-white">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
             {t('features.automations.title')}
@@ -863,7 +863,7 @@ function FeatureBlock({
 
   return (
     <section id={id} className={`py-16 sm:py-20 ${tone === 'muted' ? 'bg-[#f7f9fc]' : 'bg-white'}`}>
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
             {t(titleKey)}
@@ -1061,7 +1061,7 @@ function SplitFeatureSection({
 
   return (
     <section id={id} className={`py-16 sm:py-20 ${tone === 'muted' ? 'bg-[#f7f9fc]' : 'bg-white'}`}>
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
             {t(titleKey)}
@@ -1195,7 +1195,7 @@ function MarketplaceStorefrontSection() {
 
   return (
     <section id="marketplace-storefront" className="py-16 sm:py-20 bg-[#f7f9fc] border-t border-gray-200">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
             {t('marketplaceStorefront.title')}
@@ -1397,7 +1397,7 @@ export default function LandingPage() {
             </HeroStagger>
              </div>
 
-          <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-12 sm:mt-16 max-w-6xl px-4 sm:px-6 lg:px-8">
+          <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-12 sm:mt-16 max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="relative pt-6 sm:pt-8">
               {/* Back layer — top edge only */}
               <div
@@ -1453,7 +1453,7 @@ export default function LandingPage() {
         </section>
 
         <section id="socialproof" className="overflow-hidden py-14 sm:py-16 border-t border-gray-100">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal>
               <p className="text-center text-sm font-medium text-gray-500 mb-8">{t('trust.title')}</p>
             </Reveal>
@@ -1524,7 +1524,7 @@ export default function LandingPage() {
         />
 
         <section id="moat" className="py-16 sm:py-20 bg-[#f7f9fc] border-t border-gray-200">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="max-w-3xl mb-12">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('features.moat.title')}
@@ -1554,7 +1554,7 @@ export default function LandingPage() {
         {/* MVP pause: <AutomationsSection /> */}
 
         <section id="how-it-works" className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="mb-10 max-w-3xl">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('howitworks.title')}
@@ -1598,7 +1598,7 @@ export default function LandingPage() {
         <MarketplaceStorefrontSection />
 
         <section className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-12">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('testimonials.title')}
