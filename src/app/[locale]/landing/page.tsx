@@ -1515,7 +1515,7 @@ export default function LandingPage() {
               <div className="mx-auto w-full max-w-xl overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_16px_40px_-16px_rgba(10,97,215,0.22)]">
                 <Image
                   src="/Dashboardmarketplace11.png"
-                  alt={t('features.sales.3.title')}
+                  alt={t('features.sales.5.title')}
                   width={896}
                   height={677}
                   quality={90}
