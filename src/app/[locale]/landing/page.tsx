@@ -1498,7 +1498,7 @@ export default function LandingPage() {
           titleKey="features.sales.title"
           subtitleKey="features.sales.subtitle"
           tone="white"
-          mediaMinHeightClass="h-[300px] sm:h-[380px]"
+          mediaMinHeightClass="h-[340px] sm:h-[440px]"
           media={
             <div className="flex h-full w-full items-center justify-center p-2 sm:p-3">
               <span className="inline-flex max-w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)]">
@@ -1508,8 +1508,8 @@ export default function LandingPage() {
                   width={1507}
                   height={771}
                   quality={90}
-                  className="block h-auto w-auto max-h-[180px] max-w-full object-contain sm:max-h-[240px]"
-                  sizes="(min-width: 1024px) 470px, 92vw"
+                  className="block h-auto w-auto max-h-[220px] max-w-full object-contain sm:max-h-[320px]"
+                  sizes="(min-width: 1024px) 570px, 92vw"
                 />
               </span>
             </div>
