@@ -235,6 +235,7 @@
     "customOfferClients": "{count} klien memiliki tarif khusus"
   },
   "table": {
+    "allItemCategories": "Semua Kategori Item",
     "searchPlaceholder": "Cari produk...",
     "gridView": "Tampilan Grid",
     "listView": "Tampilan Daftar",
