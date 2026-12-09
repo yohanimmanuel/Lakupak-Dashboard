@@ -1498,20 +1498,20 @@ export default function LandingPage() {
           titleKey="features.sales.title"
           subtitleKey="features.sales.subtitle"
           tone="white"
-          mediaMinHeightClass="h-[420px] sm:h-[520px]"
+          mediaMinHeightClass="h-[300px] sm:h-[380px]"
           media={
-            <div className="flex h-full w-full items-center justify-center px-2 sm:px-6">
-              <div className="w-full max-w-5xl overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_16px_40px_-16px_rgba(15,23,42,0.28)]">
+            <div className="flex h-full w-full items-center justify-center p-2 sm:p-3">
+              <span className="inline-flex max-w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)]">
                 <Image
                   src="/Dashboardsales5.png"
                   alt={t('features.sales.title')}
                   width={1507}
                   height={771}
                   quality={90}
-                  className="block h-auto max-h-[140px] w-full rounded-lg object-contain sm:max-h-[280px]"
-                  sizes="(min-width: 1024px) 1024px, 100vw"
+                  className="block h-auto w-auto max-h-[180px] max-w-full object-contain sm:max-h-[240px]"
+                  sizes="(min-width: 1024px) 470px, 92vw"
                 />
-              </div>
+              </span>
             </div>
           }
           points={[
