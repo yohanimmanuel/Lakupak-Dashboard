@@ -120,6 +120,7 @@ export default function SalesConversionEngineWidget({
 
   const body = (
     <>
+        <p className="mb-3 text-xs leading-5 text-gray-500">{t('description')}</p>
         <div className="grid grid-cols-2 gap-3">
           {metrics.map((metric) => (
             <div key={metric.key} className="rounded-lg border border-[#e6e6e6] bg-[#fbfcfe] px-3 py-3">
