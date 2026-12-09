@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import ProductCards from "@/components/productscatalogs/ProductCards";
 import ProductTable from "@/components/productscatalogs/ProductTable";
 import ProductImport from "@/components/productscatalogs/ProductImport";
-import { Upload, Download, Check, LayoutGrid } from "lucide-react";
+import { Upload, Download, Check, LayoutGrid, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUserStore } from "@/store/userStore";
 import * as XLSX from 'xlsx';
