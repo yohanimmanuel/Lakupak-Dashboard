@@ -576,6 +576,10 @@
     }
   },
   "salesJobs": {
+    "refresh": "Segarkan",
+    "refreshing": "Memperbarui pekerjaan...",
+    "refreshed": "Pekerjaan diperbarui",
+    "refreshFailed": "Gagal memperbarui pekerjaan",
     "title": "Pekerjaan",
     "generate": "Buat saran",
     "newJob": "Pekerjaan baru",
