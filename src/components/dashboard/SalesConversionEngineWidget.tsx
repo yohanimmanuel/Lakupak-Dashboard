@@ -21,7 +21,7 @@ import {
 
 type Filter = 'all' | SalesConversionOpportunityKind;
 
-const FILTERS: Filter[] = ['all', 'reorder', 'quotation', 'buyer_interest', 'sales_task'];
+const FILTERS: Filter[] = ['all', 'reorder', 'buyer_interest'];
 const MAX_ACTIONS = 10;
 
 function actionHref(opportunity: SalesConversionOpportunity): string {
@@ -120,12 +120,6 @@ export default function SalesConversionEngineWidget({
 
   const body = (
     <>
-      <p className="mb-3 flex items-center gap-1.5 text-xs leading-5 text-gray-500">
-        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#0a61d7]" />
-        <span>
-          <span className="font-semibold text-[#0a61d7]">{t('aiAnalysis')}.</span> {t('description')}
-        </span>
-      </p>
         <div className="grid grid-cols-2 gap-3">
           {metrics.map((metric) => (
             <div key={metric.key} className="rounded-lg border border-[#e6e6e6] bg-[#fbfcfe] px-3 py-3">
