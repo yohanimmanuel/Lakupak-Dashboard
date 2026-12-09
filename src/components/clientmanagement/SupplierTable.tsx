@@ -74,21 +74,6 @@ const statusTabs = [
   { label: "Blocked" },
 ];
 
-function hasRequiredSupplierText(value: unknown): boolean {
-  const text = String(value ?? '').trim();
-  return text.length > 0 && text.toLowerCase() !== 'none';
-}
-
-/** Table-only urgency fields — name, contact, phone, address (email and others optional). */
-function supplierHasIncompleteTableData(supplier: Supplier): boolean {
-  return (
-    !hasRequiredSupplierText(supplier.name) ||
-    !hasRequiredSupplierText(supplier.contact) ||
-    !hasRequiredSupplierText(supplier.phone) ||
-    !hasRequiredSupplierText(supplier.address)
-  );
-}
-
 interface SupplierTableProps {
   suppliers?: Supplier[];
   setSuppliers?: (fn: (prev: Supplier[]) => Supplier[]) => void;
@@ -698,28 +683,6 @@ export default function SupplierTable({ suppliers = [], setSuppliers, onSelectSu
       )}
 
       
-      {/* Missing Data Indicator - count across all filtered suppliers, not only this page */}
-      {(() => {
-        const filteredSupplierIds = filteredSuppliers.map((s) => s.supplierId);
-        const filteredOriginalSuppliers = suppliers.filter((s) =>
-          filteredSupplierIds.includes(s.supplierId),
-        );
-
-        const missingDataCount = filteredOriginalSuppliers.filter(supplierHasIncompleteTableData).length;
-        
-        return missingDataCount > 0 ? (
-          <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <p className="text-amber-700 text-sm flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>
-                <strong>{tShared('missing.dataCompletion')}</strong>{' '}
-                {tShared('missing.suppliersIncomplete', { count: missingDataCount })}
-              </span>
-            </p>
-          </div>
-        ) : null;
-      })()}
-
       <div className="overflow-x-auto hidden md:block rounded-lg">
           <table className="min-w-full text-sm text-left whitespace-nowrap text-xs">
             <thead className="bg-gray-100 text-gray-500 whitespace-nowrap">
@@ -763,21 +726,12 @@ export default function SupplierTable({ suppliers = [], setSuppliers, onSelectSu
                 </tr>
               ) : (
               pagedSuppliers.map((supplier: SupplierTableRow) => {
-              // Get the original supplier data to check for missing data
-              const originalSupplier = suppliers.find(s => s.supplierId === supplier.supplierId);
-              
-              const hasIncompleteData = originalSupplier
-                ? supplierHasIncompleteTableData(originalSupplier)
-                : false;
-              
-              return (
+return (
                 <tr 
                   key={String(supplier.id)} 
                   className={`border-b transition cursor-pointer ${
                     selectedSuppliers.includes(String(supplier.id)) 
                       ? 'bg-blue-50' 
-                      : hasIncompleteData
-                      ? 'bg-amber-50' // Highlight incomplete rows with amber background
                       : 'hover:bg-gray-50'
                   }`} 
                   onClick={(e) => handleRowClick(String(supplier.id), e)}
@@ -895,21 +849,12 @@ export default function SupplierTable({ suppliers = [], setSuppliers, onSelectSu
             
             <div className="flex flex-col gap-4">
               {pagedSuppliers.map(supplier => {
-            // Get the original supplier data to check for missing data
-            const originalSupplier = suppliers.find(s => s.supplierId === supplier.supplierId);
-            
-            const hasIncompleteData = originalSupplier
-              ? supplierHasIncompleteTableData(originalSupplier)
-              : false;
-            
-            return (
+return (
               <div 
                 key={String(supplier.id)} 
                 className={`rounded-lg border border-[#e6e6e6] p-4 flex flex-col gap-2 relative cursor-pointer transition ${
                   selectedSuppliers.includes(String(supplier.id)) 
                     ? 'bg-blue-50' 
-                    : hasIncompleteData
-                    ? 'bg-amber-50' // Highlight incomplete cards with amber background
                     : 'bg-white hover:bg-gray-50'
                 }`}
                 onClick={() => handleSupplierSelect(String(supplier.id))}

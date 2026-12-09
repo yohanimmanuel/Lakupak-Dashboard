@@ -192,33 +192,6 @@ export default function ProductMarketplacePubs({
 
         {/* Mobile App Preview */}
         <div className="overflow-y-auto max-h-[calc(90vh-150px)]">
-          {/* Single Product Incomplete Warning */}
-          {!isBulkPublish && isProductComplete && !isProductComplete(product.productId) && (() => {
-            const originalProduct = allProducts.find(p => p.productId === product.productId);
-            const completion = originalProduct
-              ? getProductCompletion(originalProduct, undefined, userCurrency, {
-                  requirePositiveStock: true,
-                  requirePositivePrice: false,
-                })
-              : null;
-            return (
-              <div className="mx-4 mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                  <p className="text-sm text-amber-800 font-medium">{tMarketplace('incompleteWarningTitle')}</p>
-                </div>
-                <p className="text-xs text-amber-700 mt-1">
-                  {tMarketplace('incompleteWarningBody')}
-                </p>
-                {completion && completion.missingFieldKeys.length > 0 && (
-                  <p className="text-xs font-semibold text-amber-800 mt-1.5">
-                    {tCatalog('completion.missing', { fields: completion.missingFieldKeys.map(k => translateFieldName(k)).join(', ') })}
-                  </p>
-                )}
-              </div>
-            );
-          })()}
-
           {/* Smart Bulk Publish Information */}
           {isBulkPublish && (
             <div className="mx-4 mb-4 mt-2 space-y-3">
@@ -275,7 +248,8 @@ export default function ProductMarketplacePubs({
                             const completion = originalProduct
                               ? getProductCompletion(originalProduct, undefined, userCurrency, {
                                   requirePositiveStock: true,
-                                  requirePositivePrice: false,
+                                  requirePositivePrice: true,
+                                  allowMissingPurchasePrice: true,
                                 })
                               : null;
                             const missingFields = completion 
