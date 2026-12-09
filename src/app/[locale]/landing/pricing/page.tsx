@@ -150,7 +150,7 @@ export default function PricingPage() {
           <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[390px] overflow-hidden sm:h-[450px]">
           </div>
 
-          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
             <Reveal className="mx-auto max-w-3xl">
               <p className="text-sm font-medium text-[#0a61d7] mb-4">{t('hero.badge')}</p>
               <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-gray-900 leading-tight">
@@ -191,7 +191,7 @@ export default function PricingPage() {
             </Reveal>
           </div>
 
-          <div className="relative z-10 mx-auto mt-12 sm:mt-14 max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="relative z-10 mx-auto mt-12 sm:mt-14 max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pt-4">
               {pricingTiers.map((tier, i) => (
                 <Reveal key={tier.plan.id} delayMs={i * 70} className="h-full">
@@ -272,7 +272,7 @@ export default function PricingPage() {
 
         {/* Comparison */}
         <section className="py-16 sm:py-20 bg-[#f7f9fc] border-y border-gray-200">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-10 max-w-2xl mx-auto">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('comparison.title')}
