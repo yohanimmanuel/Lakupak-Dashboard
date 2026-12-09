@@ -85,7 +85,7 @@ describe('products.publishMarketplaceProduct (integration)', () => {
     const productId = 'P-ZERO-COST';
     await createDraftProductReadyToPublish(distributor.id, productId);
     await prisma.variantOption.updateMany({
-      where: { productId },
+      where: { product: { productId, userId: distributor.id } },
       data: { purchasePrice: '0' },
     });
     const result = await publishMarketplaceProduct({ userId: distributor.id, productId, action: 'publish' });
@@ -97,7 +97,7 @@ describe('products.publishMarketplaceProduct (integration)', () => {
     const productId = 'P-ZERO-SELL';
     await createDraftProductReadyToPublish(distributor.id, productId);
     await prisma.variantOption.updateMany({
-      where: { productId },
+      where: { product: { productId, userId: distributor.id } },
       data: { sellingPrice: '0' },
     });
     await expect(
