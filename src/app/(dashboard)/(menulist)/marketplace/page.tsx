@@ -7,7 +7,7 @@ import { useUserStore } from '@/store/userStore';
 import ProductsList from '@/components/marketplacecomp/ProductsList';
 import MarketplacePerformance from '@/components/marketplacecomp/MarketplacePerformance';
 import DistributorInfo from '@/components/marketplacecomp/DistributorInfo';
-import { Calendar, RefreshCw, ChevronDown } from 'lucide-react';
+import { Calendar, ChevronDown } from 'lucide-react';
 import { usePendingDashboardTourStart } from '@/hooks/usePendingDashboardTourStart';
 import { useMarketplaceTranslations } from '@/hooks/useMarketplaceTranslations';
 
