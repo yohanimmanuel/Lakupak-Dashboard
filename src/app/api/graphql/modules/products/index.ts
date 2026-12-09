@@ -98,13 +98,14 @@ function assertProductPayload(input: {
         option.sellingPrice === undefined || option.sellingPrice === null
           ? ''
           : String(option.sellingPrice).trim();
-      // Empty is incomplete for publish; explicit 0 is allowed.
-      if (purchaseRaw === '' || sellingRaw === '') return false;
-      const purchase = persistedVariantPrice(purchaseRaw, input.currency);
+      // Purchase price is optional for publishing; zero or blank means unknown cost.
+      // A positive selling price remains mandatory for every variant.
+      if (sellingRaw === '') return false;
+      const purchase = purchaseRaw === '' ? 0 : persistedVariantPrice(purchaseRaw, input.currency);
       const selling = persistedVariantPrice(sellingRaw, input.currency);
-      return Number.isFinite(purchase) && purchase >= 0 && Number.isFinite(selling) && selling >= 0;
+      return Number.isFinite(purchase) && purchase >= 0 && Number.isFinite(selling) && selling > 0;
     });
-    if (!pricesReady) rejectProductInput('Each variant needs a price and package size.');
+    if (!pricesReady) rejectProductInput('Each variant needs a selling price greater than zero.');
   }
   if (options.some((option) => !String(option.sku ?? '').trim())) {
     rejectProductInput('Every product variant must have its own SKU before publishing.');
