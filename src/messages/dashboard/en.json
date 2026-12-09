@@ -325,7 +325,7 @@
       },
       "conversion": {
         "name": "Sales Conversion Engine",
-        "description": "AI analysis across Sales, Orders, and Clients. It flags who to follow up, why they matter, and the next action to turn demand into orders.",
+        "description": "Spot who needs follow-up and the next action to turn demand into orders.",
         "action": "View sales",
         "aiAnalysis": "AI analysis",
         "openOpportunities": "Open opportunities",
