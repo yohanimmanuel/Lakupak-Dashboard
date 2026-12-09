@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Reveal } from './Reveal';
-import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
+import { FeatureMediaFrame } from './FeatureMediaFrame';
 
 const VB_W = 1200;
 const VB_H = 340;
@@ -290,7 +290,17 @@ export function SupplyChainSection() {
         </Reveal>
 
         <div className="relative left-1/2 mt-4 w-screen -translate-x-1/2">
-          <div className="overflow-x-auto pb-1 md:overflow-hidden">
+          <div
+            className="overflow-x-auto pb-1 md:overflow-hidden"
+            onMouseEnter={() => hold(true)}
+            onMouseLeave={() => hold(false)}
+            onFocusCapture={() => hold(true)}
+            onBlurCapture={(event) => {
+              const next = event.relatedTarget;
+              if (next instanceof Node && event.currentTarget.contains(next)) return;
+              hold(false);
+            }}
+          >
             <div className="relative min-w-[880px] md:min-w-0 md:w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
               <div
                 aria-hidden
@@ -305,7 +315,7 @@ export function SupplyChainSection() {
               <svg
                 viewBox={`0 0 ${VB_W} ${VB_H}`}
                 className="absolute inset-0 h-full w-full"
-                role="img"
+                role="group"
                 aria-label={t('platformMessage.mapLabel')}
               >
                 <defs>
@@ -356,7 +366,23 @@ export function SupplyChainSection() {
                   const on = index === active;
                   const passed = index < active;
                   return (
-                    <g key={stop.x} transform={`translate(${stop.x} ${stop.y})`}>
+                    <g
+                      key={stop.x}
+                      transform={`translate(${stop.x} ${stop.y})`}
+                      className="cursor-pointer outline-none"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={t(`platformMessage.chain.${CHAIN[index]}.station`)}
+                      aria-pressed={on}
+                      onClick={() => goTo(index)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          goTo(index);
+                        }
+                      }}
+                    >
+                      <rect x="-22" y="-22" width="44" height="44" rx="8" fill="transparent" />
                       {on ? <circle r="16" fill="#0a61d7" opacity="0.45" /> : null}
                       <rect
                         x="-8"
@@ -415,26 +441,30 @@ export function SupplyChainSection() {
 
         <div className="mx-auto mt-2 w-full max-w-4xl">
           <div className="flex min-h-[320px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-6">
-            <div
+            <FeatureMediaFrame
               key={active}
-              className={`relative shrink-0 overflow-hidden rounded-xl border border-gray-200/70 bg-[#f7f9fc] animate-fade-in ${
-                active === 3
-                  ? 'h-[260px] w-full sm:h-[280px] sm:w-[154px]'
-                  : 'h-[190px] w-full sm:h-[250px] sm:w-[44%]'
+              framed={false}
+              insetClass="p-2 sm:p-3"
+              className={`w-full shrink-0 animate-fade-in sm:w-[44%] ${
+                active === 3 ? 'sm:!w-[154px]' : ''
               }`}
+              minHeightClass={active === 3 ? 'h-[260px] sm:h-[280px]' : 'h-[190px] sm:h-[250px]'}
             >
-              <AuthDecorativeBackground variant="dotted" />
-              <div className="absolute inset-2 overflow-hidden rounded-lg bg-white shadow-sm sm:inset-2.5">
+              <div
+                className={`relative mx-auto overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)] ${
+                  active === 3 ? 'h-[92%] w-[78%]' : 'h-[78%] w-[90%]'
+                }`}
+              >
                 <Image
                   src={CHAIN_IMAGES[active]}
                   alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
                   fill
                   priority
-                  sizes={active === 3 ? '(min-width: 640px) 154px, 100vw' : '(min-width: 640px) 400px, 100vw'}
-                  className={active === 3 ? 'object-contain p-2' : 'object-contain p-3'}
+                  sizes={active === 3 ? '(min-width: 640px) 120px, 78vw' : '(min-width: 640px) 360px, 90vw'}
+                  className="object-contain p-1.5"
                 />
               </div>
-            </div>
+            </FeatureMediaFrame>
             <div key={`stage-copy-${active}`} className="min-w-0 flex-1 animate-fade-in">
               <p className="text-xs font-semibold tracking-[0.18em] text-[#0a61d7]">
                 {String(CHAIN[active]).padStart(2, '0')} / {t(`platformMessage.chain.${CHAIN[active]}.station`)}
@@ -447,43 +477,6 @@ export function SupplyChainSection() {
               </p>
             </div>
           </div>
-        </div>
-
-        <div
-          className="mt-8 grid grid-cols-1 items-start border-t border-gray-200 sm:grid-cols-2 lg:grid-cols-5"
-          onMouseEnter={() => hold(true)}
-          onMouseLeave={() => hold(false)}
-          onFocus={() => hold(true)}
-          onBlur={(event) => {
-            const next = event.relatedTarget;
-            if (next instanceof Node && event.currentTarget.contains(next)) return;
-            hold(false);
-          }}
-        >
-          {CHAIN.map((n, index) => {
-            const on = index === active;
-            return (
-              <button
-                key={n}
-                type="button"
-                onClick={() => goTo(index)}
-                aria-pressed={on}
-                aria-label={t(`platformMessage.chain.${n}.component`)}
-                className={`-mt-px flex min-h-[58px] w-full items-center gap-3 self-start border-t-2 px-4 py-4 text-left transition-colors sm:px-4 ${
-                  on ? 'border-[#0a61d7]' : 'border-transparent hover:border-gray-300'
-                }`}
-              >
-                <span className={`text-sm font-semibold tracking-[0.18em] ${on ? 'text-[#0a61d7]' : 'text-gray-500'}`}>
-                  {String(n).padStart(2, '0')}
-                </span>
-                {on ? (
-                  <span className="text-sm font-semibold text-gray-900">
-                    {t(`platformMessage.chain.${n}.component`)}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
         </div>
       </div>
     </section>
