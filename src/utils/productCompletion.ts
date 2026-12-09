@@ -87,10 +87,11 @@ export function getProductCompletion(
   product?: ProductLike | null,
   combinations?: CombinationLike[] | null,
   currencyCode?: string,
-  options?: { requirePositiveStock?: boolean; requirePositivePrice?: boolean }
+  options?: { requirePositiveStock?: boolean; requirePositivePrice?: boolean; allowMissingPurchasePrice?: boolean }
 ): ProductCompletionInfo {
   const requirePositiveStock = options?.requirePositiveStock ?? false;
   const requirePositivePrice = options?.requirePositivePrice ?? false;
+  const allowMissingPurchasePrice = options?.allowMissingPurchasePrice ?? false;
 
   const hasName = Boolean(String(product?.name || '').trim());
   const hasDescription = Boolean(String(product?.description || '').trim());
@@ -112,8 +113,10 @@ export function getProductCompletion(
       combinations.every((combo) => {
         const purchase = resolveVariantPrice(combo.purchasePrice, currencyCode);
         const selling = resolveVariantPrice(combo.sellingPrice, currencyCode);
-        if (purchase === null || selling === null) return false;
-        const isPurchaseValid = requirePositivePrice ? purchase > 0 : purchase >= 0;
+        if (selling === null || (purchase === null && !allowMissingPurchasePrice)) return false;
+        const isPurchaseValid = allowMissingPurchasePrice
+          ? purchase === null || (Number.isFinite(purchase) && purchase >= 0)
+          : requirePositivePrice ? purchase !== null && purchase > 0 : purchase !== null && purchase >= 0;
         const isSellingValid = requirePositivePrice ? selling > 0 : selling >= 0;
         return isPurchaseValid && isSellingValid;
       });
@@ -148,8 +151,10 @@ export function getProductCompletion(
       variantOptions.every((vo) => {
         const purchase = resolveVariantPrice(vo.purchasePrice, currencyCode);
         const selling = resolveVariantPrice(vo.sellingPrice, currencyCode);
-        if (purchase === null || selling === null) return false;
-        const isPurchaseValid = requirePositivePrice ? purchase > 0 : purchase >= 0;
+        if (selling === null || (purchase === null && !allowMissingPurchasePrice)) return false;
+        const isPurchaseValid = allowMissingPurchasePrice
+          ? purchase === null || (Number.isFinite(purchase) && purchase >= 0)
+          : requirePositivePrice ? purchase !== null && purchase > 0 : purchase !== null && purchase >= 0;
         const isSellingValid = requirePositivePrice ? selling > 0 : selling >= 0;
         return isPurchaseValid && isSellingValid;
       });
@@ -234,6 +239,7 @@ export function isProductMarketplacePublishable(
   const completion = getProductCompletion(product, undefined, currencyCode, {
     requirePositiveStock: true,
     requirePositivePrice: true,
+    allowMissingPurchasePrice: true,
   });
   return completion.isComplete;
 }
