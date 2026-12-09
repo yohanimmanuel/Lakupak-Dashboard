@@ -1,12 +1,13 @@
 'use client';
 
 import { SkeletonMarketplacePage } from '@/components/skeleton/SkeletonMarketplacePage';
+import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useUserStore } from '@/store/userStore';
 import ProductsList from '@/components/marketplacecomp/ProductsList';
 import MarketplacePerformance from '@/components/marketplacecomp/MarketplacePerformance';
 import DistributorInfo from '@/components/marketplacecomp/DistributorInfo';
-import { Calendar, RefreshCw, ChevronDown } from 'lucide-react';
+import { Calendar, ChevronDown } from 'lucide-react';
 import { usePendingDashboardTourStart } from '@/hooks/usePendingDashboardTourStart';
 import { useMarketplaceTranslations } from '@/hooks/useMarketplaceTranslations';
 
@@ -89,6 +90,7 @@ interface PaginationMetadata {
 }
 
 export default function MarketplacePage() {
+  const dashboardRefresh = useDashboardRefresh();
   const { user } = useUserStore();
   const { tPage, tShared, translateTimeRange } = useMarketplaceTranslations();
   const userCurrency = user?.currency || 'IDR';
@@ -225,13 +227,7 @@ export default function MarketplacePage() {
             </div>
 
             {/* Refresh Button */}
-            <button
-              onClick={fetchMarketplaceData}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e6e6e6] text-black rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium"
-            >
-              <RefreshCw className="w-4 h-4" />
-              {tShared('refresh')}
-            </button>
+            <DashboardRefreshButton onRefresh={() => void dashboardRefresh.refresh(async () => { await fetchMarketplaceData(); })} refreshing={dashboardRefresh.refreshing} label={tShared('refresh')} />
           </div>
         </div>
       </div>
@@ -281,6 +277,7 @@ export default function MarketplacePage() {
         {/* Products List Section */}
         <ProductsList products={products} />
       </div>
+    <DashboardRefreshOverlay phase={dashboardRefresh.phase} />
     </div>
   );
 }

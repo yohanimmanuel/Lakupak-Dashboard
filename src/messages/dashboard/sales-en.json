@@ -576,6 +576,10 @@
     }
   },
   "salesJobs": {
+    "refresh": "Refresh",
+    "refreshing": "Refreshing jobs...",
+    "refreshed": "Jobs refreshed",
+    "refreshFailed": "Failed to refresh jobs",
     "title": "Jobs",
     "generate": "Generate suggestions",
     "newJob": "New job",

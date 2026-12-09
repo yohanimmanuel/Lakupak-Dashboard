@@ -3,7 +3,7 @@
 import { SkeletonLogisticsPage } from '@/components/skeleton/SkeletonLogisticsPage';
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCcw, Download, Plus, Check } from 'lucide-react';
+import { Download, Plus, Check , RefreshCw } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import OrderfleetList, {
   type FleetOrderSummary,
@@ -210,11 +210,8 @@ export default function LogisticsPage() {
         {/* Action Buttons */}
         <div className="flex items-center gap-3" data-tour="logistics-actions">
           {/* Refresh Button */}
-          <button
-            onClick={handleRefresh}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-[#e6e6e6] text-black rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium"
-          >
-            <RefreshCcw className="w-4 h-4" />
+          <button type="button" onClick={handleRefresh} disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {tShared('refresh')}
           </button>
 

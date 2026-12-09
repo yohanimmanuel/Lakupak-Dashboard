@@ -1,8 +1,9 @@
 'use client';
 
 import { SkeletonTablePage } from '@/components/skeleton/SkeletonTablePage';
+import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, RefreshCcw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import OfferStatCards from '@/components/offersincentivesdisc/OfferStatCards';
 import OfferTable from '@/components/offersincentivesdisc/OfferTable';
 import { useRouter } from 'next/navigation';
@@ -54,6 +55,7 @@ const OFFERS_QUERY = `
 `;
 
 export default function OffersPage() {
+  const dashboardRefresh = useDashboardRefresh();
   const router = useRouter();
   const { user } = useUserStore();
   const { tList } = useOffersTranslations();
@@ -112,14 +114,7 @@ export default function OffersPage() {
       <div className="mb-4 flex min-w-0 flex-col gap-4 @5xl/main:flex-row @5xl/main:items-center @5xl/main:justify-between">
         <h1 className="min-w-0 truncate text-2xl font-bold text-gray-900">{tList('title')}</h1>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-          <button
-            type="button"
-            onClick={() => fetchOffers()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-50 @4xl/main:w-auto"
-          >
-            <RefreshCcw className="h-4 w-4" />
-            {tList('refresh')}
-          </button>
+          <DashboardRefreshButton onRefresh={() => void dashboardRefresh.refresh(async () => { await fetchOffers(); })} refreshing={dashboardRefresh.refreshing} label={tList('refresh')} />
           <button
             type="button"
             onClick={() => router.push('/offers/rates/new')}
@@ -138,6 +133,7 @@ export default function OffersPage() {
         setOffersAction={setOffers}
         onRefreshAction={fetchOffers}
       />
+    <DashboardRefreshOverlay phase={dashboardRefresh.phase} />
     </div>
   );
 }
