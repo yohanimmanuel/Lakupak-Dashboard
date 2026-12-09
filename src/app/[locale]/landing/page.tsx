@@ -243,7 +243,7 @@ function SellingDiagonalStack({
             alt=""
             width={back.width}
             height={back.height}
-            quality={85}
+            quality={90}
             className="w-full h-auto block rounded-lg"
             sizes="(min-width: 1024px) 640px, 70vw"
           />
@@ -666,7 +666,7 @@ function AutomationsBottomLeftStack({
             alt=""
             width={width}
             height={height}
-            quality={55}
+            quality={60}
             className="w-full h-auto block"
             sizes="(min-width: 1024px) 720px, 88vw"
           />
@@ -1144,7 +1144,7 @@ function MarketplaceWebTripleStack({ alt }: { alt: string }) {
               alt={index === layers.length - 1 ? alt : ''}
               width={layer.media.width}
               height={layer.media.height}
-              quality={index === layers.length - 1 ? 90 : 85}
+              quality={90}
               className="block h-auto w-full rounded-lg"
               sizes="(min-width: 1024px) 480px, 55vw"
             />
@@ -1426,7 +1426,7 @@ export default function LandingPage() {
                   alt=""
                   width={1845}
                   height={877}
-                  quality={65}
+                  quality={60}
                   className="w-full block opacity-70"
                   style={{ height: 'auto' }}
                   sizes="(min-width: 1024px) 1080px, 95vw"
