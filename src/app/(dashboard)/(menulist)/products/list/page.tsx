@@ -35,6 +35,7 @@ export default function ProductsListPage() {
   const userCurrency = user?.currency || 'IDR';
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   
   // Enhanced state management for overlay animations
@@ -125,6 +126,7 @@ export default function ProductsListPage() {
       if (refreshInFlightRef.current) return;
       refreshInFlightRef.current = true;
       if (!hasLoadedProductsRef.current) setLoading(true);
+      else setRefreshing(true);
 
       if (overlayEnterTimeoutRef.current) clearTimeout(overlayEnterTimeoutRef.current);
       if (overlayTimeoutRef.current) {
@@ -137,6 +139,7 @@ export default function ProductsListPage() {
       setOverlayMessage(hasLoadedProductsRef.current ? tList('refreshingOverlay') : tList('loadingOverlay'));
     }
 
+    const refreshStartedAt = Date.now();
     try {
       const data = await fetchGraphQL<{
         products: {
@@ -168,7 +171,13 @@ export default function ProductsListPage() {
       }
     } finally {
       if (!silent) {
+        // Keep the button spinner and overlay visible even when the API responds instantly.
+        if (hasLoadedProductsRef.current) {
+          const remaining = Math.max(0, 650 - (Date.now() - refreshStartedAt));
+          if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+        }
         setLoading(false);
+        setRefreshing(false);
 
         refreshInFlightRef.current = false;
         overlayEnterTimeoutRef.current = setTimeout(() => {
@@ -387,8 +396,8 @@ export default function ProductsListPage() {
         </div>
         {/* Action Buttons - full-width stack when AI panel compresses the page */}
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto" data-tour="products-actions">
-          <button type="button" onClick={() => fetchProducts(true)} disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <button type="button" onClick={() => void fetchProducts(true)} disabled={loading || refreshing} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto">
+            <RefreshCw className={`h-4 w-4 ${loading || refreshing ? 'animate-spin' : ''}`} />
             {tList('refresh')}
           </button>
           <button
@@ -434,7 +443,7 @@ export default function ProductsListPage() {
           'translate-x-full opacity-0'
         }`}>
           <div className="flex items-center gap-3">
-            {isSlidingIn && !showOverlay ? (
+            {loading || refreshing ? (
               <div className="w-5 h-5 border-2 border-[#0a61d7] border-t-transparent rounded-full animate-spin"></div>
             ) : (
               <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
@@ -444,7 +453,7 @@ export default function ProductsListPage() {
             <div>
               <p className="text-sm font-medium text-gray-900">{overlayMessage}</p>
               <p className="text-xs text-gray-500">
-                {loading ? tList('pleaseWait') : products.length === 1 ? tList('productsLoaded', { count: products.length }) : tList('productsLoadedPlural', { count: products.length })}
+                {loading || refreshing ? tList('pleaseWait') : products.length === 1 ? tList('productsLoaded', { count: products.length }) : tList('productsLoadedPlural', { count: products.length })}
               </p>
             </div>
           </div>
