@@ -23,6 +23,19 @@ const MARKETPLACE_IMAGES = [
   '/Dashboardmarketplace8.png',
 ] as const;
 
+const CHAIN_IMAGE_SIZES = [
+  { width: 691, height: 422 }, // Supplier
+  { width: 713, height: 598 }, // Orders
+  { width: 648, height: 307 }, // Offers
+  { width: 1001, height: 2048 }, // Marketplace
+  { width: 467, height: 230 }, // Sales
+] as const;
+
+const MARKETPLACE_IMAGE_SIZES = [
+  { width: 1001, height: 2048 },
+  { width: 1000, height: 2048 },
+] as const;
+
 type Stop = { x: number; y: number; label: 'above' | 'below' };
 
 /** Stations sit on flat stretches. Curves between them keep the van on a road. */
@@ -294,7 +307,7 @@ export function SupplyChainSection() {
           </p>
         </Reveal>
 
-        <div className="relative left-1/2 mt-4 w-screen -translate-x-1/2">
+        <div className="relative left-1/2 -mt-10 w-screen -translate-x-1/2">
           <div
             className="overflow-x-auto pb-1 md:overflow-hidden"
             onMouseEnter={() => hold(true)}
@@ -450,36 +463,42 @@ export function SupplyChainSection() {
               key={active}
               framed={false}
               insetClass="p-2 sm:p-3"
-              className="w-full shrink-0 animate-fade-in sm:w-[44%]"
-              minHeightClass="h-[190px] sm:h-[250px]"
+              className="w-full shrink-0 animate-fade-in sm:w-[45%]"
+              minHeightClass="h-[200px] sm:h-[300px]"
             >
               {active === 3 ? (
-                <div className="flex h-[88%] w-full items-center justify-center gap-2 sm:gap-3">
+                <div className="absolute inset-0 flex items-center justify-center gap-3 px-2 sm:gap-4 sm:px-3">
                   {MARKETPLACE_IMAGES.map((src, imageIndex) => (
-                    <div
+                    <span
                       key={src}
-                      className="relative h-full max-h-[224px] aspect-[1000/2048] shrink-0 overflow-hidden rounded-lg border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)]"
+                      className="inline-flex max-w-[48%] shrink-0 overflow-hidden rounded-xl border border-gray-200/90 bg-white p-0.5 shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)]"
                     >
                       <Image
                         src={src}
-                        alt={`${t('platformMessage.chain.4.component')} preview ${imageIndex + 1}`}
-                        fill
-                        sizes="(min-width: 1024px) 112px, 24vw"
-                        className="object-contain p-1"
+                        alt={`Marketplace preview ${imageIndex + 1}`}
+                        width={MARKETPLACE_IMAGE_SIZES[imageIndex].width}
+                        height={MARKETPLACE_IMAGE_SIZES[imageIndex].height}
+                        quality={90}
+                        className="block h-auto max-h-[170px] w-auto max-w-full object-contain sm:max-h-[270px]"
+                        sizes="(min-width: 1024px) 180px, 42vw"
                       />
-                    </div>
+                    </span>
                   ))}
                 </div>
               ) : (
-                <div className="relative mx-auto h-[78%] w-[90%] overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)]">
-                  <Image
-                    src={CHAIN_IMAGES[active]}
-                    alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
-                    fill
-                    priority
-                    sizes="(min-width: 640px) 360px, 90vw"
-                    className="object-contain p-1.5"
-                  />
+                <div className="absolute inset-0 flex items-center justify-center p-2 sm:p-3">
+                  <span className="inline-flex max-w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)]">
+                    <Image
+                      src={CHAIN_IMAGES[active]}
+                      alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
+                      width={CHAIN_IMAGE_SIZES[active].width}
+                      height={CHAIN_IMAGE_SIZES[active].height}
+                      quality={90}
+                      priority
+                      className="block h-auto max-h-[210px] w-auto max-w-full object-contain sm:max-h-[300px]"
+                      sizes="(min-width: 1024px) 420px, 92vw"
+                    />
+                  </span>
                 </div>
               )}
             </FeatureMediaFrame>
@@ -488,7 +507,7 @@ export function SupplyChainSection() {
                 {String(CHAIN[active]).padStart(2, '0')} / {t(`platformMessage.chain.${CHAIN[active]}.station`)}
               </p>
               <h3 className="mt-3 text-xl font-bold leading-tight text-gray-900 sm:text-2xl">
-                {t(`platformMessage.chain.${CHAIN[active]}.component`)}
+                {t(`platformMessage.chain.${CHAIN[active]}.component`)} 
               </h3>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
                 {t(`platformMessage.chain.${CHAIN[active]}.desc`)}
