@@ -72,8 +72,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@prisma/client', 'winston', 'pino'],
   // Configure Cloudinary images and Google profile images
   images: {
-    // Landing pages use custom quality values beyond the Next default (75).
-    qualities: [55, 60, 65, 75, 85, 90, 92, 100],
+    // Cache stable optimized images for 31 days to reduce repeat transformations.
+    minimumCacheTTL: 2678400,
+    // Keep only three image quality tiers to reduce unique transformation variants.
+    qualities: [60, 75, 90],
     remotePatterns: [
       {
         protocol: 'https',
