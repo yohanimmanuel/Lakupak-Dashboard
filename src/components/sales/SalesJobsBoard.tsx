@@ -8,6 +8,7 @@ import * as XLSX from 'xlsx';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useUserStore } from '@/store/userStore';
 import { SkeletonTablePage } from '@/components/skeleton/SkeletonTablePage';
+import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import JobsStatcards from './JobsStatcards';
 import JobsTable from './JobsTable';
 import { SalesJobRow, salesJobStatusKey } from './salesJobTypes';
@@ -39,6 +40,7 @@ const JOBS_QUERY = `
 
 export default function SalesJobsBoard() {
   const t = useTranslations('dashboard.sales.salesJobs');
+  const dashboardRefresh = useDashboardRefresh();
   const router = useRouter();
   const userId = useUserStore((state) => state.user?.id);
   const [jobs, setJobs] = useState<SalesJobRow[]>([]);
@@ -60,6 +62,16 @@ export default function SalesJobsBoard() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Failed to load jobs'))
       .finally(() => setInitialLoading(false));
   }, [load]);
+
+  const refreshJobs = () => void dashboardRefresh.refresh(async () => {
+    try {
+      await load();
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to refresh jobs');
+      throw err;
+    }
+  });
 
   const typeLabel = (jobType: string) => t(`types.${jobType}` as 'types.take_order');
   const statusLabel = (status: string) => t(`status.${salesJobStatusKey(status)}` as 'status.pending');
@@ -97,6 +109,7 @@ export default function SalesJobsBoard() {
           <h2 className="truncate text-2xl font-bold text-black">{t('title')}</h2>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
+          <DashboardRefreshButton onRefresh={refreshJobs} refreshing={dashboardRefresh.refreshing} label={t("refresh")} />
           <button
             type="button"
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 @4xl/main:w-auto"
@@ -118,6 +131,7 @@ export default function SalesJobsBoard() {
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       )}
 
+      <DashboardRefreshOverlay phase={dashboardRefresh.phase} loadingLabel={t('refreshing')} successLabel={t('refreshed')} errorLabel={t('refreshFailed')} />
       <JobsStatcards jobs={jobs} />
       <JobsTable
         jobs={jobs}
