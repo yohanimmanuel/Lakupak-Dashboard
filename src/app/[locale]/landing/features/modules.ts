@@ -64,8 +64,8 @@ export const FEATURE_MODULES: FeatureModuleDef[] = [
     group: 'sell',
     icon: BadgeDollarSign,
     surfaces: ['dashboard'],
-    // Team steps only for now; jobs steps stay paused in FeatureModulePage media/copy
-    pointsCount: 2,
+    // Two team-management steps plus Marketplace order flow.
+    pointsCount: 3,
     highlightsCount: 3,
   },
   {
