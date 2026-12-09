@@ -3,7 +3,7 @@
 import { SkeletonLogisticsPage } from '@/components/skeleton/SkeletonLogisticsPage';
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCcw, Download, Plus, Check , RefreshCw } from 'lucide-react';
+import { Download, Plus, Check , RefreshCw } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import OrderfleetList, {
   type FleetOrderSummary,
