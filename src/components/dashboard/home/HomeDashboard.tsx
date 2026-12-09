@@ -1204,10 +1204,10 @@ const supplierInsights = useMemo(() => {
                         <h2 className="text-sm font-semibold leading-none text-black">
                           {widgetName(id)}
                         </h2>
-                        {id === 'opportunities' ? (
+                        {id === 'opportunities' || id === 'conversion' ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#f7faff] px-2 py-0.5 text-[11px] font-semibold leading-none text-[#0a61d7]">
                             <Sparkles className="h-3 w-3" />
-                            {widgetText('opportunities', 'aiAnalysis')}
+                            {widgetText(id, 'aiAnalysis')}
                           </span>
                         ) : null}
                       </div>
