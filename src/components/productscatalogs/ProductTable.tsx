@@ -149,13 +149,16 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [selectedTab, setSelectedTab] = useState("All");
   const [selectedStockFilter, setSelectedStockFilter] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("All Types");
+  const [selectedItemCategory, setSelectedItemCategory] = useState("");
   const [selectedOfferFilter, setSelectedOfferFilter] = useState("all");
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
   
   // Get dynamic filters based on current products
   const categoryFilters = getTypeFilters(products);
+  const itemCategoryFilters = Array.from(new Set(products.map(product => String(product.itemCategory ?? '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   const [showStockDropdown, setShowStockDropdown] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [showItemCategoryDropdown, setShowItemCategoryDropdown] = useState(false);
   const [showOfferDropdown, setShowOfferDropdown] = useState(false);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
@@ -189,6 +192,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   
   if (selectedTab !== "All") filteredProducts = filteredProducts.filter((p: ProductTableRow) => p.status === selectedTab);
   if (selectedCategory !== "All Types") filteredProducts = filteredProducts.filter((p: ProductTableRow) => p.productType === selectedCategory);
+  if (selectedItemCategory) filteredProducts = filteredProducts.filter((p: ProductTableRow) => products.some(product => product.productId === p.productId && String(product.itemCategory ?? "").trim() === selectedItemCategory));
   
   if (selectedStockFilter !== "all") {
     filteredProducts = filteredProducts.filter((p: ProductTableRow) => {
@@ -734,6 +738,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 setShowCategoryDropdown(false);
                 setShowFilterDropdown(false);
                 setShowOfferDropdown(false);
+                setShowItemCategoryDropdown(false);
               }}
             >
               <Filter className="w-4 h-4" />
@@ -771,6 +776,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 setShowStockDropdown(false);
                 setShowFilterDropdown(false);
                 setShowOfferDropdown(false);
+                setShowItemCategoryDropdown(false);
               }}
             >
               <Filter className="w-4 h-4" />
@@ -799,6 +805,45 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
             )}
           </div>
 
+          {/* Item Category Filter Dropdown — same UI pattern as Type Filter */}
+          <div className="relative w-full @4xl/main:w-auto">
+            <button
+              className="flex w-full items-center justify-between gap-1 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 @4xl/main:w-auto @4xl/main:justify-start"
+              onClick={() => {
+                setShowItemCategoryDropdown(v => !v);
+                setShowCategoryDropdown(false);
+                setShowStockDropdown(false);
+                setShowFilterDropdown(false);
+                setShowOfferDropdown(false);
+              }}
+            >
+              <Filter className="w-4 h-4" />
+              {selectedItemCategory || tTable('allItemCategories')}
+              <ChevronDown className="w-4 h-4 ml-1 text-gray-500" />
+            </button>
+            {showItemCategoryDropdown && (
+              <div className="absolute left-0 z-20 mt-2 w-40 rounded-lg border border-[#e6e6e6] bg-white shadow">
+                {['', ...itemCategoryFilters].map((category) => (
+                  <button
+                    key={category || 'all'}
+                    onClick={() => {
+                      setSelectedItemCategory(category);
+                      setShowItemCategoryDropdown(false);
+                      setPage(1);
+                    }}
+                    className={`w-full text-left px-4 py-2 text-sm first:rounded-t-lg last:rounded-b-lg ${
+                      selectedItemCategory === category
+                        ? 'text-[#0a61d7] font-semibold hover:bg-gray-100'
+                        : 'text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    {category || tTable('allItemCategories')}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Offer Filter Dropdown */}
           <div className="relative w-full @4xl/main:w-auto">
             <button
@@ -808,6 +853,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 setShowStockDropdown(false);
                 setShowFilterDropdown(false);
                 setShowCategoryDropdown(false);
+                setShowItemCategoryDropdown(false);
               }}
             >
               <Gift className="w-4 h-4" />

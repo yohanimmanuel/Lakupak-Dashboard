@@ -235,6 +235,7 @@
     }
   },
   "table": {
+    "allItemCategories": "All Item Categories",
     "searchPlaceholder": "Search products...",
     "gridView": "Grid View",
     "listView": "List View",
