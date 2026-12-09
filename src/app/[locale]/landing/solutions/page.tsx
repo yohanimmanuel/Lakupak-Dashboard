@@ -115,7 +115,7 @@ export default function SolutionsPage() {
                         src="/femaleworkerwarehouse.png"
                         alt="Female Worker Warehouse"
                         fill
-                        quality={100}
+                        quality={90}
                         className="object-cover"
                         sizes="(min-width:1280px) 900px, (min-width:1024px) 700px, 100vw"
                         priority
@@ -126,7 +126,7 @@ export default function SolutionsPage() {
                         src="/deliveryman.png"
                         alt="Ecommerce Delivery Man"
                         fill
-                        quality={100}
+                        quality={90}
                         className="object-cover"
                         sizes="(min-width:1280px) 900px, (min-width:1024px) 700px, 100vw"
                         priority
