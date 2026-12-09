@@ -94,16 +94,17 @@ export function isFiniteNonNegativeNumber(value: unknown): boolean {
 export function isCompleteCombination(combo: Combination, currencyCode?: string): boolean {
   const purchaseRaw = String(combo.purchasePrice ?? '').trim();
   const sellingRaw = String(combo.sellingPrice ?? '').trim();
-  if (!purchaseRaw || !sellingRaw) return false;
+  if (!sellingRaw) return false;
 
-  const purchase = parseNumberByCurrency(purchaseRaw, currencyCode);
+  // Cost can be unknown (blank) or explicitly zero without blocking publication.
+  const purchase = purchaseRaw ? parseNumberByCurrency(purchaseRaw, currencyCode) : 0;
   const selling = parseNumberByCurrency(sellingRaw, currencyCode);
 
   return (
     Number.isFinite(purchase) &&
     purchase >= 0 &&
     Number.isFinite(selling) &&
-    selling >= 0 &&
+    selling > 0 &&
     isFiniteNonNegativeNumber(combo.stockQuantity) &&
     isFiniteNonNegativeNumber(combo.lowStockThreshold)
   );

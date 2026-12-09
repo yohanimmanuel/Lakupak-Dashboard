@@ -80,6 +80,31 @@ describe('products.publishMarketplaceProduct (integration)', () => {
     expect(listing.nodes.some((n) => (n as { id?: string }).id === productId)).toBe(false);
   });
 
+  it('allows publishing when purchase price is zero', async () => {
+    const distributor = await createTestDistributor();
+    const productId = 'P-ZERO-COST';
+    await createDraftProductReadyToPublish(distributor.id, productId);
+    await prisma.variantOption.updateMany({
+      where: { product: { productId, userId: distributor.id } },
+      data: { purchasePrice: '0' },
+    });
+    const result = await publishMarketplaceProduct({ userId: distributor.id, productId, action: 'publish' });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects publishing when selling price is zero', async () => {
+    const distributor = await createTestDistributor();
+    const productId = 'P-ZERO-SELL';
+    await createDraftProductReadyToPublish(distributor.id, productId);
+    await prisma.variantOption.updateMany({
+      where: { product: { productId, userId: distributor.id } },
+      data: { sellingPrice: '0' },
+    });
+    await expect(
+      publishMarketplaceProduct({ userId: distributor.id, productId, action: 'publish' }),
+    ).rejects.toThrow(/selling price/i);
+  });
+
   it('rejects publish when product has no images', async () => {
     const distributor = await createTestDistributor();
     const productId = 'P-PUBLISH-NO-IMG';
