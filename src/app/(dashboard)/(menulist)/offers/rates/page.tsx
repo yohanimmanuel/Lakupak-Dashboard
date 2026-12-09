@@ -3,7 +3,7 @@
 import { SkeletonTablePage } from '@/components/skeleton/SkeletonTablePage';
 import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, RefreshCcw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import OfferStatCards from '@/components/offersincentivesdisc/OfferStatCards';
 import OfferTable from '@/components/offersincentivesdisc/OfferTable';
 import { useRouter } from 'next/navigation';
