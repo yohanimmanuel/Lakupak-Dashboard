@@ -408,7 +408,7 @@ function PointDiagonalStack({
             alt=""
             width={front.width}
             height={front.height}
-            quality={92}
+            quality={90}
             className="block h-auto w-full rounded-lg"
             sizes={
               frontWidthClass
@@ -472,7 +472,7 @@ function PointStraightStack({
               alt=""
               width={front.width}
               height={front.height}
-              quality={92}
+              quality={90}
               className="block h-auto w-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.28)]"
               sizes="56px"
             />
@@ -511,7 +511,7 @@ function PointStraightStack({
               alt=""
               width={front.width}
               height={front.height}
-              quality={92}
+              quality={90}
               className="block h-auto max-h-[210px] w-full rounded-lg object-contain sm:max-h-[280px]"
               sizes="(min-width: 1024px) 150px, 28vw"
             />
@@ -550,7 +550,7 @@ function PointStraightStack({
             alt=""
             width={front.width}
             height={front.height}
-            quality={92}
+            quality={90}
             className="block h-auto w-full rounded-lg"
             sizes="(min-width: 1024px) 400px, 72vw"
           />
