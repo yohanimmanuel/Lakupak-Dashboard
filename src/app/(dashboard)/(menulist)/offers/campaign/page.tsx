@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { FilePenLine, Gift, Plus, RefreshCcw, Zap } from 'lucide-react';
@@ -12,6 +13,7 @@ import OfferCampaignTable, { type CampaignOfferRow } from '@/components/offersin
 const OFFERS_API_PAGE_SIZE = 100;
 
 export default function CampaignPage() {
+  const dashboardRefresh = useDashboardRefresh();
   const t = useTranslations('dashboard.offers.campaign');
   const [rows, setRows] = useState<CampaignOfferRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,14 +93,7 @@ export default function CampaignPage() {
       <div className="mb-4 flex min-w-0 flex-col gap-4 @5xl/main:flex-row @5xl/main:items-center @5xl/main:justify-between">
         <h1 className="min-w-0 truncate text-2xl font-bold text-gray-900">{t('listTitle')}</h1>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-50 @4xl/main:w-auto"
-          >
-            <RefreshCcw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            {t('refresh')}
-          </button>
+          <DashboardRefreshButton onRefresh={() => void dashboardRefresh.refresh(async () => { await load(); })} refreshing={dashboardRefresh.refreshing} label={t('refresh')} />
           <Link
             href="/offers/campaign/new"
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0a61d7] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0851b8] @4xl/main:w-auto"
@@ -126,6 +121,7 @@ export default function CampaignPage() {
       </div>
 
       <OfferCampaignTable rows={rows} loading={loading} onRefreshAction={load} />
+    <DashboardRefreshOverlay phase={dashboardRefresh.phase} />
     </div>
   );
 }
