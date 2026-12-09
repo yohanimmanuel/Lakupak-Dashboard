@@ -853,6 +853,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 setShowStockDropdown(false);
                 setShowFilterDropdown(false);
                 setShowCategoryDropdown(false);
+                setShowItemCategoryDropdown(false);
               }}
             >
               <Gift className="w-4 h-4" />
@@ -867,7 +868,6 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     onClick={() => {
                       setSelectedOfferFilter(filter.value);
                       setShowOfferDropdown(false);
-                setShowItemCategoryDropdown(false);
                     }}
                     className={`w-full text-left px-4 py-2 text-sm first:rounded-t-lg last:rounded-b-lg ${
                       selectedOfferFilter === filter.value
