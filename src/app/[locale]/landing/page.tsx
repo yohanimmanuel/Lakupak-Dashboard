@@ -1500,27 +1500,16 @@ export default function LandingPage() {
           tone="white"
           mediaMinHeightClass="h-[420px] sm:h-[520px]"
           media={
-            <div className="grid h-full w-full max-w-6xl grid-cols-1 items-center gap-3 px-3 py-4 sm:grid-cols-[1.15fr_0.85fr] sm:gap-5 sm:px-6 sm:py-6">
-              <div className="mx-auto w-full max-w-5xl overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_16px_40px_-16px_rgba(15,23,42,0.28)]">
+            <div className="flex h-full w-full items-center justify-center px-2 sm:px-6">
+              <div className="w-full max-w-5xl overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_16px_40px_-16px_rgba(15,23,42,0.28)]">
                 <Image
                   src="/Dashboardsales5.png"
                   alt={t('features.sales.title')}
                   width={1507}
                   height={771}
                   quality={90}
-                  className="block h-auto max-h-[155px] w-full rounded-lg object-contain sm:max-h-[320px]"
-                  sizes="(min-width: 1024px) 620px, 90vw"
-                />
-              </div>
-              <div className="mx-auto w-full max-w-xl overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_16px_40px_-16px_rgba(10,97,215,0.22)]">
-                <Image
-                  src="/Dashboardmarketplace11.png"
-                  alt={t('features.sales.5.title')}
-                  width={896}
-                  height={677}
-                  quality={90}
-                  className="block h-auto max-h-[155px] w-full rounded-lg object-contain sm:max-h-[320px]"
-                  sizes="(min-width: 1024px) 460px, 90vw"
+                  className="block h-auto max-h-[140px] w-full rounded-lg object-contain sm:max-h-[280px]"
+                  sizes="(min-width: 1024px) 1024px, 100vw"
                 />
               </div>
             </div>
@@ -1528,7 +1517,6 @@ export default function LandingPage() {
           points={[
             { titleKey: 'features.sales.1.title', descKey: 'features.sales.1.desc' },
             { titleKey: 'features.sales.2.title', descKey: 'features.sales.2.desc' },
-            { titleKey: 'features.sales.5.title', descKey: 'features.sales.5.desc' },
           ]}
         />
 
