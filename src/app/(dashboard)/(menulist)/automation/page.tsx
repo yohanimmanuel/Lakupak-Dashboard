@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAutomationTranslations } from '@/hooks/useAutomationTranslations';
@@ -60,6 +61,7 @@ const SET_STATUS_MUTATION = `
 `;
 
 export default function AutomationPage() {
+  const dashboardRefresh = useDashboardRefresh();
   const router = useRouter();
   const user = useUserStore((s) => s.user);
   const { tPage, translateTrigger } = useAutomationTranslations();
@@ -170,14 +172,7 @@ export default function AutomationPage() {
           <h2 className="mb-2 truncate text-2xl font-bold text-black">{tPage('title')}</h2>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto" data-tour="automation-actions">
-          <button
-            type="button"
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:opacity-50 @4xl/main:w-auto"
-            onClick={() => void fetchWorkflows('refresh')}
-            disabled={refreshing}
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> {tPage('refresh')}
-          </button>
+          <DashboardRefreshButton onRefresh={() => void dashboardRefresh.refresh(async () => { await () => fetchWorkflows('refresh')(); })} refreshing={dashboardRefresh.refreshing} label={tPage('refresh')} />
           <button
             type="button"
             onClick={() => router.push('/automation/new')}
@@ -206,6 +201,7 @@ export default function AutomationPage() {
           onEditAction={(id) => router.push(`/automation/details?id=${id}`)}
         />
       </div>
+    <DashboardRefreshOverlay phase={dashboardRefresh.phase} />
     </div>
   );
 }
