@@ -172,6 +172,11 @@ const POINT_MEDIA: Partial<Record<FeatureModuleSlug, Record<number, PointMediaCo
       backWidthClass: 'w-[88%] sm:w-[82%]',
       frontWidthClass: 'w-[88%] sm:w-[82%]',
     },
+    3: {
+      type: 'single',
+      placement: 'center',
+      image: { src: '/Dashboardmarketplace11.png', width: 896, height: 677 },
+    },
     // MVP pause: sales jobs steps
     // 3: {
     //   type: 'single',
