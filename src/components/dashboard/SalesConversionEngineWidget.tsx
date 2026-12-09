@@ -80,18 +80,6 @@ export default function SalesConversionEngineWidget({
       hint: t('overdueBuyersHint'),
       value: insights.overdueBuyers,
     },
-    {
-      key: 'quotes',
-      label: t('quotesFollowUp'),
-      hint: t('quotesFollowUpHint'),
-      value: insights.quotesAwaitingAction,
-    },
-    {
-      key: 'attributed',
-      label: t('ordersAttributed'),
-      hint: t('ordersAttributedHint'),
-      value: insights.ordersAttributed,
-    },
   ];
 
   const reasonFor = (opportunity: SalesConversionOpportunity) => {
@@ -138,7 +126,7 @@ export default function SalesConversionEngineWidget({
           <span className="font-semibold text-[#0a61d7]">{t('aiAnalysis')}.</span> {t('description')}
         </span>
       </p>
-        <div className="grid grid-cols-2 gap-3 @5xl/main:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3">
           {metrics.map((metric) => (
             <div key={metric.key} className="rounded-lg border border-[#e6e6e6] bg-[#fbfcfe] px-3 py-3">
               <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">{metric.label}</p>
