@@ -3,7 +3,7 @@
 import { SkeletonTeamPage } from '@/components/skeleton/SkeletonTeamPage';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCcw, Download, Plus, Check } from 'lucide-react';
+import { RefreshCcw, Download, Plus, Check , RefreshCw } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import TeamList from '@/components/sales/TeamList';
 import { SalesAgent, SalesTeam } from '@/components/sales/TeamList';
@@ -289,11 +289,8 @@ export default function SalesTeamPage() {
           <h1 className="mb-2 truncate text-2xl font-bold text-gray-900">{tTeam('title')}</h1>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">
-          <button
-            onClick={fetchData}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-50 @4xl/main:w-auto"
-          >
-            <RefreshCcw className="h-4 w-4" />
+          <button type="button" onClick={fetchData} disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 @4xl/main:w-auto">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {tTeam('refresh')}
           </button>
           <button
