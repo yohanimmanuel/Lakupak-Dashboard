@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DashboardRefreshButton, DashboardRefreshOverlay, useDashboardRefresh } from '@/components/shared/DashboardRefresh';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { FilePenLine, Gift, Plus, RefreshCcw, Zap } from 'lucide-react';
+import { FilePenLine, Gift, Plus, Zap } from 'lucide-react';
 import { SkeletonTablePage } from '@/components/skeleton/SkeletonTablePage';
 import { STAT_ICON_BG_BLUE, STAT_ICON_BG_GREEN, STAT_ICON_BLUE, STAT_ICON_GREEN } from '@/utils/statCardStyles';
 import OfferCampaignTable, { type CampaignOfferRow } from '@/components/offersincentivesdisc/OfferCampaignTable';
