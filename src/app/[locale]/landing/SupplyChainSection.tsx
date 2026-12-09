@@ -18,6 +18,11 @@ const CHAIN_IMAGES = [
   '/Dashboardsalesmanager.png',
 ] as const;
 
+const MARKETPLACE_IMAGES = [
+  '/Dashboardmarketplace6.png',
+  '/Dashboardmarketplace8.png',
+] as const;
+
 type Stop = { x: number; y: number; label: 'above' | 'below' };
 
 /** Stations sit on flat stretches. Curves between them keep the van on a road. */
@@ -279,8 +284,8 @@ export function SupplyChainSection() {
       data-build="2"
       className="relative overflow-hidden border-y border-gray-200 bg-[#f7f9fc] py-16 text-gray-900 sm:py-20"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <Reveal className="grid max-w-6xl grid-cols-1 items-start gap-5 md:grid-cols-[1.15fr_0.85fr] md:gap-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Reveal className="grid max-w-7xl grid-cols-1 items-start gap-5 md:grid-cols-[1.15fr_0.85fr] md:gap-16">
           <h2 className="mt-0 text-3xl font-bold leading-tight tracking-tight text-gray-900 sm:text-4xl lg:text-[2.75rem]">
             {t('platformMessage.title')}
           </h2>
@@ -445,25 +450,38 @@ export function SupplyChainSection() {
               key={active}
               framed={false}
               insetClass="p-2 sm:p-3"
-              className={`w-full shrink-0 animate-fade-in sm:w-[44%] ${
-                active === 3 ? 'sm:!w-[154px]' : ''
-              }`}
-              minHeightClass={active === 3 ? 'h-[260px] sm:h-[280px]' : 'h-[190px] sm:h-[250px]'}
+              className="w-full shrink-0 animate-fade-in sm:w-[44%]"
+              minHeightClass="h-[190px] sm:h-[250px]"
             >
-              <div
-                className={`relative mx-auto overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)] ${
-                  active === 3 ? 'h-[92%] w-[78%]' : 'h-[78%] w-[90%]'
-                }`}
-              >
-                <Image
-                  src={CHAIN_IMAGES[active]}
-                  alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
-                  fill
-                  priority
-                  sizes={active === 3 ? '(min-width: 640px) 120px, 78vw' : '(min-width: 640px) 360px, 90vw'}
-                  className="object-contain p-1.5"
-                />
-              </div>
+              {active === 3 ? (
+                <div className="flex h-[88%] w-full items-center justify-center gap-2 sm:gap-3">
+                  {MARKETPLACE_IMAGES.map((src, imageIndex) => (
+                    <div
+                      key={src}
+                      className="relative h-full max-h-[224px] aspect-[1000/2048] shrink-0 overflow-hidden rounded-lg border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)]"
+                    >
+                      <Image
+                        src={src}
+                        alt={`${t('platformMessage.chain.4.component')} preview ${imageIndex + 1}`}
+                        fill
+                        sizes="(min-width: 1024px) 112px, 24vw"
+                        className="object-contain p-1"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="relative mx-auto h-[78%] w-[90%] overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_10px_28px_-16px_rgba(15,23,42,0.22)]">
+                  <Image
+                    src={CHAIN_IMAGES[active]}
+                    alt={`${t(`platformMessage.chain.${CHAIN[active]}.component`)} preview`}
+                    fill
+                    priority
+                    sizes="(min-width: 640px) 360px, 90vw"
+                    className="object-contain p-1.5"
+                  />
+                </div>
+              )}
             </FeatureMediaFrame>
             <div key={`stage-copy-${active}`} className="min-w-0 flex-1 animate-fade-in">
               <p className="text-xs font-semibold tracking-[0.18em] text-[#0a61d7]">
