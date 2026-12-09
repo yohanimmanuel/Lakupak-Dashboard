@@ -2260,10 +2260,10 @@ const findMarketplacePublishBlocker = (product: MarketplacePublishCandidate): st
   const allVariantsComplete = variantOptions.every((variant) => {
     const purchase = parseMoney(variant.purchasePrice);
     const selling = parseMoney(variant.sellingPrice);
-    return Number.isFinite(purchase) && purchase >= 0 && Number.isFinite(selling) && selling >= 0;
+    return Number.isFinite(purchase) && purchase >= 0 && Number.isFinite(selling) && selling > 0;
   });
   if (!allVariantsComplete) {
-    return 'All product variants must have complete pricing (purchase price and selling price)';
+    return 'All product variants must have a selling price greater than zero and a non-negative purchase price';
   }
 
   const totalStock = variantOptions.reduce((sum, variant) => sum + (variant.stockQuantity || 0), 0);
