@@ -257,6 +257,10 @@
         "3": {
           "title": "Pesanan Marketplace di Sales",
           "desc": "Retailer memesan melalui Marketplace privat Anda. Pesanan masuk ke Dashboard agar tim sales dapat memantau pembelian dan menindaklanjutinya."
+        },
+        "4": {
+          "title": "Sales Conversion Engine",
+          "desc": "Analisis AI menghubungkan Penjualan, Pesanan, dan Klien untuk menunjukkan siapa yang perlu ditindaklanjuti, alasannya, dan tindakan berikutnya agar permintaan menjadi pesanan."
         }
       }
     },
