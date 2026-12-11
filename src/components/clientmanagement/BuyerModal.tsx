@@ -1793,6 +1793,16 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
             </div>
           </div>
           
+          {/* Business description uses the existing buyer notes field displayed in BuyerProfile. */}
+          <ClientField
+            className="mb-4"
+            label={tBuyersProfile('businessDescription')}
+            value={form.notes || ''}
+            onChange={(notes) => setForm((f) => ({ ...f, notes }))}
+            placeholder={tBuyersProfile('businessDescription')}
+            rows={3}
+          />
+
           {/* Address + map */}
           <div>
           <ClientField
@@ -2387,19 +2397,6 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
             />
           </div>
           
-          {/* Notes */}
-          <ClientField
-            className="mb-4"
-            label={
-              <>
-                {tBuyersModal('notesTags')}{' '}
-                <span className="text-xs text-gray-400 font-normal">{tBuyersModal('commaSeparated')}</span>
-              </>
-            }
-            value={form.notes || ''}
-            onChange={(notes) => setForm((f) => ({ ...f, notes }))}
-            placeholder={tBuyersModal('notesPlaceholder')}
-          />
         </form>
         <div className="sticky bottom-0 z-20 flex justify-end rounded-b-lg border-t border-[#e6e6e6] bg-white p-4">
           <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center @5xl/main:w-auto">

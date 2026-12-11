@@ -28,19 +28,21 @@ const QUERY = `
   }
 `;
 
+const assignmentCache = new Map<number, AssignedSalesAgent[]>();
+
 /** Read existing sales-agent assignments, never infer them from orders or visits. */
 export function useBuyerAssignedSales(userId?: number) {
-  const [agents, setAgents] = useState<AssignedSalesAgent[]>([]);
+  const [agents, setAgents] = useState<AssignedSalesAgent[]>(() => userId ? assignmentCache.get(userId) ?? [] : []);
   useEffect(() => {
     let active = true;
-    setAgents([]);
-    if (!userId) return;
+    if (!userId) { setAgents([]); return; }
+    setAgents(assignmentCache.get(userId) ?? []);
     const load = async () => {
       try {
         const result = await fetchBuyerAssignedSales(userId);
         if (active) setAgents(result);
       } catch {
-        if (active) setAgents([]);
+        if (active && !assignmentCache.has(userId)) setAgents([]);
       }
     };
     void load();
@@ -59,5 +61,6 @@ export async function fetchBuyerAssignedSales(userId: number): Promise<AssignedS
     result.push(...data.salesAgents.nodes);
     if (page >= data.salesAgents.pagination.totalPages) break;
   }
+  assignmentCache.set(userId, result);
   return result;
 }

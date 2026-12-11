@@ -2,7 +2,7 @@
 
 import React from "react";
 import { createPortal } from "react-dom";
-import { Phone, MapPin, Tag, Truck, Info, Calendar, BarChart2, ArrowLeft, Edit, Copy, Mail, ChevronLeft, ChevronRight, User, Plus, X, Package, CheckCircle2 } from "lucide-react";
+import { Phone, MapPin, Tag, Truck, Info, Calendar, BarChart2, ArrowLeft, Edit, Copy, Mail, ChevronLeft, ChevronRight, User, Plus, X, Package, CheckCircle2, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from 'recharts';
 import { useState, useEffect, useRef } from 'react';
@@ -1128,7 +1128,7 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
         </div>
         <div className="min-w-0 @3xl/main:col-span-3 flex">
         <section className="min-w-0 w-full h-full rounded-lg border border-[#e6e6e6] bg-white p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-md font-semibold text-black">Assigned Sales</h3>{assignedSales.length === 1 && <Link href={`/sales/team/details?id=${encodeURIComponent(assignedSales[0].id)}`} className="inline-flex rounded-lg border border-[#0a61d7] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-blue-50">View sales details</Link>}</div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-md font-semibold text-black">Assigned Sales</h3>{assignedSales.length === 1 && <Link href={`/sales/team/details?id=${encodeURIComponent(assignedSales[0].id)}`} className="inline-flex items-center gap-1 text-xs font-semibold leading-none text-[#0a61d7] hover:text-[#084ba6]" >View sales details <ArrowRight className="h-4 w-4" /></Link>}</div>
           {assignedSales.length === 0 ? (
             <p className="text-sm text-gray-500">No sales agent assigned.</p>
           ) : (
@@ -1139,8 +1139,8 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   <div className="text-gray-600">Position: <span className="text-gray-900">{agent.role || '—'}</span></div>
                   <div className="text-gray-600">Phone: <span className="text-gray-900">{agent.phone || '—'}</span></div>
                   <div className="text-gray-600">Gender: <span className="text-gray-900">{agent.sex || '—'}</span></div>
-                  {assignedSales.length > 1 && <Link href={`/sales/team/details?id=${encodeURIComponent(agent.id)}`} className="inline-flex rounded-lg border border-[#0a61d7] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-blue-50">
-                    View sales details
+                  {assignedSales.length > 1 && <Link href={`/sales/team/details?id=${encodeURIComponent(agent.id)}`} className="inline-flex items-center gap-1 text-xs font-semibold leading-none text-[#0a61d7] hover:text-[#084ba6]">
+                    View sales details <ArrowRight className="h-4 w-4" />
                   </Link>}
                 </div>
               ))}
