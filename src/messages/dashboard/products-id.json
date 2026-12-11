@@ -597,6 +597,7 @@
       "skuPlaceholder": "SKU-001",
       "numberPlaceholder": "0",
       "differentStockLevelPrices": "Bedakan harga untuk setiap jenis stok?",
+      "differentStockLevelPricesHint": "Pilih Ya untuk mengatur harga opsional pada setiap jenis stok yang diaktifkan. Pilih Tidak untuk menggunakan harga default dengan konversi jenis stok.",
         "yes": "Ya",
         "no": "Tidak",
         "optionalPrice": "Opsional",
