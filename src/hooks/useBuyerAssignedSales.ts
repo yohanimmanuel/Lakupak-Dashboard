@@ -37,14 +37,7 @@ export function useBuyerAssignedSales(userId?: number) {
     if (!userId) return;
     const load = async () => {
       try {
-        const result: AssignedSalesAgent[] = [];
-        for (let page = 1; page <= 100; page++) {
-          const data = await fetchGraphQL<{
-            salesAgents: { nodes: AssignedSalesAgent[]; pagination: { totalPages: number } };
-          }>(QUERY, { userId, page, limit: 100 });
-          result.push(...data.salesAgents.nodes);
-          if (page >= data.salesAgents.pagination.totalPages) break;
-        }
+        const result = await fetchBuyerAssignedSales(userId);
         if (active) setAgents(result);
       } catch {
         if (active) setAgents([]);
@@ -54,4 +47,17 @@ export function useBuyerAssignedSales(userId?: number) {
     return () => { active = false; };
   }, [userId]);
   return agents;
+}
+
+/** Fetch all pages so the buyer table can load assignments alongside buyers. */
+export async function fetchBuyerAssignedSales(userId: number): Promise<AssignedSalesAgent[]> {
+  const result: AssignedSalesAgent[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const data = await fetchGraphQL<{
+      salesAgents: { nodes: AssignedSalesAgent[]; pagination: { totalPages: number } };
+    }>(QUERY, { userId, page, limit: 100 });
+    result.push(...data.salesAgents.nodes);
+    if (page >= data.salesAgents.pagination.totalPages) break;
+  }
+  return result;
 }
