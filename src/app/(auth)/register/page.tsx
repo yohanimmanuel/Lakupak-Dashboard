@@ -705,7 +705,7 @@ function RegisterPageInner() {
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
-      <AuthDecorativeBackground variant="light" />
+      <AuthDecorativeBackground variant="dotted" />
       <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col p-6 sm:p-6">
         <div className="mb-4 rounded-xl border border-white/80 bg-white/70 p-6 shadow-lg shadow-[#0a61d7]/5 backdrop-blur-sm text-center sm:text-left animate-fade-in-up">
           <a href="/" aria-label={tRegister('goHome')} className="inline-block mb-4">
