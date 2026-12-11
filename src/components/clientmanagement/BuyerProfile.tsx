@@ -291,7 +291,7 @@ type BuyerOrderDetail = {
 export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileProps) {
   const user = useUserStore(state => state.user);
   const router = useRouter();
-  const assignedSales = useBuyerAssignedSales(user?.id).filter((agent) => agent.assignedClients.some((client) => client.buyerId === buyer.buyerId));
+  const assignedSales = useBuyerAssignedSales(user?.id ?? undefined).filter((agent) => agent.assignedClients.some((client) => client.buyerId === buyer.buyerId));
   const { tBuyersProfile, tBuyersModal, tShared, translateStatus } = useClientsTranslations();
   const { translateOfferStatus, tTable: tOffersTable } = useOffersTranslations();
   const dateLocale = user?.language === 'id' ? 'id-ID' : 'en-US';
