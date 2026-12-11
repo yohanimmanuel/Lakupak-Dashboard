@@ -16,6 +16,7 @@ import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 import { useOffersTranslations } from '@/hooks/useOffersTranslations';
 import { useRouter } from 'next/navigation';
+import { useBuyerAssignedSales } from '@/hooks/useBuyerAssignedSales';
 import type { Offer } from '@/types/offer';
 import { formatDiscount } from '@/components/offersincentivesdisc/OfferTable';
 import { getVisiblePageNumbers } from '@/utils/tablePagination';
@@ -290,6 +291,7 @@ type BuyerOrderDetail = {
 export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileProps) {
   const user = useUserStore(state => state.user);
   const router = useRouter();
+  const assignedSales = useBuyerAssignedSales(user?.id).filter((agent) => agent.assignedClients.some((client) => client.buyerId === buyer.buyerId));
   const { tBuyersProfile, tBuyersModal, tShared, translateStatus } = useClientsTranslations();
   const { translateOfferStatus, tTable: tOffersTable } = useOffersTranslations();
   const dateLocale = user?.language === 'id' ? 'id-ID' : 'en-US';
@@ -1090,8 +1092,10 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
         </div>
       </div>
       </div>
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-7">
+        <div className="min-w-0 @3xl/main:col-span-4">
       {/* Business description (from notes) — between profile row and orders */}
-      <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
+      <div className="min-w-0 bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-3 font-semibold text-md text-black">{tBuyersProfile('businessDescription')}</div>
         {notes.length === 0 ? (
           <p className="text-sm text-gray-500">{tBuyersProfile('noBusinessDescription')}</p>
@@ -1121,6 +1125,30 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
           </div>
         )}
           </div>
+        </div>
+        <div className="min-w-0 @3xl/main:col-span-3">
+        <section className="min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-4">
+          <h3 className="mb-3 text-md font-semibold text-black">Assigned Sales</h3>
+          {assignedSales.length === 0 ? (
+            <p className="text-sm text-gray-500">No sales agent assigned.</p>
+          ) : (
+            <div className="space-y-4">
+              {assignedSales.map((agent) => (
+                <div key={agent.id} className="space-y-2 text-sm">
+                  <div className="font-semibold text-gray-900">{agent.name}</div>
+                  <div className="text-gray-600">Position: <span className="text-gray-900">{agent.role || '—'}</span></div>
+                  <div className="text-gray-600">Phone: <span className="text-gray-900">{agent.phone || '—'}</span></div>
+                  <div className="text-gray-600">Gender: <span className="text-gray-900">{agent.sex || '—'}</span></div>
+                  <Link href={`/sales/team/details?id=${encodeURIComponent(agent.id)}`} className="inline-flex rounded-lg border border-[#0a61d7] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-blue-50">
+                    View sales details
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+        </div>
+      </div>
       {/* Second Row: Order/Product Details */}
       <div className="min-w-0 max-w-full bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-4">
