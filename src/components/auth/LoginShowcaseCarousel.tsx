@@ -196,8 +196,8 @@ export function LoginShowcaseCarousel() {
         className="pointer-events-none absolute inset-0 opacity-40"
         style={{
           backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)',
-          backgroundSize: '32px 32px',
+            'radial-gradient(circle, rgba(255,255,255,0.24) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
         }}
       />
       <div className="pointer-events-none absolute -right-16 top-16 h-72 w-72 rounded-[2.5rem] bg-white/10" />
