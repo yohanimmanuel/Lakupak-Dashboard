@@ -597,6 +597,7 @@
       "skuPlaceholder": "SKU-001",
       "numberPlaceholder": "0",
       "differentStockLevelPrices": "Make price different in each stock level?",
+      "differentStockLevelPricesHint": "Choose Yes to set optional prices for each enabled stock level. Choose No to use the default price with stock-level conversions.",
         "yes": "Yes",
         "no": "No",
         "optionalPrice": "Optional",
