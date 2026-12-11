@@ -162,7 +162,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     const keysWithPrices = new Set<string>();
     for (const combo of combinations) {
       for (const key of Object.keys(combo.segmentPrices ?? {})) {
-        if (String(combo.segmentPrices?.[key] ?? '').trim()) keysWithPrices.add(key);
+        if (String(combo.segmentPrices?.[key] ?? '').trim() || Object.values(combo.segmentStockLevelPrices?.[key] ?? {}).some(level => String(level.sellingPrice ?? '').trim())) keysWithPrices.add(key);
       }
     }
     const seeded = marketSegmentOptions.filter((label) => keysWithPrices.has(segmentPriceKey(label)));
@@ -215,6 +215,11 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     const key = segmentPriceKey(segmentLabel);
     if (!key) return;
     for (const combo of combinations) {
+      if (key in (combo.segmentStockLevelPrices ?? {})) {
+        const nextLevels = { ...(combo.segmentStockLevelPrices ?? {}) };
+        delete nextLevels[key];
+        updateCombination(combo.id, 'segmentStockLevelPrices', nextLevels);
+      }
       if (!(key in (combo.segmentPrices ?? {}))) continue;
       const next = { ...(combo.segmentPrices ?? {}) };
       delete next[key];
@@ -246,6 +251,20 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     if (!value.trim()) delete next[key];
     else next[key] = value;
     updateCombination(combinationId, 'segmentPrices', next);
+  };
+
+  const updateSegmentLevelSellingPrice = (combinationId: string, segmentLabel: string, levelName: string, value: string) => {
+    const key = segmentPriceKey(segmentLabel);
+    if (!key) return;
+    const combination = combinations.find(row => row.id === combinationId);
+    if (!combination) return;
+    const next = { ...(combination.segmentStockLevelPrices ?? {}) };
+    const levels = { ...(next[key] ?? {}) };
+    if (!value.trim()) delete levels[levelName];
+    else levels[levelName] = { sellingPrice: value };
+    if (Object.keys(levels).length) next[key] = levels;
+    else delete next[key];
+    updateCombination(combinationId, 'segmentStockLevelPrices', next);
   };
 
   return (
@@ -1358,6 +1377,12 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
               }}
             />
 
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-gray-700">
+              <span className="font-medium">{tCatalog('variants.differentStockLevelPrices')}</span>
+              <button type="button" disabled={isViewMode || isOfferConnected} onClick={() => handleInputChange('differentStockLevelPrices', false)} className={`rounded-lg border px-3 py-1.5 ${!formData.differentStockLevelPrices ? 'border-[#0a61d7] bg-blue-50 text-[#0a61d7]' : 'border-[#e6e6e6] bg-white'}`}>{tCatalog('variants.no')}</button>
+              <button type="button" disabled={isViewMode || isOfferConnected} onClick={() => handleInputChange('differentStockLevelPrices', true)} className={`rounded-lg border px-3 py-1.5 ${formData.differentStockLevelPrices ? 'border-[#0a61d7] bg-blue-50 text-[#0a61d7]' : 'border-[#e6e6e6] bg-white'}`}>{tCatalog('variants.yes')}</button>
+            </div>
+
             <div className="mb-3 mt-4">
               <h4 className="text-sm font-semibold text-gray-800">{tCatalog('variants.segmentPricingTitle')}</h4>
               <p className="mt-1 text-xs text-gray-500">{tCatalog('variants.segmentPriceHint')}</p>
@@ -1452,6 +1477,9 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                       <th className="px-4 py-3 text-left text-xs font-medium uppercase">
                         {`${tCatalog('variants.sellingPrice')} / ${formData.sellingPriceUnit || 'Pieces'} · ${pricingTab}`}
                       </th>
+                      {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.sellingPriceUnit).map(level => (
+                        <th key={`segment-${level.name}`} className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.sellingPrice')} / ${level.name} · ${pricingTab}`}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -1536,6 +1564,50 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               ) : null}
                             </div>
                           </td>
+                          {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.sellingPriceUnit).map(level => {
+                            const value = combination.segmentStockLevelPrices?.[activeSegmentKey]?.[level.name]?.sellingPrice ?? '';
+                            const perPiece = Number(value) / level.piecesPerUnit;
+                            // Match the pricing resolver's fallback order for an empty segment-level override:
+                            // segment default -> general level override -> general default.
+                            const segmentDefault = String(combination.segmentPrices?.[activeSegmentKey] ?? '').trim();
+                            const generalLevelDefault = String(combination.stockLevelPrices?.[level.name]?.sellingPrice ?? '').trim();
+                            const baseDefault = String(combination.sellingPrice ?? '').trim();
+                            const anchorPieces = activeStockLevels.find(item => item.name === formData.sellingPriceUnit)?.piecesPerUnit || 1;
+                            const fallbackPrice = segmentDefault
+                              ? parseNumberByCurrency(segmentDefault, userCurrency) / anchorPieces * level.piecesPerUnit
+                              : generalLevelDefault
+                                ? parseNumberByCurrency(generalLevelDefault, userCurrency)
+                                : parseNumberByCurrency(baseDefault, userCurrency) / anchorPieces * level.piecesPerUnit;
+                            const hasFallback = Boolean(segmentDefault || generalLevelDefault || baseDefault) && Number.isFinite(fallbackPrice) && fallbackPrice > 0;
+                            const fallbackText = hasFallback ? String(Number(fallbackPrice.toFixed(2))) : '';
+                            return (
+                              <td key={`segment-price-${level.name}`} className="min-w-[10rem] px-4 py-3 align-middle">
+                                <div className="relative">
+                                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-gray-500">{currencySymbol}</span>
+                                  <input type="text" value={value}
+                                    onChange={event => { if (validateNumericInput(event.target.value)) updateSegmentLevelSellingPrice(combination.id, pricingTab, level.name, event.target.value); }}
+                                    disabled={isViewMode || isOfferConnected}
+                                    className="w-full rounded-lg border border-gray-300 py-1.5 pl-7 pr-2 text-xs text-black focus:outline-none focus:ring-2 focus:ring-[#0a61d7] disabled:bg-gray-50"
+                                    placeholder={getPricePlaceholder(userCurrency)}
+                                  />
+                                </div>
+                                {String(value).trim() && Number.isFinite(perPiece) ? (
+                                  <div className="mt-1 truncate text-[10px] text-gray-500">{tCatalog('variants.pricePerPiece')}: {currencySymbol} {formatCurrencyAmount(perPiece, userCurrency)}</div>
+                                ) : hasFallback && !isViewMode && !isOfferConnected ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateSegmentLevelSellingPrice(combination.id, pricingTab, level.name, fallbackText)}
+                                    className="mt-1 text-left text-[10px] font-medium text-[#0a61d7] hover:underline"
+                                    title={tCatalog('variants.useDefaultPriceAction')}
+                                  >
+                                    {tCatalog('variants.usesDefaultPrice')}: {currencySymbol} {formatCurrencyAmount(fallbackPrice, userCurrency)}
+                                  </button>
+                                ) : !String(value).trim() && hasFallback ? (
+                                  <div className="mt-1 text-[10px] text-gray-500">{tCatalog('variants.usesDefaultPrice')}: {currencySymbol} {formatCurrencyAmount(fallbackPrice, userCurrency)}</div>
+                                ) : null}
+                              </td>
+                            );
+                          })}
                         </tr>
                       );
                     })}
@@ -1555,19 +1627,16 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                             {variant.variantType || tCatalog('variants.varFallback', { index: index + 1 })}
                           </th>
                         ))}
-                        {([
-                          ['sku', tCatalog('variants.sku')] as const,
-                          ['sellingPrice', `${tCatalog('variants.sellingPrice')} / ${formData.sellingPriceUnit || 'Pieces'}`] as const,
-                          ['purchasePrice', `${tCatalog('variants.purchasePrice')} / ${formData.purchasePriceUnit || 'Pieces'}`] as const,
-                          ['moq', tCatalog('variants.moq')] as const,
-                        ]).map(([colKey, label]) => (
-                          <th
-                            key={colKey}
-                            className="px-4 py-3 text-left text-xs font-medium uppercase"
-                          >
-                            {label}
-                          </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{tCatalog('variants.sku')}</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.sellingPrice')} / ${formData.sellingPriceUnit || 'Pieces'}`}</th>
+                        {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.sellingPriceUnit).map(level => (
+                          <th key={`sell-${level.name}`} className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.sellingPrice')} / ${level.name}`}</th>
                         ))}
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.purchasePrice')} / ${formData.purchasePriceUnit || 'Pieces'}`}</th>
+                        {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.purchasePriceUnit).map(level => (
+                          <th key={`buy-${level.name}`} className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.purchasePrice')} / ${level.name}`}</th>
+                        ))}
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{tCatalog('variants.moq')}</th>
                         {displayStockLevels.map((level, levelIndex) => {
                           const colKey = `stock:${level.name.toLowerCase() || levelIndex}`;
                           return (
@@ -1718,6 +1787,17 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               })()}
                             </div>
                           </td>
+                          {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.sellingPriceUnit).map(level => (
+                            <td key={`sell-${level.name}`} className="min-w-[8.5rem] px-4 py-3 align-middle">
+                              <input type="text" value={combination.stockLevelPrices?.[level.name]?.sellingPrice ?? ''}
+                                onChange={e => {
+                                  if (!validateNumericInput(e.target.value)) return;
+                                  updateCombination(combination.id, 'stockLevelPrices', { ...(combination.stockLevelPrices ?? {}), [level.name]: { ...(combination.stockLevelPrices?.[level.name] ?? {}), sellingPrice: e.target.value } });
+                                }} disabled={isViewMode || isOfferConnected}
+                                className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-xs text-black focus:outline-none focus:ring-2 focus:ring-[#0a61d7] disabled:bg-gray-50" placeholder={tCatalog('variants.optionalPrice')} />
+                              {String(combination.stockLevelPrices?.[level.name]?.sellingPrice ?? '').trim() !== '' && <div className="mt-1 truncate text-[10px] text-gray-500">{tCatalog('variants.pricePerPiece')}: {currencySymbol} {formatCurrencyAmount(Number(combination.stockLevelPrices?.[level.name]?.sellingPrice) / level.piecesPerUnit, userCurrency)}</div>}
+                            </td>
+                          ))}
                           <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                             <div className="relative">
                               <div className="absolute left-2 top-1/2 transform -translate-y-1/2 text-xs text-gray-500 pointer-events-none">
@@ -1746,6 +1826,17 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               return <div className="mt-1 truncate text-[10px] text-gray-500" title={`Per Piece: ${currencySymbol} ${(raw / anchorPieces).toFixed(2)}`}>{tCatalog('variants.pricePerPiece')}: {currencySymbol} {formatCurrencyAmount(raw / anchorPieces, userCurrency)}</div>;
                             })()}
                           </td>
+                          {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.purchasePriceUnit).map(level => (
+                            <td key={`buy-${level.name}`} className="min-w-[8.5rem] px-4 py-3 align-middle">
+                              <input type="text" value={combination.stockLevelPrices?.[level.name]?.purchasePrice ?? ''}
+                                onChange={e => {
+                                  if (!validateNumericInput(e.target.value)) return;
+                                  updateCombination(combination.id, 'stockLevelPrices', { ...(combination.stockLevelPrices ?? {}), [level.name]: { ...(combination.stockLevelPrices?.[level.name] ?? {}), purchasePrice: e.target.value } });
+                                }} disabled={isViewMode || isOfferConnected}
+                                className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-xs text-black focus:outline-none focus:ring-2 focus:ring-[#0a61d7] disabled:bg-gray-50" placeholder={tCatalog('variants.optionalPrice')} />
+                              {String(combination.stockLevelPrices?.[level.name]?.purchasePrice ?? '').trim() !== '' && <div className="mt-1 truncate text-[10px] text-gray-500">{tCatalog('variants.pricePerPiece')}: {currencySymbol} {formatCurrencyAmount(Number(combination.stockLevelPrices?.[level.name]?.purchasePrice) / level.piecesPerUnit, userCurrency)}</div>}
+                            </td>
+                          ))}
                           <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                             <input
                               type="number"

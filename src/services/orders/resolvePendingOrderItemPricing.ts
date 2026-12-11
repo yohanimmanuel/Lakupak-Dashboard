@@ -8,7 +8,7 @@ import { calculateOrderTotalAmount } from '@/utils/orderCalculations';
 import type { Order } from '@/types/order';
 import {
   orderFlowVariantOptionsInclude,
-  resolveVariantOptionMarketplaceUnitPrice,
+  resolveMarketplaceStockLevelUnitPrice,
 } from '@/utils/marketplaceSegmentPrice';
 import { resolveMoqInPieces } from '@/utils/promotionUtils';
 import { decimalToNumber } from './utils';
@@ -215,7 +215,7 @@ export async function syncOrderItemPricingFromCatalog(params: {
       item.variantOptionId ?? null,
     );
     const baseUnitPrice = variantOption
-      ? resolveVariantOptionMarketplaceUnitPrice(variantOption, buyerBusinessType)
+      ? resolveMarketplaceStockLevelUnitPrice(product, variantOption, buyerBusinessType, String(item.packageType || 'Pieces'), Math.max(1, Number(item.piecesPerPackage) || 1))
       : 0;
 
     const offer = buyerStillLinked

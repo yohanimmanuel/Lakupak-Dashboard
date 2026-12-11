@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { buildMobileBuyerId } from '@/utils/buyerSync';
 import { parsePrice, safeParsePrice } from '@/utils/currencyUtils';
 import { segmentPriceKey } from '@/utils/priceAnchorUtils';
+import { resolveStockLevelUnitPrice } from '@/utils/stockLevelPricing';
 
 export type MarketplaceSegmentPriceRow = {
   segmentKey: string;
@@ -41,6 +42,37 @@ export function resolveMarketplaceSellingPrice(
     return defaultPrice;
   }
   return segmentPrice;
+}
+
+/** Authoritative stock-level pricing for marketplace order snapshots. */
+export function resolveMarketplaceStockLevelUnitPrice(
+  product: { differentStockLevelPrices?: boolean; stockLevels?: unknown },
+  option: { sellingPrice?: unknown; stockLevelPrices?: unknown; segmentStockLevelPrices?: unknown; segmentPriceRows?: MarketplaceSegmentPriceRow[] | null },
+  businessType: string | null | undefined,
+  levelName: string,
+  piecesPerPackage: number,
+): number {
+  const base = resolveVariantOptionMarketplaceUnitPrice(option, businessType);
+  const segmentKey = segmentPriceKey(businessType);
+  const segmentApplies = Boolean(segmentKey && option.segmentPriceRows?.some(row => segmentPriceKey(row.segmentKey) === segmentKey));
+  const levels = Array.isArray(product.stockLevels) ? product.stockLevels : [];
+  const matching = levels.find((level: unknown) => level && typeof level === 'object' &&
+    (level as { name?: string }).name === levelName &&
+    (level as { piecesPerUnit?: number }).piecesPerUnit === piecesPerPackage &&
+    (level as { sellOnMarketplace?: boolean }).sellOnMarketplace !== false);
+  if (!matching || !product.differentStockLevelPrices) return base;
+  const segmentOverrides = option.segmentStockLevelPrices && typeof option.segmentStockLevelPrices === 'object' && !Array.isArray(option.segmentStockLevelPrices)
+    ? (option.segmentStockLevelPrices as Record<string, unknown>)[segmentKey] : undefined;
+  const selected = segmentOverrides && typeof segmentOverrides === 'object' && !Array.isArray(segmentOverrides)
+    ? (segmentOverrides as Record<string, unknown>)[levelName] : undefined;
+  const raw = selected && typeof selected === 'object' && !Array.isArray(selected)
+    ? (selected as Record<string, unknown>).sellingPrice : undefined;
+  if (raw !== undefined && raw !== null && raw !== '' && Number.isFinite(Number(raw)) && Number(raw) > 0) {
+    return Number(raw) / piecesPerPackage;
+  }
+  // Segment default beats generic package overrides, but only when a segment rate exists.
+  if (segmentApplies) return base;
+  return resolveStockLevelUnitPrice(base, option.stockLevelPrices, levelName, piecesPerPackage, true);
 }
 
 type VariantOptionWithSegments = {
@@ -128,6 +160,35 @@ export async function applySegmentPricesToMarketplaceProductSnapshot(
       ? segmentBusinessType
       : (await loadDistributorBusinessTypesMap(marketplaceUserId, [distributorUserId], db)).get(distributorUserId) ?? null;
 
+  const visibleLevels = Array.isArray(product.stockLevels) ? product.stockLevels : [];
+  const levelPricesByVariantId = new Map<number, Record<string, { sellingPrice: number }>>();
+  for (const vo of product.variantOptions) {
+    const segmentKey = segmentPriceKey(businessType);
+    const segmentApplies = Boolean(segmentKey && vo.segmentPriceRows.some(row => segmentPriceKey(row.segmentKey) === segmentKey));
+    const prices: Record<string, { sellingPrice: number }> = {};
+    if (product.differentStockLevelPrices && !segmentApplies && vo.stockLevelPrices && typeof vo.stockLevelPrices === 'object' && !Array.isArray(vo.stockLevelPrices)) {
+      for (const [name, entry] of Object.entries(vo.stockLevelPrices as Record<string, unknown>)) {
+        if (!visibleLevels.some(level => level && typeof level === 'object' && (level as { name?: string }).name === name && (level as { sellOnMarketplace?: boolean }).sellOnMarketplace !== false)) continue;
+        const raw = entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>).sellingPrice : null;
+        const price = raw == null ? NaN : Number(raw);
+        if (Number.isFinite(price) && price > 0) prices[name] = { sellingPrice: price };
+      }
+    }
+    // Expose only the selected buyer's segment package prices; never expose other segments.
+    if (product.differentStockLevelPrices && segmentKey && vo.segmentStockLevelPrices && typeof vo.segmentStockLevelPrices === 'object' && !Array.isArray(vo.segmentStockLevelPrices)) {
+      const selected = (vo.segmentStockLevelPrices as Record<string, unknown>)[segmentKey];
+      if (selected && typeof selected === 'object' && !Array.isArray(selected)) {
+        for (const [name, entry] of Object.entries(selected as Record<string, unknown>)) {
+          if (!visibleLevels.some(level => level && typeof level === 'object' && (level as { name?: string }).name === name && (level as { sellOnMarketplace?: boolean }).sellOnMarketplace !== false)) continue;
+          const raw = entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>).sellingPrice : null;
+          const price = raw == null ? NaN : Number(raw);
+          if (Number.isFinite(price) && price > 0) prices[name] = { sellingPrice: price };
+        }
+      }
+    }
+    levelPricesByVariantId.set(vo.id, prices);
+  }
+
   const priceByVariantId = new Map<number, number>();
   for (const vo of product.variantOptions) {
     priceByVariantId.set(vo.id, resolveVariantOptionMarketplaceUnitPrice(vo, businessType));
@@ -142,9 +203,22 @@ export async function applySegmentPricesToMarketplaceProductSnapshot(
     next.variantOptionsFormatted = formatted.map((row) => {
       const id = Number(row.id);
       if (!Number.isInteger(id) || !priceByVariantId.has(id)) return row;
-      return { ...row, sellingPrice: priceByVariantId.get(id) };
+      const { segmentStockLevelPrices: _privateSegmentPrices, ...safeRow } = row;
+      void _privateSegmentPrices;
+      return { ...safeRow, sellingPrice: priceByVariantId.get(id), stockLevelPrices: levelPricesByVariantId.get(id) ?? {} };
     });
   }
+
+  if (Array.isArray(productData.variantOptions)) {
+    next.variantOptions = (productData.variantOptions as Array<Record<string, unknown>>).map(row => {
+      const id = Number(row.id);
+      if (!priceByVariantId.has(id)) return row;
+      const { segmentStockLevelPrices: _privateSegmentPrices, ...safeRow } = row;
+      void _privateSegmentPrices;
+      return { ...safeRow, sellingPrice: priceByVariantId.get(id), stockLevelPrices: levelPricesByVariantId.get(id) ?? {} };
+    });
+  }
+  next.differentStockLevelPrices = product.differentStockLevelPrices;
 
   const defaultVo = product.variantOptions.find((v) => v.isDefault) ?? product.variantOptions[0];
   const headline = defaultVo ? priceByVariantId.get(defaultVo.id) : undefined;
@@ -167,9 +241,10 @@ export async function applySegmentPricesToMarketplaceProductSnapshot(
     next.variantOptions = (productData.variantOptions as Array<Record<string, unknown>>).map((row) => {
       const id = Number(row.id);
       if (!Number.isInteger(id) || !priceByVariantId.has(id)) return row;
-      const patched: Record<string, unknown> = { ...row, sellingPrice: priceByVariantId.get(id) };
+      const patched: Record<string, unknown> = { ...row, sellingPrice: priceByVariantId.get(id), stockLevelPrices: levelPricesByVariantId.get(id) ?? {} };
       delete patched.segmentPrices;
       delete patched.segmentPriceRows;
+      delete patched.segmentStockLevelPrices;
       return patched;
     });
   }

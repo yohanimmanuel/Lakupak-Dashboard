@@ -76,6 +76,7 @@ export const marketplaceTypeDefs = /* GraphQL */ `
     lastSyncAt: String
     piecesPerPackage: Int!
     stockLevels: [JSONObject!]!
+    differentStockLevelPrices: Boolean
     packageType: String!
     stockUnit: String!
     seller: MarketplaceSeller!

@@ -31,6 +31,8 @@ export interface VariantOption {
   originalSellingPrice?: string;
   moq?: number;
   moqByStockLevel?: Record<string, number>;
+  stockLevelPrices?: Record<string, { sellingPrice?: number; purchasePrice?: number }> | null;
+  segmentStockLevelPrices?: Record<string, Record<string, { sellingPrice?: number }>> | null;
   /** Per-Piece selling price by market segment key (trimmed, lowercased buyer business type). */
   segmentPrices?: Record<string, number> | null;
   stockQuantity: number;
@@ -107,6 +109,7 @@ export interface Product {
   stockLevels?: StockLevel[] | null;
   /** Unit used to enter/display VariantOption sellingPrice; stored values remain per Piece. */
   sellingPriceUnit?: string | null;
+  differentStockLevelPrices?: boolean;
   /** Unit used to enter/display VariantOption purchasePrice; stored values remain per Piece. */
   purchasePriceUnit?: string | null;
   /** Legacy field retained for reading old records during the one-time stock conversion. */
@@ -190,6 +193,7 @@ export type ProductImportResult = {
 };
 
 export interface ProductFormData {
+  differentStockLevelPrices?: boolean;
   id?: number;
   productId?: string;
   name: string;

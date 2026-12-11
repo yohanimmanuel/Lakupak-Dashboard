@@ -27,7 +27,7 @@ import { getMembershipAccess } from '@/lib/marketplace/access';
 import {
   loadBuyerBusinessTypeByBuyerId,
   orderFlowVariantOptionsInclude,
-  resolveVariantOptionMarketplaceUnitPrice,
+  resolveMarketplaceStockLevelUnitPrice,
 } from '@/utils/marketplaceSegmentPrice';
 
 export interface OrderItemInput {
@@ -688,7 +688,7 @@ export async function appendItemsToPendingOrder(params: {
           buyerId: order.buyerId,
           distributorUserId,
         });
-        const segmentUnitPrice = resolveVariantOptionMarketplaceUnitPrice(variantOption, buyerBusinessType);
+        const segmentUnitPrice = resolveMarketplaceStockLevelUnitPrice(product, variantOption, buyerBusinessType, requestedPackageType, piecesPerPackage);
         const variantForValidation = {
           id: variantOption.id ?? null,
           sellingPrice: segmentUnitPrice,
@@ -1364,7 +1364,7 @@ export async function createMobileMarketplaceOrders(
           const piecesPerPackage = parseInt(String(item.piecesPerPackage || 1));
           const totalQuantity = packageQuantity * piecesPerPackage;
           const orderTotal = groupTotalAmount;
-          const segmentUnitPrice = resolveVariantOptionMarketplaceUnitPrice(variantOption, buyerBusinessType);
+          const segmentUnitPrice = resolveMarketplaceStockLevelUnitPrice(product, variantOption, buyerBusinessType, String(item.packageType || 'Pieces'), piecesPerPackage);
           const variantForValidation = {
             id: variantOption.id ?? null,
             sellingPrice: segmentUnitPrice,
@@ -1880,7 +1880,7 @@ export async function createMobileMarketplaceOrders(
             // possible until that confirmation.
             const totalQuantity = orderedPieces;
             const orderTotal = groupTotalAmount;
-            const segmentUnitPrice = resolveVariantOptionMarketplaceUnitPrice(variantOption, buyerBusinessType);
+            const segmentUnitPrice = resolveMarketplaceStockLevelUnitPrice(product, variantOption, buyerBusinessType, String(item.packageType || 'Pieces'), piecesPerPackage);
             const variantForValidation = {
               id: variantOption.id ?? null,
               sellingPrice: segmentUnitPrice,

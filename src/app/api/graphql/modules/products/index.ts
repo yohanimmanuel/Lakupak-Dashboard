@@ -156,6 +156,8 @@ export const productsTypeDefs = /* GraphQL */ `
     originalSellingPrice: Float
     moq: Int
     moqByStockLevel: JSONObject
+    stockLevelPrices: JSONObject
+    segmentStockLevelPrices: JSONObject
     segmentPrices: JSONObject
     stockQuantity: Int
     lowStockThreshold: Int
@@ -179,6 +181,7 @@ export const productsTypeDefs = /* GraphQL */ `
     stockUnit: String
     stockLevels: [JSONObject!]
     sellingPriceUnit: String
+    differentStockLevelPrices: Boolean
     purchasePriceUnit: String
     images: [String!]!
     halalCertified: Boolean
@@ -267,6 +270,8 @@ export const productsTypeDefs = /* GraphQL */ `
     originalSellingPrice: String
     moq: Int
     moqByStockLevel: JSONObject
+    stockLevelPrices: JSONObject
+    segmentStockLevelPrices: JSONObject
     segmentPrices: JSONObject
     stockQuantity: Int!
     lowStockThreshold: Int!
@@ -418,6 +423,7 @@ export const productsTypeDefs = /* GraphQL */ `
     stockUnit: String
       stockLevels: [JSONObject!]
       sellingPriceUnit: String
+      differentStockLevelPrices: Boolean
       purchasePriceUnit: String
       images: [String!]
       halalCertified: Boolean
@@ -444,6 +450,7 @@ export const productsTypeDefs = /* GraphQL */ `
     stockUnit: String
       stockLevels: [JSONObject!]
       sellingPriceUnit: String
+      differentStockLevelPrices: Boolean
       purchasePriceUnit: String
       images: [String!]
       halalCertified: Boolean
@@ -489,6 +496,8 @@ export const variantOptionSelect = {
   originalSellingPrice: true,
   moq: true,
   moqByStockLevel: true,
+  stockLevelPrices: true,
+  segmentStockLevelPrices: true,
   stockQuantity: true,
   lowStockThreshold: true,
   stockStatus: true,
@@ -563,6 +572,8 @@ const mapVariantOption = (variantOption: Prisma.VariantOptionGetPayload<{ select
   originalSellingPrice: variantOption.originalSellingPrice ? parseMoney(variantOption.originalSellingPrice) : null,
   moq: variantOption.moq ?? null,
   moqByStockLevel: variantOption.moqByStockLevel ?? {},
+  stockLevelPrices: variantOption.stockLevelPrices ?? {},
+  segmentStockLevelPrices: variantOption.segmentStockLevelPrices ?? {},
   // GraphQL still exposes a map; storage is VariantSegmentPrice rows.
   segmentPrices: segmentPricesFromRows(variantOption.segmentPriceRows),
   stockQuantity: variantOption.stockQuantity ?? 0,
@@ -651,6 +662,7 @@ export const mapProduct = (
     // Normalize at the boundary so legacy/malformed JSON cannot leak to clients.
     stockLevels: normalizeStockLevels((product as { stockLevels?: unknown }).stockLevels),
     sellingPriceUnit: (product as { sellingPriceUnit?: string | null }).sellingPriceUnit || 'Pieces',
+    differentStockLevelPrices: product.differentStockLevelPrices,
     purchasePriceUnit: (product as { purchasePriceUnit?: string | null }).purchasePriceUnit || 'Pieces',
     images: product.images ?? [],
     halalCertified: product.halalCertified ?? null,
@@ -939,6 +951,7 @@ const buildProductData = ({
   stockUnit,
   stockLevels,
   sellingPriceUnit,
+  differentStockLevelPrices,
   purchasePriceUnit,
   images,
   halalCertified,
@@ -959,6 +972,7 @@ const buildProductData = ({
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   sellingPriceUnit?: string | null;
+  differentStockLevelPrices?: boolean | null;
   purchasePriceUnit?: string | null;
   images?: string[] | null;
   halalCertified?: boolean | null;
@@ -985,6 +999,7 @@ const buildProductData = ({
     stockUnit: 'Pieces',
     stockLevels: toPrismaStockLevelsJson(stockLevels),
     sellingPriceUnit: normalizePriceAnchorUnit(sellingPriceUnit, stockLevels),
+    differentStockLevelPrices: Boolean(differentStockLevelPrices),
     purchasePriceUnit: normalizePriceAnchorUnit(purchasePriceUnit, stockLevels),
     images: Array.isArray(images) ? images : [],
     halalCertified: halalCertified === true,
@@ -1090,6 +1105,8 @@ type VariantOptionWritePayload = {
     originalSellingPrice: null;
     moq: number | null;
     moqByStockLevel: Prisma.InputJsonValue;
+    stockLevelPrices: Prisma.InputJsonValue;
+    segmentStockLevelPrices: Prisma.InputJsonValue;
     stockQuantity: number;
     lowStockThreshold: number;
     stockStatus: string;
@@ -1110,6 +1127,8 @@ const createVariantOptionsPayload = (
     originalSellingPrice?: string | null;
     moq?: number | null;
     moqByStockLevel?: Record<string, number> | null;
+    stockLevelPrices?: Record<string, { sellingPrice?: unknown; purchasePrice?: unknown }> | null;
+    segmentStockLevelPrices?: Record<string, Record<string, { sellingPrice?: unknown }>> | null;
     segmentPrices?: Record<string, unknown> | null;
     stockQuantity: number;
     lowStockThreshold: number;
@@ -1135,6 +1154,22 @@ const createVariantOptionsPayload = (
         originalSellingPrice: null,
         moq: option.moq == null ? null : clampVariantInt(option.moq, 0),
         moqByStockLevel: Object.fromEntries(Object.entries(option.moqByStockLevel ?? {}).filter(([name, qty]) => name !== 'Pieces' && typeof qty === 'number' && Number.isSafeInteger(qty) && qty >= 0)) as Prisma.InputJsonValue,
+        stockLevelPrices: Object.fromEntries(Object.entries(option.stockLevelPrices ?? {})
+          .filter(([name]) => name.trim().length > 0 && name.length <= 100)
+          .map(([name, prices]) => [name, Object.fromEntries(
+            (['sellingPrice', 'purchasePrice'] as const)
+              .filter(field => prices && prices[field] !== '' && prices[field] !== undefined && prices[field] !== null)
+              .map(field => [field, parseNumberByCurrency(String(prices[field]), currency ?? undefined)])
+              .filter(([, value]) => typeof value === 'number' && Number.isFinite(value) && value >= 0),
+          )] as const)
+          .filter(([, prices]) => Object.keys(prices).length > 0)) as Prisma.InputJsonValue,
+        segmentStockLevelPrices: Object.fromEntries(Object.entries(option.segmentStockLevelPrices ?? {})
+          .filter(([segment]) => Boolean(segmentPriceKey(segment)))
+          .map(([segment, levels]) => [segmentPriceKey(segment), Object.fromEntries(Object.entries(levels ?? {})
+            .filter(([name, entry]) => name.trim().length > 0 && name.length <= 100 && entry && entry.sellingPrice !== '' && entry.sellingPrice !== undefined && entry.sellingPrice !== null)
+            .map(([name, entry]) => [name, { sellingPrice: parseNumberByCurrency(String(entry.sellingPrice), currency ?? undefined) }])
+            .filter(([, value]) => typeof value === 'object' && value !== null && 'sellingPrice' in value && typeof value.sellingPrice === 'number' && Number.isFinite(value.sellingPrice) && value.sellingPrice > 0))])
+          .filter(([, levels]) => Object.keys(levels).length > 0)) as Prisma.InputJsonValue,
         stockQuantity: clampVariantInt(option.stockQuantity, 0),
         lowStockThreshold: clampVariantInt(option.lowStockThreshold, 0),
         stockStatus: option.stockStatus || 'In Stock',
@@ -1213,6 +1248,7 @@ export const createProduct = async (args: {
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   sellingPriceUnit?: string | null;
+  differentStockLevelPrices?: boolean | null;
   purchasePriceUnit?: string | null;
   images?: string[] | null;
   halalCertified?: boolean | null;
@@ -1234,6 +1270,8 @@ export const createProduct = async (args: {
     originalSellingPrice?: string | null;
     moq?: number | null;
     moqByStockLevel?: Record<string, number> | null;
+    stockLevelPrices?: Record<string, { sellingPrice?: unknown; purchasePrice?: unknown }> | null;
+    segmentStockLevelPrices?: Record<string, Record<string, { sellingPrice?: unknown }>> | null;
     segmentPrices?: Record<string, unknown> | null;
     stockQuantity: number;
     lowStockThreshold: number;
@@ -1256,6 +1294,7 @@ export const createProduct = async (args: {
     stockUnit,
     stockLevels,
     sellingPriceUnit = 'Pieces',
+    differentStockLevelPrices = false,
     purchasePriceUnit = 'Pieces',
     images = [],
     halalCertified = false,
@@ -1310,6 +1349,7 @@ export const createProduct = async (args: {
     stockUnit,
     stockLevels: effectiveStockLevels,
     sellingPriceUnit,
+    differentStockLevelPrices,
     purchasePriceUnit,
     images,
     halalCertified,
@@ -1514,6 +1554,7 @@ export const updateProduct = async (args: {
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   sellingPriceUnit?: string | null;
+  differentStockLevelPrices?: boolean | null;
   purchasePriceUnit?: string | null;
   images?: string[] | null;
   halalCertified?: boolean | null;
@@ -1535,6 +1576,8 @@ export const updateProduct = async (args: {
     originalSellingPrice?: string | null;
     moq?: number | null;
     moqByStockLevel?: Record<string, number> | null;
+    stockLevelPrices?: Record<string, { sellingPrice?: unknown; purchasePrice?: unknown }> | null;
+    segmentStockLevelPrices?: Record<string, Record<string, { sellingPrice?: unknown }>> | null;
     segmentPrices?: Record<string, unknown> | null;
     stockQuantity: number;
     lowStockThreshold: number;
@@ -1558,6 +1601,7 @@ export const updateProduct = async (args: {
     stockUnit,
     stockLevels,
     sellingPriceUnit,
+    differentStockLevelPrices,
     purchasePriceUnit,
     images,
     halalCertified,
@@ -1671,6 +1715,7 @@ export const updateProduct = async (args: {
     );
   }
   if (itemCategory !== undefined) cleanUpdateData.itemCategory = String(itemCategory);
+  if (differentStockLevelPrices !== undefined) cleanUpdateData.differentStockLevelPrices = Boolean(differentStockLevelPrices);
   if (sellingPriceUnit !== undefined) cleanUpdateData.sellingPriceUnit = normalizePriceAnchorUnit(sellingPriceUnit, effectiveStockLevels);
   else if (stockLevels !== undefined) cleanUpdateData.sellingPriceUnit = normalizePriceAnchorUnit(productBeforeUpdate.sellingPriceUnit, effectiveStockLevels);
   if (purchasePriceUnit !== undefined) cleanUpdateData.purchasePriceUnit = normalizePriceAnchorUnit(purchasePriceUnit, effectiveStockLevels);
@@ -1782,6 +1827,12 @@ export const updateProduct = async (args: {
         // A display-name-only change updates the existing row; historical order
         // labels remain isolated in OrderItem snapshots.
         const p = { ...raw.data, variantName: normalizedName };
+        if (variantOptions?.find(option => normalizeVariantName(option.variantName) === normalizedName)?.stockLevelPrices === undefined) {
+          delete (p as Partial<typeof p>).stockLevelPrices;
+        }
+        if (variantOptions?.find(option => normalizeVariantName(option.variantName) === normalizedName)?.segmentStockLevelPrices === undefined) {
+          delete (p as Partial<typeof p>).segmentStockLevelPrices;
+        }
 
         const doUpsert = async () => {
           if (existing) {

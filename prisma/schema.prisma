@@ -430,6 +430,7 @@ model Product {
   sellingPriceUnit  String           @default("Pieces")
   /// Unit in which variant purchasePrice is entered/displayed; DB prices remain normalized per Piece.
   purchasePriceUnit String           @default("Pieces")
+  differentStockLevelPrices Boolean @default(false)
   /// Legacy compatibility field. New stock quantities are always stored in Pieces.
   stockUnit         String?          @default("Pieces")
   // Product-level stock is computed from sum of all variant stocks
@@ -840,6 +841,8 @@ model VariantOption {
   originalSellingPrice Decimal? @db.Decimal(12, 2) // legacy; unused — client rates do not rewrite catalog prices
   moq                  Int?
   moqByStockLevel      Json? // Optional MOQ units by configured stock-level name; legacy moq remains Pieces
+  stockLevelPrices     Json? // Optional per-package selling/purchase prices, keyed by stock level
+  segmentStockLevelPrices Json? // Optional per-segment per-package selling prices, keyed by segment and stock level
   stockQuantity        Int      @default(0)
   lowStockThreshold    Int      @default(0)
   stockStatus          String   @default("In Stock")

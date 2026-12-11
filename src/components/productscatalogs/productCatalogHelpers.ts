@@ -35,6 +35,8 @@ export interface Combination {
   sellingPrice: string;
   moq?: number;
   moqByStockLevel?: Record<string, number>;
+  stockLevelPrices?: Record<string, { sellingPrice?: string; purchasePrice?: string }>;
+  segmentStockLevelPrices?: Record<string, Record<string, { sellingPrice?: string }>>;
   /** Selling price per market segment key, in the selling price unit; a missing key uses sellingPrice. */
   segmentPrices?: Record<string, string>;
   stockQuantity: number;
@@ -433,6 +435,8 @@ export function rebuildCombinationsFromVariants(
           sellingPrice: combinationData!.sellingPrice ?? '',
           moq: combinationData!.moq,
           moqByStockLevel: { ...(combinationData!.moqByStockLevel ?? {}) },
+          stockLevelPrices: { ...(combinationData!.stockLevelPrices ?? {}) },
+          segmentStockLevelPrices: { ...(combinationData!.segmentStockLevelPrices ?? {}) },
           segmentPrices: { ...(combinationData!.segmentPrices ?? {}) },
           stockQuantity: combinationData!.stockQuantity ?? 0,
           lowStockThreshold: combinationData!.lowStockThreshold ?? 0,

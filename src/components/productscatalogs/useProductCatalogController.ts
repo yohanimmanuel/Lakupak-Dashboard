@@ -95,6 +95,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     stockLevels: normalizeStockLevels(product?.stockLevels),
     sellingPriceUnit: product?.sellingPriceUnit || 'Pieces',
     purchasePriceUnit: product?.purchasePriceUnit || 'Pieces',
+    differentStockLevelPrices: product?.differentStockLevelPrices ?? false,
     images: product?.images || [],
     halalCertified: (product as { halalCertified?: boolean })?.halalCertified ?? false,
     bpomApproved: (product as { bpomApproved?: boolean })?.bpomApproved ?? false,
@@ -307,6 +308,8 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           ),
           moq: option.moq,
           moqByStockLevel: option.moqByStockLevel ?? {},
+          stockLevelPrices: Object.fromEntries(Object.entries(option.stockLevelPrices ?? {}).map(([name, price]) => [name, { sellingPrice: price.sellingPrice == null ? '' : String(price.sellingPrice), purchasePrice: price.purchasePrice == null ? '' : String(price.purchasePrice) }])),
+          segmentStockLevelPrices: Object.fromEntries(Object.entries(option.segmentStockLevelPrices ?? {}).map(([segment, levels]) => [segment, Object.fromEntries(Object.entries(levels).map(([name, entry]) => [name, { sellingPrice: entry.sellingPrice == null ? '' : String(entry.sellingPrice) }]))])),
           segmentPrices: scaleSegmentPrices(option.segmentPrices, 1, getPriceAnchorPieces(normalizeStockLevels(product.stockLevels), product.sellingPriceUnit), userCurrency),
           stockQuantity: option.stockQuantity || 0,
           lowStockThreshold: option.lowStockThreshold || 0,
@@ -414,6 +417,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         stockLevels: normalizeStockLevels(product.stockLevels),
         sellingPriceUnit: product.sellingPriceUnit || 'Pieces',
         purchasePriceUnit: product.purchasePriceUnit || 'Pieces',
+        differentStockLevelPrices: product.differentStockLevelPrices ?? false,
         images: product.images || [],
         halalCertified: (product as { halalCertified?: boolean })?.halalCertified ?? false,
         bpomApproved: (product as { bpomApproved?: boolean })?.bpomApproved ?? false,
@@ -468,6 +472,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         stockLevels: normalizeStockLevels(product?.stockLevels),
         sellingPriceUnit: product?.sellingPriceUnit || 'Pieces',
         purchasePriceUnit: product?.purchasePriceUnit || 'Pieces',
+    differentStockLevelPrices: product?.differentStockLevelPrices ?? false,
         images: product?.images || [],
         halalCertified: (product as { halalCertified?: boolean })?.halalCertified ?? false,
         bpomApproved: (product as { bpomApproved?: boolean })?.bpomApproved ?? false,
@@ -629,16 +634,42 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     const fromPieces = getPriceAnchorPieces(formData.stockLevels, formData[field]);
     const toPieces = getPriceAnchorPieces(formData.stockLevels, nextUnitName);
     if (formData[field] === nextUnitName) return;
-    setCombinations((current) => current.map((combo) => ({
-      ...combo,
-      [priceField]: scaleAnchoredPrice(combo[priceField], fromPieces, toPieces, userCurrency),
-      ...(kind === 'selling'
-        ? { segmentPrices: scaleSegmentPrices(combo.segmentPrices, fromPieces, toPieces, userCurrency) }
-        : {}),
-    })));
+    setCombinations((current) => current.map((combo) => {
+      const levelPrices = { ...(combo.stockLevelPrices ?? {}) };
+      if (levelPrices[nextUnitName]) {
+        const entry = { ...levelPrices[nextUnitName] };
+        delete entry[priceField];
+        if (Object.keys(entry).length > 0) levelPrices[nextUnitName] = entry;
+        else delete levelPrices[nextUnitName];
+      }
+      return {
+        ...combo,
+        [priceField]: scaleAnchoredPrice(combo[priceField], fromPieces, toPieces, userCurrency),
+        stockLevelPrices: levelPrices,
+        ...(kind === 'selling'
+          ? { segmentPrices: scaleSegmentPrices(combo.segmentPrices, fromPieces, toPieces, userCurrency) }
+          : {}),
+      };
+    }));
     setFormData((prev) => ({ ...prev, [field]: nextUnitName }));
   };
   const updateStockLevel = (index: number, patch: Partial<StockLevel>) => {
+    const previousName = formData.stockLevels[index]?.name;
+    if (patch.name && previousName && patch.name !== previousName) {
+      setCombinations(rows => rows.map(row => {
+        const prices = { ...(row.stockLevelPrices ?? {}) };
+        if (prices[previousName]) {
+          prices[patch.name!] = prices[previousName];
+          delete prices[previousName];
+        }
+        const segments = Object.fromEntries(Object.entries(row.segmentStockLevelPrices ?? {}).map(([segment, levels]) => {
+          const renamed = { ...levels };
+          if (renamed[previousName]) { renamed[patch.name!] = renamed[previousName]; delete renamed[previousName]; }
+          return [segment, renamed];
+        }));
+        return { ...row, stockLevelPrices: prices, segmentStockLevelPrices: segments };
+      }));
+    }
     setFormData((prev) => {
       const previousName = prev.stockLevels[index]?.name;
       const nextName = patch.name;
@@ -685,6 +716,12 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     if (index === 0) return;
     setStockLevelRatioDrafts({});
     const removedName = formData.stockLevels[index]?.name;
+    setCombinations(rows => rows.map(row => ({
+      ...row,
+      stockLevelPrices: Object.fromEntries(Object.entries(row.stockLevelPrices ?? {}).filter(([name]) => name !== removedName)),
+      segmentStockLevelPrices: Object.fromEntries(Object.entries(row.segmentStockLevelPrices ?? {}).map(([segment, levels]) =>
+        [segment, Object.fromEntries(Object.entries(levels).filter(([name]) => name !== removedName))])),
+    })));
     const resetSellingAnchor = formData.sellingPriceUnit === removedName;
     const resetPurchaseAnchor = formData.purchasePriceUnit === removedName;
     if (resetSellingAnchor) {
@@ -777,7 +814,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     return numericRegex.test(value);
   };
   // Update combination
-  const updateCombination = (combinationId: string, field: string, value: string | number | Record<string, number> | Record<string, string> | undefined) => {
+  const updateCombination = (combinationId: string, field: string, value: string | number | Record<string, number> | Record<string, string> | Record<string, { sellingPrice?: string; purchasePrice?: string }> | Record<string, Record<string, { sellingPrice?: string }>> | undefined) => {
     setCombinations(prev => prev.map(combination => {
       if (combination.id === combinationId) {
         const updated = { ...combination, [field]: value };
@@ -1385,6 +1422,23 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           originalSellingPrice: null,
           moq: combo.moq,
           moqByStockLevel: Object.fromEntries(Object.entries(combo.moqByStockLevel ?? {}).filter(([name, value]) => formData.stockLevels.some(level => level.name === name && level.name !== 'Pieces') && Number.isSafeInteger(value) && value >= 0)),
+          stockLevelPrices: Object.fromEntries(Object.entries(combo.stockLevelPrices ?? {})
+            .filter(([name]) => formData.stockLevels.some(level => level.name === name))
+            .map(([name, prices]) => [name, Object.fromEntries(
+              (['sellingPrice', 'purchasePrice'] as const)
+                .filter(field => String(prices[field] ?? '').trim() !== '')
+                .map(field => [field, Number(prices[field])]),
+            )] as const)
+            .filter(([, prices]) => Object.keys(prices).length > 0)),
+          // Optional segment-by-stock-level overrides, stored as package prices (not per Piece).
+          segmentStockLevelPrices: Object.fromEntries(
+            Object.entries(combo.segmentStockLevelPrices ?? {}).map(([segment, levels]) => [segment, Object.fromEntries(
+              Object.entries(levels).filter(([name, entry]) =>
+                formData.stockLevels.some(level => level.name === name && level.sellOnMarketplace !== false) &&
+                String(entry.sellingPrice ?? '').trim() !== '' && Number(entry.sellingPrice) > 0,
+              ).map(([name, entry]) => [name, { sellingPrice: Number(entry.sellingPrice) }]),
+            )]).filter(([, levels]) => Object.keys(levels).length > 0),
+          ),
           // Optional: blank entries are dropped so the segment falls back to the default price.
           // Persist per-Piece strings (same as sellingPrice) so the server can parse by currency.
           segmentPrices: Object.fromEntries(
@@ -1417,6 +1471,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           $stockUnit: String
           $stockLevels: [JSONObject!]
           $sellingPriceUnit: String
+          $differentStockLevelPrices: Boolean
           $purchasePriceUnit: String
           $images: [String!]
           $halalCertified: Boolean
@@ -1440,6 +1495,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
             stockUnit: $stockUnit
             stockLevels: $stockLevels
             sellingPriceUnit: $sellingPriceUnit
+            differentStockLevelPrices: $differentStockLevelPrices
             purchasePriceUnit: $purchasePriceUnit
             images: $images
             halalCertified: $halalCertified
@@ -1472,6 +1528,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           $stockUnit: String
           $stockLevels: [JSONObject!]
           $sellingPriceUnit: String
+          $differentStockLevelPrices: Boolean
           $purchasePriceUnit: String
           $images: [String!]
           $halalCertified: Boolean
@@ -1496,6 +1553,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
             stockUnit: $stockUnit
             stockLevels: $stockLevels
             sellingPriceUnit: $sellingPriceUnit
+            differentStockLevelPrices: $differentStockLevelPrices
             purchasePriceUnit: $purchasePriceUnit
             images: $images
             halalCertified: $halalCertified
@@ -1527,6 +1585,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           stockUnit: 'Pieces',
         stockLevels: payload.stockLevels,
           sellingPriceUnit: payload.sellingPriceUnit,
+          differentStockLevelPrices: payload.differentStockLevelPrices,
           purchasePriceUnit: payload.purchasePriceUnit,
           images: payload.images || [],
           halalCertified: payload.halalCertified || false,
@@ -1566,6 +1625,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           stockUnit: 'Pieces',
           stockLevels: payload.stockLevels,
           sellingPriceUnit: payload.sellingPriceUnit,
+          differentStockLevelPrices: payload.differentStockLevelPrices,
           purchasePriceUnit: payload.purchasePriceUnit,
           images: payload.images || [],
           halalCertified: payload.halalCertified ?? false,

@@ -38,6 +38,7 @@ export default function ViewProductPage() {
               stockUnit
               stockLevels
               sellingPriceUnit
+              differentStockLevelPrices
               purchasePriceUnit
               images
               halalCertified
@@ -56,6 +57,8 @@ export default function ViewProductPage() {
                 originalSellingPrice
                 moq
                 moqByStockLevel
+                stockLevelPrices
+                segmentStockLevelPrices
                 segmentPrices
                 stockQuantity
                 lowStockThreshold

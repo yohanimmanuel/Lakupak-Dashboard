@@ -19,7 +19,7 @@ import { syncOrderToBuyerProfile } from '@/utils/buyerSync';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import {
   orderFlowVariantOptionsInclude,
-  resolveVariantOptionMarketplaceUnitPrice,
+  resolveMarketplaceStockLevelUnitPrice,
 } from '@/utils/marketplaceSegmentPrice';
 import {
   trackOfferUsage,
@@ -260,7 +260,10 @@ export async function createSalesAgentOrder(
 
           const packageQuantity = parseInt(String(item.packageQuantity || 1), 10);
           const piecesPerPackage = parseInt(String(item.piecesPerPackage || 1), 10);
-          const segmentUnitPrice = resolveVariantOptionMarketplaceUnitPrice(variantOption, buyer.businessType);
+          const stockLevelUnitPrice = resolveMarketplaceStockLevelUnitPrice(
+            product, variantOption, buyer.businessType,
+            String(item.packageType || 'Pieces'), piecesPerPackage,
+          );
           const offerValidation = await validateOfferForProduct(
             product.productId,
             null,
@@ -270,7 +273,7 @@ export async function createSalesAgentOrder(
             packageQuantity,
             {
               id: variantOption.id,
-              sellingPrice: segmentUnitPrice,
+              sellingPrice: stockLevelUnitPrice,
               moq: variantOption.moq,
             },
             buyer.buyerId,
@@ -291,7 +294,7 @@ export async function createSalesAgentOrder(
             }
           }
 
-          const linePricing = resolveLinePricing({ offerValidation, baseUnitPrice: segmentUnitPrice });
+          const linePricing = resolveLinePricing({ offerValidation, baseUnitPrice: stockLevelUnitPrice });
           const variantNameSnapshot = variantOption.attributes
             ? Object.entries(variantOption.attributes as Record<string, string>)
                 .map(([key, value]) => `${key}: ${value}`)

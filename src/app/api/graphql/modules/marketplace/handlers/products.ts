@@ -790,6 +790,27 @@ export const fetchMarketplaceProducts = async (args: {
           ? businessTypeByDistributor.get(product.userId) ?? null
           : null;
 
+    const publicLevelPrices = (vo: (typeof variantOptions)[number]) => {
+      if (!product.differentStockLevelPrices) return {};
+      const segmentKey = buyerBusinessType?.trim().toLowerCase() ?? '';
+      const hasSegmentRate = Boolean(segmentKey && vo.segmentPriceRows.some(row => row.segmentKey.trim().toLowerCase() === segmentKey));
+      // Only return overrides belonging to the current buyer segment.
+      const segmentPrices = vo.segmentStockLevelPrices && typeof vo.segmentStockLevelPrices === 'object' && !Array.isArray(vo.segmentStockLevelPrices)
+        ? (vo.segmentStockLevelPrices as Record<string, unknown>)[segmentKey] : undefined;
+      const raw = hasSegmentRate ? {} : vo.stockLevelPrices;
+      const selectedSegmentPrices = segmentPrices && typeof segmentPrices === 'object' && !Array.isArray(segmentPrices)
+        ? segmentPrices as Record<string, unknown> : {};
+      const genericPrices = raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? raw as Record<string, unknown> : {};
+      const effectivePrices = { ...genericPrices, ...selectedSegmentPrices };
+      return Object.fromEntries(Object.entries(effectivePrices)
+        .filter(([name]) => offeredStockLevels.some(level => level.name === name))
+        .map(([name, value]) => {
+          const price = value && typeof value === 'object' && !Array.isArray(value)
+            ? Number((value as Record<string, unknown>).sellingPrice) : NaN;
+          return [name, Number.isFinite(price) && price > 0 ? { sellingPrice: price } : null];
+        }).filter(([, value]) => value !== null));
+    };
     const resolvedUnitPrice = (vo: (typeof variantOptions)[number]) =>
       resolveMarketplaceSellingPrice(
         safeParsePrice(vo.sellingPrice),
@@ -862,10 +883,13 @@ export const fetchMarketplaceProducts = async (args: {
         const publicOption: Record<string, unknown> = {
           ...vo,
           sellingPrice: formatResolvedVariantSellingPrice(resolvedUnitPrice(vo)),
+          stockLevelPrices: publicLevelPrices(vo),
         };
         // Segment prices are distributor-private (relational rows or legacy map).
+        delete publicOption.purchasePrice;
         delete publicOption.segmentPrices;
         delete publicOption.segmentPriceRows;
+        delete publicOption.segmentStockLevelPrices;
         return publicOption;
       }),
       variantOptionsFormatted: variantOptions.map((vo) => ({
@@ -873,6 +897,7 @@ export const fetchMarketplaceProducts = async (args: {
         sku: vo.sku,
         purchasePrice: safeParsePrice(vo.purchasePrice),
         sellingPrice: formatResolvedVariantSellingPrice(resolvedUnitPrice(vo)),
+        stockLevelPrices: publicLevelPrices(vo),
         originalSellingPrice: safeParsePrice(vo.originalSellingPrice),
         moq: vo.moq,
         moqByStockLevel: vo.moqByStockLevel ?? {},
@@ -894,6 +919,7 @@ export const fetchMarketplaceProducts = async (args: {
       lastSyncAt: product.lastSyncAt?.toISOString() || null,
       piecesPerPackage: 1,
       stockLevels: offeredStockLevels,
+      differentStockLevelPrices: product.differentStockLevelPrices,
       packageType: marketplaceStockUnit((product as { stockUnit?: string | null }).stockUnit),
       stockUnit: marketplaceStockUnit((product as { stockUnit?: string | null }).stockUnit),
       seller: {
