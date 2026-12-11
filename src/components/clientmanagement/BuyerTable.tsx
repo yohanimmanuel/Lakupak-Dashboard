@@ -12,7 +12,7 @@ import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
 import { readBuyerLogistics } from '@/utils/buyerLogistics';
-import { useBuyerAssignedSales } from '@/hooks/useBuyerAssignedSales';
+import type { AssignedSalesAgent } from '@/hooks/useBuyerAssignedSales';
 
 const statusTabs = [
   { label: "All" },
@@ -75,6 +75,7 @@ const BUYER_MASTER_HEADERS = [
 ];
 
 interface BuyerTableProps {
+  assignedSalesAgents?: AssignedSalesAgent[];
   buyers?: Buyer[];
   setBuyers?: (fn: (prev: Buyer[]) => Buyer[]) => void;
   onSelectBuyer?: (buyer: Buyer) => void;
@@ -94,6 +95,7 @@ interface BuyerTableProps {
 }
 
 export default function BuyerTable({
+  assignedSalesAgents = [],
   buyers = [],
   setBuyers,
   onSelectBuyer,
@@ -108,7 +110,6 @@ export default function BuyerTable({
 }: BuyerTableProps) {
   const user = useUserStore(state => state.user);
   const router = useRouter();
-  const assignedSalesAgents = useBuyerAssignedSales(user?.id);
   const assignedSalesNames = useMemo(() => {
     const names = new Map<string, string[]>();
     for (const agent of assignedSalesAgents) {

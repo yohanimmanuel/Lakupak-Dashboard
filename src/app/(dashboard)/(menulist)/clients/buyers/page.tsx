@@ -15,6 +15,7 @@ import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { getBuyerOrderQuantity } from '@/utils/buyerOrderQuantity';
+import { fetchBuyerAssignedSales, type AssignedSalesAgent } from '@/hooks/useBuyerAssignedSales';
 
 function downloadXLSX(wb: XLSX.WorkBook, filename: string) {
   const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -168,6 +169,8 @@ export default function BuyersPage() {
     }
   `;
 
+  const [assignedSalesAgents, setAssignedSalesAgents] = useState<AssignedSalesAgent[]>([]);
+
   const fetchBuyers = useCallback(async () => {
     if (!user?.id) return;
 
@@ -190,7 +193,7 @@ export default function BuyersPage() {
     }
     
     try {
-      const data = await fetchGraphQL<{
+      const [data, salesAgents] = await Promise.all([fetchGraphQL<{
         buyers: {
           nodes: Buyer[];
           pagination: {
@@ -204,7 +207,8 @@ export default function BuyersPage() {
         userId: user.id,
         page: 1,
         limit: 1000,
-      });
+      }), fetchBuyerAssignedSales(user.id).catch(() => [] as AssignedSalesAgent[])]);
+      setAssignedSalesAgents(salesAgents);
       
       const buyersData = data.buyers.nodes;
       
@@ -387,7 +391,7 @@ export default function BuyersPage() {
       )}
       
           <Statcards type="buyer" data={buyers} />
-          <BuyerTable buyers={buyers} setBuyers={setBuyers} onExportXLSX={downloadXLSX} profileToTableRow={profileToTableRow} onRefresh={fetchBuyers} />
+          <BuyerTable assignedSalesAgents={assignedSalesAgents} buyers={buyers} setBuyers={setBuyers} onExportXLSX={downloadXLSX} profileToTableRow={profileToTableRow} onRefresh={fetchBuyers} />
       <ImportData
         open={showImportModal}
         onCloseAction={() => setShowImportModal(false)}
