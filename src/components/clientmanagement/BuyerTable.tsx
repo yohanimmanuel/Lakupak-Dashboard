@@ -12,6 +12,7 @@ import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
 import { readBuyerLogistics } from '@/utils/buyerLogistics';
+import { useBuyerAssignedSales } from '@/hooks/useBuyerAssignedSales';
 
 const statusTabs = [
   { label: "All" },
@@ -107,6 +108,18 @@ export default function BuyerTable({
 }: BuyerTableProps) {
   const user = useUserStore(state => state.user);
   const router = useRouter();
+  const assignedSalesAgents = useBuyerAssignedSales(user?.id);
+  const assignedSalesNames = useMemo(() => {
+    const names = new Map<string, string[]>();
+    for (const agent of assignedSalesAgents) {
+      for (const client of agent.assignedClients) {
+        const existing = names.get(client.buyerId) ?? [];
+        existing.push(agent.name);
+        names.set(client.buyerId, existing);
+      }
+    }
+    return names;
+  }, [assignedSalesAgents]);
   const { tShared, tBuyers, translateStatus, translateStatusTab, translateFilter, translatePeriod } = useClientsTranslations();
   
   // Get user currency for display - safe to use on both server and client
@@ -1034,7 +1047,7 @@ return (
                 <td className="py-3 px-4 text-black">{String(buyer.totalOrders)}</td>
                 <td className="py-3 px-4 text-[#0a61d7] font-semibold">{formatCurrency(parseNumberByCurrency(String(buyer.totalSpend), userCurrency), userCurrency)}</td>
                 <td className="py-3 px-4 text-[#f65911] font-semibold">{formatCurrency(parseNumberByCurrency(String(buyer.outstanding), userCurrency), userCurrency)}</td>
-                <td className="py-3 px-4 text-black">{buyer.lastVisit?.trim() ? buyer.lastVisit : '—'}</td>
+                <td className="py-3 px-4 text-black"><div className="flex flex-col gap-1">{assignedSalesNames.has(buyer.buyerId) && <span className="text-xs font-medium text-[#0a61d7]">{assignedSalesNames.get(buyer.buyerId)?.join(', ')}</span>}<span>{buyer.lastVisit?.trim() ? buyer.lastVisit : '—'}</span></div></td>
                 <td className="py-3 px-4">
                   <span className={`inline-block px-2 py-1 rounded-full text-xs font-bold ${statusBadge(buyer.status)}`}>
                     {translateStatus(String(buyer.status))}
