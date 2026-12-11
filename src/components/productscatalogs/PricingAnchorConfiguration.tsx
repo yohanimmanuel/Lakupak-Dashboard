@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { StockLevel } from '@/types/product';
 
@@ -15,6 +15,7 @@ type PricingAnchorConfigurationProps = {
   marketplaceLabel: string;
   marketplaceHint: string;
   disabled?: boolean;
+  stockLevelPricingControl?: ReactNode;
   onChange(kind: 'selling' | 'purchase', unitName: string): void;
   onMarketplaceVisibilityChange(levelName: string, visible: boolean): void;
 };
@@ -33,6 +34,7 @@ export default function PricingAnchorConfiguration({
   marketplaceLabel,
   marketplaceHint,
   disabled = false,
+  stockLevelPricingControl,
   onChange,
   onMarketplaceVisibilityChange,
 }: PricingAnchorConfigurationProps) {
@@ -155,6 +157,7 @@ export default function PricingAnchorConfiguration({
         {renderDropdown('selling', sellingLabel, sellingPriceUnit || 'Pieces')}
         {renderDropdown('purchase', purchaseLabel, purchasePriceUnit || 'Pieces')}
       </div>
+      {stockLevelPricingControl}
     </section>
   );
 }

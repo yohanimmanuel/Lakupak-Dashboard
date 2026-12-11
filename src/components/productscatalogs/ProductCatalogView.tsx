@@ -1370,6 +1370,16 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
               marketplaceLabel={tCatalog('variants.marketplaceUnitsLabel')}
               marketplaceHint={tCatalog('variants.marketplaceUnitsHint')}
               disabled={isViewMode || isOfferConnected}
+              stockLevelPricingControl={(
+                <div className="mt-4">
+                  <p className="text-xs font-medium text-gray-700">{tCatalog('variants.differentStockLevelPrices')}</p>
+                  <p className="mt-1 text-xs text-gray-500">{tCatalog('variants.differentStockLevelPricesHint')}</p>
+                  <div className="mt-2 flex items-center gap-3 text-xs text-gray-700">
+                    <button type="button" disabled={isViewMode || isOfferConnected} onClick={() => handleInputChange('differentStockLevelPrices', false)} className={`rounded-lg border px-3 py-1.5 ${!formData.differentStockLevelPrices ? 'border-[#0a61d7] bg-blue-50 text-[#0a61d7]' : 'border-[#e6e6e6] bg-white'}`}>{tCatalog('variants.no')}</button>
+                    <button type="button" disabled={isViewMode || isOfferConnected} onClick={() => handleInputChange('differentStockLevelPrices', true)} className={`rounded-lg border px-3 py-1.5 ${formData.differentStockLevelPrices ? 'border-[#0a61d7] bg-blue-50 text-[#0a61d7]' : 'border-[#e6e6e6] bg-white'}`}>{tCatalog('variants.yes')}</button>
+                  </div>
+                </div>
+              )}
               onChange={updatePriceAnchor}
               onMarketplaceVisibilityChange={(levelName, visible) => {
                 const index = formData.stockLevels.findIndex((level) => level.name === levelName);
@@ -1377,11 +1387,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
               }}
             />
 
-            <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-gray-700">
-              <span className="font-medium">{tCatalog('variants.differentStockLevelPrices')}</span>
-              <button type="button" disabled={isViewMode || isOfferConnected} onClick={() => handleInputChange('differentStockLevelPrices', false)} className={`rounded-lg border px-3 py-1.5 ${!formData.differentStockLevelPrices ? 'border-[#0a61d7] bg-blue-50 text-[#0a61d7]' : 'border-[#e6e6e6] bg-white'}`}>{tCatalog('variants.no')}</button>
-              <button type="button" disabled={isViewMode || isOfferConnected} onClick={() => handleInputChange('differentStockLevelPrices', true)} className={`rounded-lg border px-3 py-1.5 ${formData.differentStockLevelPrices ? 'border-[#0a61d7] bg-blue-50 text-[#0a61d7]' : 'border-[#e6e6e6] bg-white'}`}>{tCatalog('variants.yes')}</button>
-            </div>
+
 
             <div className="mb-3 mt-4">
               <h4 className="text-sm font-semibold text-gray-800">{tCatalog('variants.segmentPricingTitle')}</h4>
