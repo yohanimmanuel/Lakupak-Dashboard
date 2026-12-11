@@ -1093,9 +1093,9 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
       </div>
       </div>
       <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-7">
-        <div className="min-w-0 @3xl/main:col-span-4">
+        <div className="min-w-0 @3xl/main:col-span-4 flex">
       {/* Business description (from notes) — between profile row and orders */}
-      <div className="min-w-0 bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
+      <div className="min-w-0 w-full h-full bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="mb-3 font-semibold text-md text-black">{tBuyersProfile('businessDescription')}</div>
         {notes.length === 0 ? (
           <p className="text-sm text-gray-500">{tBuyersProfile('noBusinessDescription')}</p>
@@ -1126,9 +1126,9 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
         )}
           </div>
         </div>
-        <div className="min-w-0 @3xl/main:col-span-3">
-        <section className="min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-4">
-          <h3 className="mb-3 text-md font-semibold text-black">Assigned Sales</h3>
+        <div className="min-w-0 @3xl/main:col-span-3 flex">
+        <section className="min-w-0 w-full h-full rounded-lg border border-[#e6e6e6] bg-white p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-md font-semibold text-black">Assigned Sales</h3>{assignedSales.length === 1 && <Link href={`/sales/team/details?id=${encodeURIComponent(assignedSales[0].id)}`} className="inline-flex rounded-lg border border-[#0a61d7] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-blue-50">View sales details</Link>}</div>
           {assignedSales.length === 0 ? (
             <p className="text-sm text-gray-500">No sales agent assigned.</p>
           ) : (
@@ -1139,9 +1139,9 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                   <div className="text-gray-600">Position: <span className="text-gray-900">{agent.role || '—'}</span></div>
                   <div className="text-gray-600">Phone: <span className="text-gray-900">{agent.phone || '—'}</span></div>
                   <div className="text-gray-600">Gender: <span className="text-gray-900">{agent.sex || '—'}</span></div>
-                  <Link href={`/sales/team/details?id=${encodeURIComponent(agent.id)}`} className="inline-flex rounded-lg border border-[#0a61d7] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-blue-50">
+                  {assignedSales.length > 1 && <Link href={`/sales/team/details?id=${encodeURIComponent(agent.id)}`} className="inline-flex rounded-lg border border-[#0a61d7] px-3 py-2 text-xs font-semibold text-[#0a61d7] hover:bg-blue-50">
                     View sales details
-                  </Link>
+                  </Link>}
                 </div>
               ))}
             </div>
