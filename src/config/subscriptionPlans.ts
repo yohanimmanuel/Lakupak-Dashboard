@@ -74,8 +74,8 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'starter',
     connections: '1 – 1K',
-    monthlyIdr: 999_000,
-    annualIdr: 9_990_000,
+    monthlyIdr: 499_000,
+    annualIdr: 4_990_000,
     quotas: {
       marketplaceProducts: 500,
       ordersPerMonth: 5000,
@@ -90,8 +90,8 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'growth',
     connections: '1K – 5K',
-    monthlyIdr: 3_299_000,
-    annualIdr: 32_990_000,
+    monthlyIdr: 799_000,
+    annualIdr: 7_990_000,
     popular: true,
     quotas: {
       marketplaceProducts: 1000,
@@ -107,8 +107,8 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'scale',
     connections: '5K – 10K',
-    monthlyIdr: 5_499_000,
-    annualIdr: 54_990_000,
+    monthlyIdr: 999_000,
+    annualIdr: 9_990_000,
     quotas: {
       marketplaceProducts: 4_000,
       ordersPerMonth: 25_000,
@@ -125,7 +125,6 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     connections: '10K+',
     monthlyIdr: null,
     annualIdr: null,
-    fromMonthlyIdr: 12_900_000,
     quotas: {
       marketplaceProducts: null,
       ordersPerMonth: null,
