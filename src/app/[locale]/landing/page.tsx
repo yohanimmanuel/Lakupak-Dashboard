@@ -12,9 +12,21 @@ import { FeatureMediaFrame } from './FeatureMediaFrame';
 import { Reveal } from './Reveal';
 import { SupplyChainSection } from './SupplyChainSection';
 
-function SalesMosaicImage({ src, alt, heightClass }: { src: string; alt: string; heightClass: string }) {
+function SalesMosaicImage({
+  src,
+  alt,
+  heightClass,
+  imageWidthClass,
+  imageMaxHeightClass,
+}: {
+  src: string;
+  alt: string;
+  heightClass: string;
+  imageWidthClass: string;
+  imageMaxHeightClass: string;
+}) {
   return (
-    <div className={`relative flex w-full items-center justify-center overflow-hidden rounded-xl ${heightClass}`}>
+    <div className={`relative flex w-full justify-center overflow-hidden rounded-xl ${src === '/Dashboardsales13.png' ? 'items-start pt-3' : 'items-center'} ${heightClass}`}>
       <Image
         src={src}
         alt={alt}
@@ -22,7 +34,7 @@ function SalesMosaicImage({ src, alt, heightClass }: { src: string; alt: string;
         height={850}
         quality={85}
         sizes="(min-width: 1024px) 650px, (min-width: 768px) 45vw, 90vw"
-        className="relative z-10 block h-auto max-h-[82%] w-auto max-w-[84%] rounded-xl border border-white/60 bg-white object-contain shadow-[0_18px_40px_-20px_rgba(0,0,0,0.4)]"
+        className={`relative z-10 block h-auto w-auto max-w-full rounded-xl border border-white/60 bg-white object-contain shadow-[0_18px_40px_-20px_rgba(0,0,0,0.24)] ${imageWidthClass} ${imageMaxHeightClass}`}
       />
     </div>
   );
@@ -54,56 +66,6 @@ const AUTOMATIONS_MEDIA: Partial<
     layout: 'bottomLeftStack',
   },
 };
-
-const HOW_IT_WORKS_2_LAPSE = [
-  { src: '/Dashboardproducts2.png', width: 1507, height: 782 },
-  { src: '/Dashboardorders1.png', width: 1490, height: 792 },
-  { src: '/Dashboardclientbuyer1.png', width: 1488, height: 692 },
-] as const;
-
-function HowItWorksOpportunityLapse({ alt }: { alt: string }) {
-  const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    if (HOW_IT_WORKS_2_LAPSE.length <= 1) return;
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) return;
-
-    const id = window.setInterval(() => {
-      setActive((prev) => (prev + 1) % HOW_IT_WORKS_2_LAPSE.length);
-    }, 3500);
-    return () => window.clearInterval(id);
-  }, []);
-
-  return (
-    <div className="relative h-full min-h-[240px] w-full sm:min-h-[320px]">
-      {HOW_IT_WORKS_2_LAPSE.map((image, index) => (
-        <div
-          key={image.src}
-          className={`absolute inset-0 flex items-center justify-center p-2 sm:p-3 transition-opacity duration-700 ease-out ${
-            index === active ? 'opacity-100' : 'pointer-events-none opacity-0'
-          }`}
-          aria-hidden={index !== active}
-        >
-          <span className="inline-flex max-w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)]">
-            <Image
-              src={image.src}
-              alt={index === active ? alt : ''}
-              width={image.width}
-              height={image.height}
-              quality={90}
-              className="h-auto max-h-[240px] w-auto max-w-full object-contain sm:max-h-[320px]"
-              sizes="(min-width: 1024px) 560px, 92vw"
-              priority={index === 0}
-            />
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const usePerformanceTracking = () => {
   useEffect(() => {
@@ -1118,19 +1080,19 @@ function MarketplaceWebTripleStack({ alt }: { alt: string }) {
   const layers = [
     {
       media: MARKETPLACE_WEB_TRIPLE[0],
-      wrap: 'left-[3%] top-[12%] z-0 w-[45%] sm:w-[40%] -rotate-[6deg]',
+      wrap: 'right-[60%] top-[10%] z-0 w-[50%] sm:w-[50%] -rotate-[4deg]',
       shadow: 'shadow-[0_16px_40px_-16px_rgba(15,23,42,0.28)]',
       delay: '0s',
     },
     {
       media: MARKETPLACE_WEB_TRIPLE[1],
-      wrap: 'left-[28%] top-[16%] z-10 w-[46%] sm:w-[42%] rotate-[1deg]',
+      wrap: 'left-[20%] top-[15%] z-10 w-[60%] sm:w-[60%] rotate-[0deg]',
       shadow: 'shadow-[0_18px_44px_-14px_rgba(15,23,42,0.32)]',
       delay: '0.08s',
     },
     {
       media: MARKETPLACE_WEB_TRIPLE[2],
-      wrap: 'right-[6%] bottom-[8%] z-20 w-[44%] sm:w-[40%] rotate-[5deg]',
+      wrap: 'left-[60%] bottom-[10%] z-20 w-[50%] sm:w-[50%] rotate-[3deg]',
       shadow: 'shadow-[0_22px_50px_-12px_rgba(10,97,215,0.36)]',
       delay: '0.16s',
     },
@@ -1167,13 +1129,13 @@ function MarketplaceAppPhoneRow({ alt }: { alt: string }) {
   return (
     <div
       key="app"
-      className="flex h-full w-full items-center justify-center gap-3 px-4 sm:gap-4 sm:px-8 animate-fade-in motion-reduce:animate-none"
+      className="flex h-full w-full items-center justify-center gap-2 px-2 sm:gap-4 sm:px-4 animate-fade-in motion-reduce:animate-none"
       style={{ animationDuration: '0.45s' }}
     >
       {MARKETPLACE_APP_PHONES.map((phone, index) => (
         <div
           key={phone.src}
-          className="w-[28%] max-w-[150px] overflow-hidden rounded-[1.1rem] border border-gray-200/90 bg-white shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)] sm:max-w-[170px] sm:rounded-[1.25rem]"
+          className="w-[30%] min-w-0 max-w-[140px] shrink-0 overflow-hidden rounded-[1rem] border border-gray-200/90 bg-white shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)] sm:w-[30%] sm:max-w-[190px] sm:rounded-[1.25rem] lg:max-w-[240px]"
         >
           <Image
             src={phone.src}
@@ -1181,8 +1143,8 @@ function MarketplaceAppPhoneRow({ alt }: { alt: string }) {
             width={phone.width}
             height={phone.height}
             quality={90}
-            className="block h-auto max-h-[280px] w-full object-contain object-top sm:max-h-[340px]"
-            sizes="(min-width: 1024px) 170px, 28vw"
+            className="block h-auto w-full object-contain object-top"
+            sizes="(min-width: 1024px) 335px, (min-width: 640px) 31vw, 32vw"
           />
         </div>
       ))}
@@ -1199,10 +1161,10 @@ function MarketplaceStorefrontSection() {
   const t = useTranslations('landing');
   const [active, setActive] = useState<MarketplaceStorefrontTab>('web');
   /** Fixed stage size so tab switches don’t jump the decorative background. */
-  const marketplaceStageClass = 'h-[500px] sm:h-[600px]';
+  const marketplaceStageClass = 'h-[360px] sm:h-[480px] lg:h-[560px]';
 
   return (
-    <section id="marketplace-storefront" className="py-16 sm:py-20 bg-[#f7f9fc] border-t border-gray-200">
+    <section id="marketplace-storefront" className="py-16 sm:py-20 bg-white border-t border-gray-200">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mb-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
@@ -1327,6 +1289,7 @@ function DistributorLogoMarquee() {
 export default function LandingPage() {
   const router = useRouter();
   const t = useTranslations('landing');
+  const locale = useLocale();
   
   usePerformanceTracking();
   
@@ -1417,14 +1380,16 @@ export default function LandingPage() {
              </div>
 
           <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-14 sm:mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[1.35rem] border border-[#d9e4f3] bg-white p-1.5 sm:p-3 shadow-[0_30px_85px_-38px_rgba(10,97,215,0.4)]">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-1 sm:px-5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#0a61d7]" />
+            {/* Transparent browser glass: the dots sit on the glass itself, with no opaque inner frame. */}
+            <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white/[0.01] p-2 shadow-[0_28px_85px_-40px_rgba(10,97,215,0.18)] backdrop-blur-[1px] sm:p-3 lg:p-4">
+              <div className="relative flex items-center gap-2 px-1 pb-3 pt-1 sm:px-2 sm:pb-3">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#e2ebf8]" />
-                <span className="ml-auto text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Lakupak / Commerce workspace</span>
+                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
               </div>
-              <Image src="/Dashboardhomeeng1.png" alt={t('hero.productPlaceholder')} width={1845} height={877} loading="eager" fetchPriority="high" quality={90} className="block h-auto w-full rounded-lg" sizes="(min-width: 1024px) 1152px, 100vw" />
+              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-transparent shadow-[0_16px_45px_-28px_rgba(17,51,105,0.24)]">
+                <Image src="/Dashboardhomeeng1.png" alt={t('hero.productPlaceholder')} width={1845} height={877} loading="eager" fetchPriority="high" quality={90} className="block h-auto w-full" sizes="(min-width: 1024px) 1152px, 100vw" />
+              </div>
             </div>
           </HeroStagger>
         </section>
@@ -1485,11 +1450,11 @@ export default function LandingPage() {
             </div>
             <div className="grid gap-3 md:grid-cols-3 md:auto-rows-min">
               {([
-                { title: t('salesMosaic.cards.0.title'), description: t('salesMosaic.cards.0.description'), image: '/Dashboardsales13.png', area: 'md:row-span-2', theme: 'blue', icon: Target, heightClass: 'h-[350px] sm:h-[450px] md:h-[550px]' },
-                { title: t('salesMosaic.cards.4.title'), description: t('salesMosaic.cards.4.description'), image: '/Dashboardsales14.png', area: 'md:col-span-2', theme: 'green', icon: ClipboardCheck, heightClass: 'h-[150px] sm:h-[180px] md:h-[188px]' },
-                { title: t('salesMosaic.cards.2.title'), description: t('salesMosaic.cards.2.description'), image: '/Dashboardsales15.png', area: '', theme: 'orange', icon: Lightbulb, heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
-                { title: t('salesMosaic.cards.3.title'), description: t('salesMosaic.cards.3.description'), image: '/Dashboardsales10.png', area: '', theme: 'blue', icon: BarChart3, heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
-              ] as const).map((item) => {
+                 { title: t('salesMosaic.cards.0.title'), description: t('salesMosaic.cards.0.description'), image: '/Dashboardsales13.png', area: 'md:row-span-2', theme: 'blue', icon: Target, heightClass: 'h-[350px] sm:h-[450px] md:h-[550px]', imageWidthClass: 'w-[82%] sm:w-[80%] md:w-[88%]', imageMaxHeightClass: 'max-h-[90%]' },
+                 { title: t('salesMosaic.cards.4.title'), description: t('salesMosaic.cards.4.description'), image: '/Dashboardsales14.png', area: 'md:col-span-2', theme: 'green', icon: ClipboardCheck, heightClass: 'h-[150px] sm:h-[180px] md:h-[188px]', imageWidthClass: 'w-[94%] sm:w-[94%] md:w-[96%]', imageMaxHeightClass: 'max-h-[88%]' },
+                 { title: t('salesMosaic.cards.2.title'), description: t('salesMosaic.cards.2.description'), image: '/Dashboardsales15.png', area: '', theme: 'orange', icon: Lightbulb, heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]', imageWidthClass: 'w-[84%] sm:w-[86%] md:w-[86%]', imageMaxHeightClass: 'max-h-[86%]' },
+                 { title: t('salesMosaic.cards.3.title'), description: t('salesMosaic.cards.3.description'), image: '/Dashboardsales10.png', area: '', theme: 'blue', icon: BarChart3, heightClass: 'h-[200px] sm:h-[220px] md:h-[240px]', imageWidthClass: 'w-[72%] sm:w-[74%] md:w-[76%]', imageMaxHeightClass: 'max-h-[90%]' },
+               ] as const).map((item) => {
                 const Icon = item.icon;
                 return (
                   <article
@@ -1502,7 +1467,7 @@ export default function LandingPage() {
                           : 'bg-gradient-to-br from-[#FFF5EE] to-[#FFE7D7]'
                     } ${item.area}`}
                   >
-                    <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+                    <div className="px-3 pt-4 sm:px-4 sm:pt-4">
                       <div className="flex items-center gap-2.5">
                         <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                           item.theme === 'blue'
@@ -1515,10 +1480,16 @@ export default function LandingPage() {
                         </span>
                         <h3 className="text-lg font-bold tracking-tight text-gray-900">{item.title}</h3>
                       </div>
-                      <p className="mt-2 max-w-lg text-sm leading-relaxed text-gray-600">{item.description}</p>
+                      <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-600">{item.description}</p>
                     </div>
-                    <div className="relative mt-2 flex min-h-0 items-center justify-center overflow-hidden px-2 pb-3">
-                      <SalesMosaicImage src={item.image} alt={item.title} heightClass={item.heightClass} />
+                    <div className={`relative flex min-h-0 justify-center overflow-hidden px-3 -mb-10 ${item.image === '/Dashboardsales13.png' ? 'mt-0' : 'mt-1'}`}>
+                      <SalesMosaicImage
+                        src={item.image}
+                        alt={item.title}
+                        heightClass={item.heightClass}
+                        imageWidthClass={item.imageWidthClass}
+                        imageMaxHeightClass={item.imageMaxHeightClass}
+                      />
                     </div>
                   </article>
                 );
@@ -1527,9 +1498,9 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="moat" className="py-16 sm:py-20 bg-[#f7f9fc] border-t border-gray-200">
+        <section id="moat" className="py-16 sm:py-20 bg-white border-t border-gray-200">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="max-w-3xl mb-12">
+            <Reveal className="max-w-3xl mb-6">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
                 {t('features.moat.title')}
               </h2>
@@ -1540,7 +1511,7 @@ export default function LandingPage() {
             <div className="lakupak-moat-grid grid md:grid-cols-2 gap-5 md:gap-6">
               {([1, 2, 3, 4, 5, 6] as const).map((i) => (
                 <Reveal key={i} delayMs={i * 40}>
-                  <div className="border-t border-gray-200 pt-6">
+                  <div className="pt-6">
                     <p className="text-xs font-semibold tracking-widest text-[#0a61d7] mb-3">
                       {String(i).padStart(2, '0')}
                     </p>
@@ -1557,51 +1528,9 @@ export default function LandingPage() {
 
         {/* MVP pause: <AutomationsSection /> */}
 
-        <section id="how-it-works" className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="mb-10 max-w-3xl">
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
-                {t('howitworks.title')}
-              </h2>
-              <p className="mt-3 text-base sm:text-lg text-gray-600">
-                {t('howitworks.subtitle')}
-              </p>
-            </Reveal>
-
-            <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
-              <Reveal>
-                <FeatureMediaFrame
-                  framed={false}
-                  minHeightClass="min-h-[280px] sm:min-h-[380px]"
-                >
-                  <HowItWorksOpportunityLapse alt={t('howitworks.2.title')} />
-                </FeatureMediaFrame>
-              </Reveal>
-
-              <div className="space-y-6">
-                {[1, 2, 3].map((i) => (
-                  <Reveal key={i} delayMs={i * 80}>
-                    <div className={i > 1 ? 'border-t border-gray-200 pt-5' : undefined}>
-                      <p className="text-xs font-semibold tracking-widest text-[#0a61d7] mb-2">
-                        {String(i).padStart(2, '0')}
-                      </p>
-                      <h3 className="text-lg font-bold text-gray-900 mb-1.5">
-                        {t(`howitworks.${i}.title`)}
-                      </h3>
-                      <p className="text-sm text-gray-600 leading-relaxed">
-                        {t(`howitworks.${i}.desc`)}
-                      </p>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
         <MarketplaceStorefrontSection />
 
-        <section className="py-16 sm:py-20 bg-white">
+        <section className="py-16 sm:py-20 bg-[#f7f9fc]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal className="text-center mb-12">
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
@@ -1624,10 +1553,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-        <section className="py-16 sm:py-20 bg-gradient-to-b from-[#0a61d7] to-[#084ba6]">
-          <Reveal className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 text-center">
+        <section className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-[#0a61d7] to-[#084ba6]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.75) 1px, transparent 1px)", backgroundSize: "26px 26px" }} />
+          <Reveal className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 text-center">
             <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
-              {t('finalcta.title')}
+              {locale === 'id' ? 'Manfaatkan potensi bisnis Anda' : 'Leverage your business'}
           </h2>
             <p className="mt-4 text-base sm:text-lg text-blue-100 leading-relaxed">{t('finalcta.subtitle')}</p>
           <button

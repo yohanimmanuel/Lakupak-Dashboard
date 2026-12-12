@@ -307,7 +307,7 @@ export function SupplyChainSection() {
           </p>
         </Reveal>
 
-        <div className="relative left-1/2 -mt-10 w-screen -translate-x-1/2">
+        <div className="relative left-1/2 -mt-15 w-screen -translate-x-1/2">
           <div
             className="overflow-x-auto pb-1 md:overflow-hidden"
             onMouseEnter={() => hold(true)}
@@ -457,14 +457,14 @@ export function SupplyChainSection() {
           </div>
         </div>
 
-        <div className="mx-auto mt-2 w-full max-w-4xl">
-          <div className="flex min-h-[320px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-6">
+        <div className="mx-auto w-full max-w-7xl">
+          <div className="flex min-h-[250px] flex-col items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-4 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.24)] sm:flex-row sm:items-center sm:gap-8 sm:p-4">
             <FeatureMediaFrame
               key={active}
               framed={false}
               insetClass="p-2 sm:p-3"
               className="w-full shrink-0 animate-fade-in sm:w-[45%]"
-              minHeightClass="h-[200px] sm:h-[300px]"
+              minHeightClass="h-[180px] sm:h-[280px]"
             >
               {active === 3 ? (
                 <div className="absolute inset-0 flex items-center justify-center gap-3 px-2 sm:gap-4 sm:px-3">
@@ -479,7 +479,7 @@ export function SupplyChainSection() {
                         width={MARKETPLACE_IMAGE_SIZES[imageIndex].width}
                         height={MARKETPLACE_IMAGE_SIZES[imageIndex].height}
                         quality={90}
-                        className="block h-auto max-h-[170px] w-auto max-w-full object-contain sm:max-h-[270px]"
+                        className="block h-auto max-h-[150px] w-auto max-w-full object-contain sm:max-h-[250px]"
                         sizes="(min-width: 1024px) 180px, 42vw"
                       />
                     </span>
@@ -495,7 +495,7 @@ export function SupplyChainSection() {
                       height={CHAIN_IMAGE_SIZES[active].height}
                       quality={90}
                       priority
-                      className="block h-auto max-h-[210px] w-auto max-w-full object-contain sm:max-h-[300px]"
+                      className="block h-auto max-h-[150px] w-auto max-w-full object-contain sm:max-h-[250px]"
                       sizes="(min-width: 1024px) 420px, 92vw"
                     />
                   </span>
