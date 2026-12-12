@@ -421,7 +421,7 @@ function SellingSection() {
       slug: 'offers',
       title: 'Create Per-Buyer Specific Offers',
       description: 'Set targeted rates and promotional terms for the retailers you choose, without changing your base catalog prices.',
-      src: '/Dashboardoffers.png', width: 648, height: 307,
+      src: '/Dashboardoffers3.png', width: 648, height: 307,
     },
     {
       key: 'orders',
