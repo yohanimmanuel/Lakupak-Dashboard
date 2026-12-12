@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Bell, Building2, MessageSquareText, Package } from 'lucide-react';
+import { Bell, Building2, MessageSquareText, Package, Target, ClipboardCheck, Lightbulb, BarChart3 } from 'lucide-react';
 import { measurePerformance, trackScrollDepth, lazyLoadSection } from '@/utils/performance';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 import { FeatureMediaFrame } from './FeatureMediaFrame';
@@ -14,15 +14,17 @@ import { SupplyChainSection } from './SupplyChainSection';
 
 function SalesMosaicImage({ src, alt, heightClass }: { src: string; alt: string; heightClass: string }) {
   return (
-    <Image
-      src={src}
-      alt={alt}
-      width={1400}
-      height={850}
-      quality={85}
-      sizes="(min-width: 1024px) 700px, (min-width: 768px) 50vw, 95vw"
-      className={`block w-full rounded-lg border border-gray-200 bg-white object-cover object-top ${heightClass}`} 
-    />
+    <div className={`relative flex w-full items-center justify-center overflow-hidden rounded-xl ${heightClass}`}>
+      <Image
+        src={src}
+        alt={alt}
+        width={1400}
+        height={850}
+        quality={85}
+        sizes="(min-width: 1024px) 650px, (min-width: 768px) 45vw, 90vw"
+        className="relative z-10 block h-auto max-h-[82%] w-auto max-w-[84%] rounded-xl border border-white/60 bg-white object-contain shadow-[0_18px_40px_-20px_rgba(0,0,0,0.4)]"
+      />
+    </div>
   );
 }
 
@@ -1393,7 +1395,7 @@ export default function LandingPage() {
                   type="button"
                   onClick={() => {
                     trackConversion('cta_click', 'contact_us');
-                    router.push('/register');
+                    window.location.href = 'mailto:yohanlakupakenterprise@gmail.com';
                   }}
                   className="w-full sm:w-auto border border-[#0a61d7] bg-white/90 text-[#0a61d7] px-7 py-3 rounded-xl text-sm font-semibold hover:bg-blue-50 transition-colors"
                   aria-label="Contact Us"
@@ -1483,22 +1485,44 @@ export default function LandingPage() {
             </div>
             <div className="grid gap-3 md:grid-cols-3 md:auto-rows-min">
               {([
-                { title: t('salesMosaic.cards.0.title'), description: t('salesMosaic.cards.0.description'), image: '/Dashboardsales13.png', area: 'md:row-span-2', heightClass: 'h-[350px] sm:h-[450px] md:h-[550px]' },
-                { title: t('salesMosaic.cards.1.title'), description: t('salesMosaic.cards.1.description'), image: '/Dashboardsales9.png', area: 'md:col-span-2', heightClass: 'h-[220px] sm:h-[270px] md:h-[300px]' },
-                { title: t('salesMosaic.cards.2.title'), description: t('salesMosaic.cards.2.description'), image: '/Dashboardsales15.png', area: '', heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
-                { title: t('salesMosaic.cards.3.title'), description: t('salesMosaic.cards.3.description'), image: '/Dashboardsales10.png', area: '', heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
-                { title: t('salesMosaic.cards.4.title'), description: t('salesMosaic.cards.4.description'), image: '/Dashboardsales14.png', area: 'md:col-span-3', heightClass: 'h-[150px] sm:h-[190px] md:h-[210px]' },
-              ] as const).map((item) => (
-                <article key={item.title} className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-[#f7f9fc] ${item.area}`}>
-                  <div className="px-4 pt-4">
-                    <h3 className="text-lg font-bold tracking-tight text-gray-900">{item.title}</h3>
-                    <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-600">{item.description}</p>
-                  </div>
-                  <div className="relative mt-2 flex min-h-0 items-start justify-center overflow-hidden px-2 pb-2">
-                    <SalesMosaicImage src={item.image} alt={item.title} heightClass={item.heightClass} />
-                  </div>
-                </article>
-              ))}
+                { title: t('salesMosaic.cards.0.title'), description: t('salesMosaic.cards.0.description'), image: '/Dashboardsales13.png', area: 'md:row-span-2', theme: 'blue', icon: Target, heightClass: 'h-[350px] sm:h-[450px] md:h-[550px]' },
+                { title: t('salesMosaic.cards.4.title'), description: t('salesMosaic.cards.4.description'), image: '/Dashboardsales14.png', area: 'md:col-span-2', theme: 'green', icon: ClipboardCheck, heightClass: 'h-[150px] sm:h-[180px] md:h-[188px]' },
+                { title: t('salesMosaic.cards.2.title'), description: t('salesMosaic.cards.2.description'), image: '/Dashboardsales15.png', area: '', theme: 'orange', icon: Lightbulb, heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
+                { title: t('salesMosaic.cards.3.title'), description: t('salesMosaic.cards.3.description'), image: '/Dashboardsales10.png', area: '', theme: 'blue', icon: BarChart3, heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
+              ] as const).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <article
+                    key={item.title}
+                    className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200/80 ${
+                      item.theme === 'blue'
+                        ? 'bg-gradient-to-br from-[#F1F6FF] to-[#E3EEFF]'
+                        : item.theme === 'green'
+                          ? 'bg-gradient-to-br from-[#F1FAF0] to-[#E2F3E0]'
+                          : 'bg-gradient-to-br from-[#FFF5EE] to-[#FFE7D7]'
+                    } ${item.area}`}
+                  >
+                    <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          item.theme === 'blue'
+                            ? 'bg-[#D8E8FF] text-[#0A61D7]'
+                            : item.theme === 'green'
+                              ? 'bg-[#D9F0D8] text-[#30812E]'
+                              : 'bg-[#FFE0CC] text-[#CC4608]'
+                        }`}>
+                          <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
+                        </span>
+                        <h3 className="text-lg font-bold tracking-tight text-gray-900">{item.title}</h3>
+                      </div>
+                      <p className="mt-2 max-w-lg text-sm leading-relaxed text-gray-600">{item.description}</p>
+                    </div>
+                    <div className="relative mt-2 flex min-h-0 items-center justify-center overflow-hidden px-2 pb-3">
+                      <SalesMosaicImage src={item.image} alt={item.title} heightClass={item.heightClass} />
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>

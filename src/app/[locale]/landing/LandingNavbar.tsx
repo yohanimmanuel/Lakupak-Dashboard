@@ -383,7 +383,7 @@ export default function LandingNavbar() {
               </button>
               <button
                 type="button"
-                onClick={() => router.push('/register')}
+                onClick={() => { window.location.href = 'mailto:yohanlakupakenterprise@gmail.com'; }}
                 className="hidden sm:inline-flex bg-[#0a61d7] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
               >
                 {t('contactUs')}
@@ -578,7 +578,7 @@ export default function LandingNavbar() {
               </button>
               <button
                 type="button"
-                onClick={() => goTo('/register')}
+                onClick={() => { window.location.href = 'mailto:yohanlakupakenterprise@gmail.com'; }}
                 className="flex-1 bg-[#0a61d7] text-white px-4 py-3 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
               >
                 {t('contactUs')}

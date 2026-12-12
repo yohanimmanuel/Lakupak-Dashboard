@@ -138,7 +138,7 @@ export default function PricingPage() {
 
   const goContactSales = () => {
     trackConversion('cta_click', 'contact_sales');
-    router.push('/register');
+    window.location.href = 'mailto:yohanlakupakenterprise@gmail.com';
   };
 
   return (
@@ -243,7 +243,7 @@ export default function PricingPage() {
                             : 'bg-[#0a61d7] text-white hover:bg-[#084ba6]'
                         }`}
                       >
-                        {tier.isEnterprise ? t('card.contactSales') : t('card.getstarted')}
+                        {tier.isEnterprise ? 'Contact Us' : t('card.getstarted')}
                         {tier.isEnterprise && <ArrowRight className="w-4 h-4" />}
                       </button>
                     </div>
@@ -318,7 +318,7 @@ export default function PricingPage() {
                                 : 'border border-gray-300 text-gray-700 hover:bg-gray-50'
                             }`}
                           >
-                            {tier.isEnterprise ? t('card.contactSales') : t('card.getstarted')}
+                            {tier.isEnterprise ? 'Contact Us' : t('card.getstarted')}
                           </button>
                         </th>
                       ))}
@@ -409,7 +409,7 @@ export default function PricingPage() {
                 onClick={goContactSales}
                 className="bg-transparent text-white px-8 py-3.5 rounded-xl text-sm font-semibold border border-white/40 hover:bg-white/10 transition-colors"
               >
-                {t('cta.contact')}
+                Contact Us
               </button>
             </div>
           </Reveal>
