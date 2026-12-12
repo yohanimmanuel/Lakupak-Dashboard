@@ -10,6 +10,7 @@ import {
   usePagePerformanceTracking,
 } from '@/utils/landing-enhancements';
 import { Reveal } from '../Reveal';
+import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 
 const ErrorBoundary = createErrorBoundary('About');
 
@@ -28,8 +29,8 @@ export default function AboutPage() {
   const trackConversion = createTrackConversion('About');
 
   const goSolutions = () => {
-    trackConversion('cta_click', 'view_solutions');
-    router.push('/landing/solutions');
+    trackConversion('cta_click', 'view_features');
+    router.push('/landing/features');
   };
 
   const storyBefore = [1, 2, 3, 4] as const;
@@ -65,16 +66,17 @@ export default function AboutPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-white text-gray-900">
-        {/* Hero — quiet, no decorative background animation */}
+      <div className="lakupak-marketing min-h-screen bg-white text-gray-900">
+        {/* Editorial hero with the original dotted-grid identity */}
         <section className="relative overflow-hidden pb-14 sm:pb-16 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
-          <div className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
+          <AuthDecorativeBackground variant="dotted" />
+          <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-left">
             <Reveal>
               <p className="text-sm font-semibold tracking-widest uppercase text-[#0a61d7] mb-4">Lakupak</p>
               <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-gray-900 leading-tight">
                 {t('hero.title')}
               </h1>
-              <p className="mx-auto mt-4 text-base sm:text-lg text-gray-600 leading-relaxed max-w-2xl">
+              <p className="mt-6 text-base sm:text-xl text-gray-600 leading-relaxed max-w-2xl">
                 {t('hero.subtitle')}
               </p>
             </Reveal>
@@ -83,8 +85,8 @@ export default function AboutPage() {
 
         {/* Story */}
         <section className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div className="space-y-6 text-[15px] sm:text-base text-gray-700 leading-relaxed">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="lakupak-story mx-auto max-w-4xl border-l-2 border-[#0a61d7] pl-5 sm:pl-10 space-y-7 text-[15px] sm:text-lg text-gray-700 leading-[1.85]">
               {storyBefore.map((n, i) => (
                 <Reveal key={n} delayMs={i * 40}>
                   <p>{t.rich(`story.${n}`, STORY_RICH)}</p>
@@ -111,6 +113,7 @@ export default function AboutPage() {
 
               <Reveal>
                 <p className="text-gray-900 font-semibold">{t('story.end')}</p>
+                <p className="mt-5 text-sm font-semibold tracking-wide text-[#0a61d7]">— Yohan Immanuel, Founder and CEO of Lakupak</p>
               </Reveal>
             </div>
           </div>
@@ -118,7 +121,7 @@ export default function AboutPage() {
 
         {/* Mission / Vision / Beliefs / Why Laku — carousel */}
         <section className="py-16 sm:py-20 bg-[#f7f9fc] border-y border-gray-200">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Reveal>
               <div className="relative">
                 <div className="overflow-hidden">
@@ -128,7 +131,7 @@ export default function AboutPage() {
                   >
                     {pillars.map((item, i) => (
                       <div key={item.title} className="w-full shrink-0 px-1">
-                        <div className="border-t border-gray-200 pt-8 min-h-[220px] sm:min-h-[200px]">
+                        <div className="rounded-2xl border border-gray-200 bg-white p-7 sm:p-10 min-h-[280px] sm:min-h-[260px] shadow-[0_18px_50px_-40px_rgba(15,23,42,0.25)]">
                           <p className="text-xs font-semibold tracking-widest text-[#0a61d7] mb-3">
                             {String(i + 1).padStart(2, '0')}
                           </p>

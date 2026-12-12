@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Instagram, Facebook, Mail } from 'lucide-react';
 import LandingNavbar from './LandingNavbar';
+import './marketing-design.css';
 import { useLocale, useTranslations } from 'next-intl';
 
 export default function LandingLayout({
@@ -51,7 +52,7 @@ export default function LandingLayout({
       <LandingNavbar />
       <div className={underlayNav ? undefined : 'pt-16'}>{children}</div>
       <footer className="bg-gray-950 text-white py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-4 gap-8">
             <div className="md:col-span-2">
               <div className="mb-3 flex items-center">
@@ -100,9 +101,6 @@ export default function LandingLayout({
                 </a>
                 <a href={`/${locale}/landing/features`} className="text-gray-400 hover:text-white transition-colors">
                   {t('quicklinks.features')}
-                </a>
-                <a href={`/${locale}/landing/solutions`} className="text-gray-400 hover:text-white transition-colors">
-                  {t('quicklinks.solutions')}
                 </a>
                 <a href={`/${locale}/landing/about`} className="text-gray-400 hover:text-white transition-colors">
                   {t('quicklinks.about')}

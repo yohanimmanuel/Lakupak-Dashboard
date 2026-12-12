@@ -143,7 +143,7 @@ export default function PricingPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-white text-gray-900">
+      <div className="lakupak-marketing min-h-screen bg-white text-gray-900">
         {/* Hero + plans share one full-bleed animated background under the navbar */}
         <section className="relative overflow-hidden pb-16 sm:pb-20 pt-24 sm:pt-28 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]">
           <AuthDecorativeBackground variant="dotted" />
@@ -196,7 +196,7 @@ export default function PricingPage() {
               {pricingTiers.map((tier, i) => (
                 <Reveal key={tier.plan.id} delayMs={i * 70} className="h-full">
                   <article
-                    className={`relative flex h-full flex-col rounded-2xl border bg-white/95 backdrop-blur-sm transition-colors ${
+                    className={`relative flex h-full flex-col rounded-2xl border bg-white transition-[border-color,box-shadow] duration-200 ${
                       tier.popular
                         ? 'border-2 border-[#0a61d7] shadow-[0_16px_40px_-18px_rgba(10,97,215,0.45)]'
                         : 'border-gray-200 hover:border-[#0a61d7]/30'
@@ -385,7 +385,14 @@ export default function PricingPage() {
 
         {/* Final CTA */}
         <section className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-[#0a61d7] to-[#084ba6]">
-          <AuthDecorativeBackground variant="blue" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage: 'radial-gradient(rgba(255,255,255,0.20) 1.15px, transparent 1.15px)',
+              backgroundSize: '22px 22px',
+            }}
+          />
           <Reveal className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 text-center">
             <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">{t('cta.title')}</h2>
             <p className="mt-4 text-base sm:text-lg text-blue-100 leading-relaxed">{t('cta.subtitle')}</p>

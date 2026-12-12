@@ -629,6 +629,41 @@ function PointAutoCarousel({
   );
 }
 
+const FEATURE_DISTRIBUTOR_LOGOS = [
+  { src: '/Distributor1.png', alt: 'CV Tiga Jaya', width: 601, height: 470 },
+  { src: '/Distributor2.png', alt: 'Tanjung Pesona Jaya', width: 142, height: 107 },
+  { src: '/Distributor3.png', alt: 'PT Indomarco Adi Prima', width: 708, height: 262 },
+  { src: '/Distributor4.png', alt: 'Tigaraksa Satria', width: 590, height: 212 },
+  { src: '/Distributor5.png', alt: 'Artaboga', width: 585, height: 406 },
+  { src: '/Distributor6.png', alt: 'Borwita Citra Prima', width: 655, height: 201 },
+  { src: '/Distributor7.png', alt: 'WSL', width: 195, height: 92 },
+] as const;
+
+function FeatureDistributorMarquee() {
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  const tracks = reduceMotion ? [FEATURE_DISTRIBUTOR_LOGOS] : [FEATURE_DISTRIBUTOR_LOGOS, FEATURE_DISTRIBUTOR_LOGOS];
+  return (
+    <div className="overflow-hidden">
+      <div className={reduceMotion ? 'flex flex-wrap items-center justify-center gap-3' : 'flex w-max animate-scroll items-center'}>
+        {tracks.map((track, trackIndex) => (
+          <div key={trackIndex} className="flex shrink-0 items-center gap-3 pr-3" aria-hidden={trackIndex > 0 ? true : undefined}>
+            {track.map((logo) => (
+              <span key={`${trackIndex}-${logo.src}`} className="flex h-14 w-36 shrink-0 items-center justify-center sm:h-16 sm:w-44"><Image src={logo.src} alt={trackIndex > 0 ? '' : logo.alt} width={logo.width} height={logo.height} className="max-h-9 w-auto max-w-full object-contain sm:max-h-11" /></span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function FeatureModulePage({
   slug,
   locale,
@@ -648,7 +683,7 @@ export function FeatureModulePage({
   if (!Icon) return null;
 
   return (
-    <div className="min-h-screen bg-white text-gray-900">
+    <div className="lakupak-marketing min-h-screen bg-white text-gray-900">
       <section className="relative overflow-hidden pt-24 sm:pt-28 pb-14 sm:pb-16 bg-gradient-to-b from-white via-[#f8fbff] to-white">
         <AuthDecorativeBackground variant="dotted" />
         <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
@@ -683,7 +718,7 @@ export function FeatureModulePage({
         </div>
       </section>
 
-      <section className="border-y border-gray-200 bg-white py-12 sm:py-14">
+      <section className="bg-white py-12 sm:py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <nav className="text-sm text-gray-500 mb-6" aria-label="Breadcrumb">
@@ -769,26 +804,19 @@ export function FeatureModulePage({
               </div>
             </div>
 
-            <div className="mt-10 pt-8 border-t border-gray-100 flex flex-col lg:flex-row lg:items-center gap-5 lg:gap-8">
-              <p className="text-sm font-semibold text-gray-900 shrink-0 lg:max-w-xs">
+            <div className="mt-10 grid items-center gap-5 border-t border-gray-100 pt-8 lg:grid-cols-[minmax(220px,0.34fr)_minmax(0,1fr)] lg:gap-8">
+              <p className="text-sm font-semibold leading-relaxed text-gray-900">
                 {t('overview.trusted')}
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5 flex-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <div
-                    key={n}
-                    className="h-11 rounded-lg border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center"
-                  >
-                    <span className="text-[11px] text-gray-400">{t('overview.logoPlaceholder')}</span>
-                  </div>
-                ))}
+              <div className="min-w-0 overflow-hidden">
+                <FeatureDistributorMarquee />
               </div>
             </div>
           </Reveal>
         </div>
       </section>
 
-      <section className="py-16 sm:py-20 bg-white">
+      <section className="border-t border-gray-200 py-16 sm:py-20 bg-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-12 sm:mb-16 max-w-2xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
@@ -796,12 +824,12 @@ export function FeatureModulePage({
             </h2>
           </Reveal>
 
-          <div className="space-y-16 sm:space-y-24">
+          <div className="lakupak-scroll-stories">
             {points.map((n, i) => {
               const title = t(`${slug}.points.${n}.title`);
               const pointMedia = POINT_MEDIA[slug]?.[n];
               const imageLeft = Boolean(pointMedia) && i % 2 === 1;
-              /** Fixed stage size so screenshot steps match placeholder steps. */
+              /** Preserve the dimensions of the original screenshot stages. */
               const stageHeightClass =
                 pointMedia?.type === 'carousel' && pointMedia.size === 'lg'
                   ? 'h-[320px] sm:h-[440px]'
@@ -891,7 +919,7 @@ export function FeatureModulePage({
                   <p className="text-xs font-semibold tracking-widest text-[#0a61d7] mb-3">
                     {String(n).padStart(2, '0')}
                   </p>
-                  <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 leading-snug">
+                  <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 leading-tight">
                     {title}
                   </h3>
                   <p className="mt-4 text-base text-gray-600 leading-relaxed">
@@ -901,7 +929,7 @@ export function FeatureModulePage({
               );
 
               return (
-                <Reveal key={n} delayMs={i * 60}>
+                <div key={n} className="lakupak-scroll-story">
                   <div
                     className={
                       media
@@ -921,7 +949,7 @@ export function FeatureModulePage({
                       </>
                     )}
                   </div>
-                </Reveal>
+                </div>
               );
             })}
           </div>

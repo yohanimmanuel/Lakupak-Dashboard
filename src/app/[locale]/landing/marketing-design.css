@@ -1,0 +1,31 @@
+/* Lakupak public marketing design system — scoped to landing routes. */
+.lakupak-marketing { --lakupak-blue: #0a61d7; }
+.lakupak-marketing .lakupak-hero { background: radial-gradient(ellipse 62% 35% at 50% 87%,rgba(10,97,215,.10),transparent 85%), #fff; }
+.lakupak-marketing .lakupak-feature-tabs > button { border: 1px solid #e2e8f0; border-radius: 16px; padding: 22px; background: #fff; transition: border-color .2s,box-shadow .2s,transform .2s; }
+.lakupak-marketing .lakupak-feature-tabs > button:hover { border-color: #93baf3; box-shadow: 0 15px 35px -28px rgba(10,97,215,.6); transform: translateY(-2px); }
+.lakupak-marketing .lakupak-feature-points > div { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px; min-height:145px; }
+.lakupak-marketing .lakupak-feature-points > div h3 { margin-bottom:8px; }
+.lakupak-marketing .lakupak-moat-grid > div { border:1px solid #e2e8f0; border-radius:18px; background:#fff; padding:26px; }
+.lakupak-marketing .lakupak-story blockquote { font-size:clamp(1.15rem,2vw,1.55rem); line-height:1.55; letter-spacing:-.02em; }
+@media (max-width:767px) { .lakupak-marketing .lakupak-feature-tabs > button { padding:17px; } .lakupak-marketing .lakupak-feature-points > div { padding:20px; } }
+@media (prefers-reduced-motion:reduce) { .lakupak-marketing .lakupak-feature-tabs > button { transition:none; } }
+
+/* Feature detail: sequential scroll-driven fades, not sticky flashcards. */
+.lakupak-marketing .lakupak-scroll-stories { display:grid; gap:clamp(3rem,8vw,7rem); }
+.lakupak-marketing .lakupak-scroll-story { position:relative; width:100%; padding:clamp(1.5rem,5vw,3.5rem) 0; background:#fff; }
+.lakupak-marketing .lakupak-scroll-story > div { width:100%; }
+@supports (animation-timeline:view()) {
+  .lakupak-marketing .lakupak-scroll-story {
+    animation:lakupak-story-fade linear both;
+    animation-timeline:view(block);
+    animation-range:cover 0% cover 100%;
+  }
+  @keyframes lakupak-story-fade {
+    0% { opacity:.22; transform:translateY(28px); }
+    22%, 72% { opacity:1; transform:translateY(0); }
+    100% { opacity:.22; transform:translateY(-18px); }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .lakupak-marketing .lakupak-scroll-story { animation:none!important; opacity:1!important; transform:none!important; }
+}

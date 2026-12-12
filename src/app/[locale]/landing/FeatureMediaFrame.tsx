@@ -19,7 +19,7 @@ export function FeatureMediaFrame({
 }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-gray-200/80 bg-gradient-to-b from-[#f8fbff] via-[#eef4fd] to-[#e8f0fb] ${minHeightClass} ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-gray-200/80 bg-[#f5f8ff] ${minHeightClass} ${className}`}
     >
       <AuthDecorativeBackground variant="dotted" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/40 via-transparent to-white/20" />

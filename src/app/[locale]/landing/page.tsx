@@ -2,14 +2,29 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Bell, Building2, MessageSquareText, Package } from 'lucide-react';
 import { measurePerformance, trackScrollDepth, lazyLoadSection } from '@/utils/performance';
 import { AuthDecorativeBackground } from '@/components/auth/AuthDecorativeBackground';
 import { FeatureMediaFrame } from './FeatureMediaFrame';
 import { Reveal } from './Reveal';
 import { SupplyChainSection } from './SupplyChainSection';
+
+function SalesMosaicImage({ src, alt, heightClass }: { src: string; alt: string; heightClass: string }) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={1400}
+      height={850}
+      quality={85}
+      sizes="(min-width: 1024px) 700px, (min-width: 768px) 50vw, 95vw"
+      className={`block w-full rounded-lg border border-gray-200 bg-white object-cover object-top ${heightClass}`} 
+    />
+  );
+}
 
 type SellingTab = 'clients' | 'products' | 'orders';
 type AutomationsTab = 'workflows' | 'triggers' | 'control';
@@ -383,15 +398,42 @@ const SELLING_MEDIA: Partial<
 
 function SellingSection() {
   const t = useTranslations('landing');
-  const [active, setActive] = useState<SellingTab>('clients');
-  const media = SELLING_MEDIA[active];
-  /** Fixed stage size so tab switches don’t jump the background. */
-  const sellingStageClass = 'h-[500px] sm:h-[600px]';
+  const locale = useLocale();
+  const items = [
+    {
+      key: 'clients',
+      slug: 'clients',
+      title: 'Manage Every Buyer Relationship',
+      description: 'Keep retailer profiles, account statuses, and purchase histories connected in one place.',
+      src: '/Dashboardclientbuyer1.png', width: 1488, height: 692,
+    },
+    {
+      key: 'products',
+      slug: 'products',
+      title: 'Keep Your Product Catalog Sales-Ready',
+      description: 'Manage product details, variants, stock, and pricing from a single connected catalog.',
+      src: '/Dashboardproducts2.png', width: 1507, height: 782,
+    },
+    {
+      key: 'offers',
+      slug: 'offers',
+      title: 'Create Per-Buyer Specific Offers',
+      description: 'Set targeted rates and promotional terms for the retailers you choose, without changing your base catalog prices.',
+      src: '/Dashboardoffers.png', width: 648, height: 307,
+    },
+    {
+      key: 'orders',
+      slug: 'orders',
+      title: 'Track Orders End to End',
+      description: 'Follow wholesale orders from placement through payment and fulfillment, with every status in one workflow.',
+      src: '/Dashboardorders1.png', width: 1490, height: 792,
+    },
+  ] as const;
 
   return (
     <section id="features" className="border-t border-gray-200 bg-white py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Reveal className="mb-10 max-w-3xl">
+        <Reveal className="mb-9 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
             {t('features.selling.title')}
           </h2>
@@ -399,70 +441,34 @@ function SellingSection() {
             {t('features.selling.subtitle')}
           </p>
         </Reveal>
-
-        <Reveal>
-          <FeatureMediaFrame
-            className="mb-10"
-            framed={false}
-            minHeightClass={sellingStageClass}
-          >
-            {active === 'products' ? (
-              <ProductsOffersFlow
-                key={active}
-                alt={t('features.selling.products.title')}
-              />
-            ) : media ? (
-              <SellingDiagonalStack
-                key={active}
-                alt={t(`features.selling.${active}.title`)}
-                back={media.back}
-                front={media.front}
-                orientation={active === 'orders' ? 'tr-bl' : 'tl-br'}
-              />
-            ) : (
-              <ImagePlaceholder
-                key={active}
-                label={t(`features.selling.placeholders.${active}`)}
-                className="min-h-[220px] sm:min-h-[320px] w-full border-0 bg-white/80 rounded-xl animate-fade-in motion-reduce:animate-none"
-              />
-            )}
-          </FeatureMediaFrame>
-        </Reveal>
-
-        <Reveal>
-          <div className="grid items-start md:grid-cols-3 gap-6 md:gap-8">
-            {SELLING_TABS.map((tab) => {
-              const isActive = active === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActive(tab)}
-                  className={`group w-full appearance-none bg-transparent p-0 text-left border-x-0 border-b-0 border-t-2 pt-4 transition-colors ${
-                    isActive
-                      ? 'border-gray-900'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <h3
-                    className={`text-base sm:text-lg font-bold leading-snug transition-colors ${
-                      isActive ? 'text-gray-900' : 'text-gray-500'
-                    }`}
-                  >
-                    {t(`features.selling.${tab}.title`)}
-                  </h3>
-                  <p
-                    className={`mt-2 text-sm leading-relaxed transition-colors ${
-                      isActive ? 'text-gray-600' : 'text-gray-400'
-                    }`}
-                  >
-                    {t(`features.selling.${tab}.desc`)}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </Reveal>
+        <div className="grid gap-5 md:grid-cols-2 md:gap-6">
+          {items.map((item, index) => (
+            <Reveal key={item.key} delayMs={index * 65}>
+              <Link
+                href={`/${locale}/landing/features/${item.slug}`}
+                aria-label={`Explore ${item.title}`}
+                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition-colors hover:border-[#0a61d7]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a61d7] focus-visible:ring-offset-2"
+              >
+                <div className="flex h-56 items-center justify-center overflow-hidden border-b border-gray-200 bg-[#f1f6ff] p-3 sm:h-64 lg:h-72 lg:p-4">
+                  <Image
+                    src={item.src}
+                    alt={item.title}
+                    width={item.width}
+                    height={item.height}
+                    quality={90}
+                    className="block h-full w-full rounded-lg border border-gray-200 bg-white object-contain shadow-sm"
+                    sizes="(min-width: 1280px) 600px, (min-width: 768px) 48vw, 94vw"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col px-5 py-5 sm:px-7 sm:py-6">
+                  <span className="mb-3 text-xs font-semibold tracking-widest text-[#0a61d7]">{String(index + 1).padStart(2, '0')}</span>
+                  <h3 className="text-xl font-bold tracking-tight text-gray-900">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-600 sm:text-base">{item.description}</p>
+                </div>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -803,7 +809,7 @@ function AutomationsSection() {
         </Reveal>
 
         <Reveal>
-          <div className="grid md:grid-cols-3 gap-6 md:gap-8">
+          <div className="lakupak-feature-tabs grid md:grid-cols-3 gap-4 md:gap-5">
             {AUTOMATIONS_TABS.map((tab) => {
               const isActive = active === tab;
               return (
@@ -880,7 +886,7 @@ function FeatureBlock({
         ) : null}
 
         <Reveal>
-          <div className={`grid gap-6 md:gap-8 ${points.length > 3 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'}`}>
+          <div className={`lakupak-feature-points grid gap-4 md:gap-5 ${points.length > 3 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'}`}>
             {points.map((point) => (
               <div key={point.titleKey}>
                 <h3 className="text-base sm:text-lg font-bold text-gray-900 leading-snug">
@@ -1009,7 +1015,7 @@ function SplitFeatureSection({
               loading="eager"
               className={
                 isPhone
-                  ? 'max-h-[360px] sm:max-h-[440px] w-auto h-auto object-contain block rounded-xl'
+                  ? 'max-h-[360px] sm:max-h-[350px] w-auto h-auto object-contain block rounded-xl'
                   : 'w-full h-auto block'
               }
               style={isPhone ? { width: 'auto', height: 'auto' } : { height: 'auto' }}
@@ -1346,14 +1352,14 @@ export default function LandingPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-white text-gray-900">
+      <div className="lakupak-marketing min-h-screen bg-white text-gray-900">
         <section
           id="home"
-          className="relative overflow-hidden pb-16 pt-24 sm:pt-28 sm:pb-20 bg-gradient-to-b from-white via-[#f8fbff] to-[#eef4fd]"
+          className="lakupak-hero relative overflow-hidden pb-16 pt-24 sm:pt-28 sm:pb-20 bg-white"
         >
           <AuthDecorativeBackground variant="dotted" />
 
-          <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center">
+          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 text-center">
             <HeroStagger delayMs={0}>
               <p className="mx-auto mb-5 inline-flex items-center rounded-full border border-[#c9dbf7] bg-white px-3.5 py-1 text-xs font-semibold text-[#0a61d7] sm:text-sm">
                 {t('hero.badge')}
@@ -1383,6 +1389,17 @@ export default function LandingPage() {
                  >
                   {t('hero.cta')}
                  </button>
+                 <button
+                  type="button"
+                  onClick={() => {
+                    trackConversion('cta_click', 'contact_us');
+                    router.push('/register');
+                  }}
+                  className="w-full sm:w-auto border border-[#0a61d7] bg-white/90 text-[#0a61d7] px-7 py-3 rounded-xl text-sm font-semibold hover:bg-blue-50 transition-colors"
+                  aria-label="Contact Us"
+                 >
+                  Contact Us
+                 </button>
                  {/* MVP pause: marketplace CTA
                  <button 
                   type="button"
@@ -1397,58 +1414,16 @@ export default function LandingPage() {
             </HeroStagger>
              </div>
 
-          <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-12 sm:mt-16 max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="relative pt-6 sm:pt-8">
-              {/* Back layer — top edge only */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute left-[6%] right-[6%] top-0 z-0 h-10 sm:h-12 overflow-hidden rounded-t-2xl border border-gray-200/80 bg-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.2)]"
-              >
-                <Image
-                  src="/Dashboardhome.png"
-                  alt=""
-                  width={1845}
-                  height={877}
-                  quality={60}
-                  className="w-full block opacity-50"
-                  style={{ height: 'auto' }}
-                  sizes="(min-width: 1024px) 1000px, 90vw"
-                />
-           </div>
-
-              {/* Middle layer — top edge only */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute left-[3%] right-[3%] top-3 sm:top-3.5 z-[1] h-10 sm:h-12 overflow-hidden rounded-t-2xl border border-gray-200/90 bg-white shadow-[0_10px_28px_-12px_rgba(15,23,42,0.22)]"
-              >
-                <Image
-                  src="/Dashboardhomeeng1.png"
-                  alt=""
-                  width={1845}
-                  height={877}
-                  quality={60}
-                  className="w-full block opacity-70"
-                  style={{ height: 'auto' }}
-                  sizes="(min-width: 1024px) 1080px, 95vw"
-                />
-                  </div>
-
-              {/* Front layer */}
-              <div className="relative z-[2] rounded-2xl border border-gray-200/90 bg-white p-1.5 sm:p-2 shadow-[0_18px_50px_-14px_rgba(10,97,215,0.3)] overflow-hidden">
-                <Image
-                  src="/Dashboardhomeeng1.png"
-                  alt={t('hero.productPlaceholder')}
-                  width={1845}
-                  height={877}
-                  loading="eager"
-                  fetchPriority="high"
-                  quality={90}
-                  className="w-full rounded-xl block"
-                  style={{ height: 'auto' }}
-                  sizes="(min-width: 1024px) 1152px, 100vw"
-                />
-                  </div>
-                </div>
+          <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-14 sm:mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[1.35rem] border border-[#d9e4f3] bg-white p-1.5 sm:p-3 shadow-[0_30px_85px_-38px_rgba(10,97,215,0.4)]">
+              <div className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-1 sm:px-5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#0a61d7]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#e2ebf8]" />
+                <span className="ml-auto text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Lakupak / Commerce workspace</span>
+              </div>
+              <Image src="/Dashboardhomeeng1.png" alt={t('hero.productPlaceholder')} width={1845} height={877} loading="eager" fetchPriority="high" quality={90} className="block h-auto w-full rounded-lg" sizes="(min-width: 1024px) 1152px, 100vw" />
+            </div>
           </HeroStagger>
         </section>
 
@@ -1493,32 +1468,40 @@ export default function LandingPage() {
         />
         */}
 
-        <FeatureBlock
-          id="sales"
-          titleKey="features.sales.title"
-          subtitleKey="features.sales.subtitle"
-          tone="white"
-          mediaMinHeightClass="h-[340px] sm:h-[440px]"
-          media={
-            <div className="flex h-full w-full items-center justify-center p-2 sm:p-3">
-              <span className="inline-flex max-w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white p-1.5 shadow-[0_14px_36px_-16px_rgba(15,23,42,0.28)]">
-                <Image
-                  src="/Dashboardsales5.png"
-                  alt={t('features.sales.title')}
-                  width={1507}
-                  height={771}
-                  quality={90}
-                  className="block h-auto w-auto max-h-[220px] max-w-full object-contain sm:max-h-[320px]"
-                  sizes="(min-width: 1024px) 570px, 92vw"
-                />
-              </span>
+        {/* Sales capabilities — compact, localized editorial mosaic. */}
+        <section aria-labelledby="sales-mosaic-title" className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-7 max-w-4xl">
+              <div>
+                <h2 id="sales-mosaic-title" className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
+                  {t('salesMosaic.title')}
+                </h2>
+              </div>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-gray-600">
+                {t('salesMosaic.subtitle')}
+              </p>
             </div>
-          }
-          points={[
-            { titleKey: 'features.sales.1.title', descKey: 'features.sales.1.desc' },
-            { titleKey: 'features.sales.2.title', descKey: 'features.sales.2.desc' },
-          ]}
-        />
+            <div className="grid gap-3 md:grid-cols-3 md:auto-rows-min">
+              {([
+                { title: t('salesMosaic.cards.0.title'), description: t('salesMosaic.cards.0.description'), image: '/Dashboardsales13.png', area: 'md:row-span-2', heightClass: 'h-[350px] sm:h-[450px] md:h-[550px]' },
+                { title: t('salesMosaic.cards.1.title'), description: t('salesMosaic.cards.1.description'), image: '/Dashboardsales9.png', area: 'md:col-span-2', heightClass: 'h-[220px] sm:h-[270px] md:h-[300px]' },
+                { title: t('salesMosaic.cards.2.title'), description: t('salesMosaic.cards.2.description'), image: '/Dashboardsales15.png', area: '', heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
+                { title: t('salesMosaic.cards.3.title'), description: t('salesMosaic.cards.3.description'), image: '/Dashboardsales10.png', area: '', heightClass: 'h-[200px] sm:h-[240px] md:h-[260px]' },
+                { title: t('salesMosaic.cards.4.title'), description: t('salesMosaic.cards.4.description'), image: '/Dashboardsales14.png', area: 'md:col-span-3', heightClass: 'h-[150px] sm:h-[190px] md:h-[210px]' },
+              ] as const).map((item) => (
+                <article key={item.title} className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-[#f7f9fc] ${item.area}`}>
+                  <div className="px-4 pt-4">
+                    <h3 className="text-lg font-bold tracking-tight text-gray-900">{item.title}</h3>
+                    <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-600">{item.description}</p>
+                  </div>
+                  <div className="relative mt-2 flex min-h-0 items-start justify-center overflow-hidden px-2 pb-2">
+                    <SalesMosaicImage src={item.image} alt={item.title} heightClass={item.heightClass} />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
         <section id="moat" className="py-16 sm:py-20 bg-[#f7f9fc] border-t border-gray-200">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -1530,7 +1513,7 @@ export default function LandingPage() {
                 {t('features.moat.subtitle')}
               </p>
             </Reveal>
-            <div className="grid md:grid-cols-2 gap-8 md:gap-10">
+            <div className="lakupak-moat-grid grid md:grid-cols-2 gap-5 md:gap-6">
               {([1, 2, 3, 4, 5, 6] as const).map((i) => (
                 <Reveal key={i} delayMs={i * 40}>
                   <div className="border-t border-gray-200 pt-6">

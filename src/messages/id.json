@@ -10,7 +10,8 @@
     "about": "Tentang",
     "documentation": "Dokumentasi",
     "signin": "Masuk",
-    "getstarted": "Daftar"
+    "getstarted": "Daftar",
+    "contactUs": "Hubungi Kami"
   },
   "featureModules": {
     "cta": "Coba gratis",
@@ -638,6 +639,32 @@
       "title": "Hubungkan bisnis yang sudah Anda jalankan",
       "subtitle": "Coba gratis 30 hari. Ganti catatan terfragmentasi dengan satu pandangan operasional, lalu bertindak dengan follow-up yang lebih jelas. Tanpa kartu kredit.",
       "cta": "Coba gratis"
+    },
+    "salesMosaic": {
+      "title": "Semua yang dibutuhkan tim penjualan Anda untuk terus maju.",
+      "subtitle": "Kelola tim, pantau aktivitas pembeli, dan ubah informasi penjualan menjadi langkah selanjutnya yang jelas.",
+      "cards": [
+        {
+          "title": "Pantau target dengan mudah",
+          "description": "Berikan setiap tenaga penjualan gambaran jelas tentang produk dan target yang ditugaskan."
+        },
+        {
+          "title": "Hubungkan seluruh tim penjualan",
+          "description": "Kelola tenaga penjualan, penugasan, dan hubungan dengan pembeli."
+        },
+        {
+          "title": "Ubah sinyal pembeli menjadi tindakan",
+          "description": "Temukan peluang dan prioritaskan percakapan berikutnya."
+        },
+        {
+          "title": "Pantau kinerja penjualan dengan jelas",
+          "description": "Pahami kinerja di seluruh aktivitas penjualan Anda."
+        },
+        {
+          "title": "Maksimalkan setiap tindak lanjut",
+          "description": "Pastikan konteks bisnis tersedia untuk percakapan penjualan berikutnya."
+        }
+      ]
     }
   },
   "features": {
@@ -903,7 +930,7 @@
       "title": "Siap mulai?",
       "subtitle": "Mulai uji coba 30 hari dan kelola jaringan distribusi Anda dengan Lakupak",
       "trial": "Coba Gratis",
-      "contact": "Hubungi Sales"
+      "contact": "Hubungi Kami"
     }
   },
   "solutions": {

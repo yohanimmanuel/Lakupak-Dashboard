@@ -38,9 +38,7 @@ export default function LandingNavbar() {
   const discoveryFeatures = FEATURE_MODULES.filter((m) => m.group === 'discovery');
 
   const navItems = [
-    { label: t('home'), href: `/${locale}/landing` },
     { label: t('pricing'), href: `/${locale}/landing/pricing` },
-    { label: t('solutions'), href: `/${locale}/landing/solutions` },
     { label: t('about'), href: `/${locale}/landing/about` },
     { label: t('documentation'), href: `/${locale}/docs` },
   ];
@@ -152,7 +150,7 @@ export default function LandingNavbar() {
   };
 
   const linkClass =
-    'text-sm text-gray-600 hover:text-[#0a61d7] transition-colors bg-transparent border-none cursor-pointer';
+    'rounded-lg px-3 py-2 text-left text-sm font-semibold text-gray-600 hover:bg-[#eaf3ff] hover:text-[#0a61d7] focus-visible:bg-[#eaf3ff] transition-colors bg-transparent border-none cursor-pointer';
 
   const solidNav = scrolled || mobileMenuOpen || featuresOpen || featuresRendered;
 
@@ -166,8 +164,8 @@ export default function LandingNavbar() {
         }`}
         style={solidNav ? undefined : { background: 'transparent', borderBottom: 'none', boxShadow: 'none' }}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center h-16">
           <div className="flex items-center">
               <a href="/" className="flex items-center">
                 <img
@@ -183,11 +181,7 @@ export default function LandingNavbar() {
               </a>
             </div>
 
-            <div className="hidden md:flex items-center gap-8">
-              <button type="button" onClick={() => router.push(`/${locale}/landing`)} className={linkClass}>
-                {t('home')}
-              </button>
-
+            <div className="hidden md:flex items-center gap-2 lg:gap-3 ml-5 lg:ml-8">
               <div className="relative" ref={featuresRef} onMouseEnter={openFeaturesMenu}>
                 <button
                   type="button"
@@ -228,7 +222,7 @@ export default function LandingNavbar() {
                                   <button
                                     type="button"
                                     onClick={() => goToFeature(m.slug)}
-                                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 hover:text-[#0a61d7] transition-colors"
+                                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-gray-700 hover:bg-[#eaf3ff] hover:text-[#0a61d7] transition-colors"
                                   >
                                     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
                                       <Icon className="w-4 h-4" strokeWidth={1.75} />
@@ -252,7 +246,7 @@ export default function LandingNavbar() {
                                   <button
                                     type="button"
                                     onClick={() => goToFeature(m.slug)}
-                                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 hover:text-[#0a61d7] transition-colors"
+                                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-gray-700 hover:bg-[#eaf3ff] hover:text-[#0a61d7] transition-colors"
                                   >
                                     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
                                       <Icon className="w-4 h-4" strokeWidth={1.75} />
@@ -276,7 +270,7 @@ export default function LandingNavbar() {
                                   <button
                                     type="button"
                                     onClick={() => goToFeature(m.slug)}
-                                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 hover:text-[#0a61d7] transition-colors"
+                                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-gray-700 hover:bg-[#eaf3ff] hover:text-[#0a61d7] transition-colors"
                                   >
                                     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
                                       <Icon className="w-4 h-4" strokeWidth={1.75} />
@@ -324,21 +318,21 @@ export default function LandingNavbar() {
                 )}
               </div>
 
-              {navItems.slice(1).map((item) => (
+              {navItems.map((item) => (
                 <button key={item.href} type="button" onClick={() => router.push(item.href)} className={linkClass}>
                   {item.label}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-4">
+            <div className="ml-auto flex items-center gap-2.5 sm:gap-4">
               <div className="relative hidden sm:block">
                 <button
                   type="button"
                   onClick={() => setLangOpen((open) => !open)}
                   className={`flex items-center px-2.5 py-1.5 rounded-lg border transition-colors ${
                     solidNav
-                      ? 'bg-white border-gray-200 hover:bg-gray-50'
+                      ? 'bg-white border-gray-200 hover:bg-[#eaf3ff]'
                       : 'bg-white/70 border-gray-200/70 hover:bg-white/90'
                   }`}
                   aria-label="Select language"
@@ -361,7 +355,7 @@ export default function LandingNavbar() {
                         key={option.code}
                         type="button"
                         onClick={() => handleLocaleChange(option.code)}
-                        className={`flex items-center w-full px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
+                        className={`flex items-center w-full px-3 py-2 text-sm hover:bg-[#eaf3ff] transition-colors ${
                           locale === option.code ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'
                         }`}
                       >
@@ -376,16 +370,23 @@ export default function LandingNavbar() {
               <button
                 type="button"
                 onClick={() => router.push('/login')}
-                className="hidden md:inline text-sm text-gray-600 hover:text-[#0a61d7] transition-colors"
+                className="hidden md:inline rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-[#eaf3ff] hover:text-[#0a61d7] transition-colors"
               >
                 {t('signin')}
               </button>
               <button
                 type="button"
                 onClick={() => router.push('/register')}
-                className="hidden sm:inline-flex bg-[#0a61d7] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
+                className="hidden sm:inline-flex border border-gray-200 bg-white text-[#0a61d7] px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#eaf3ff] transition-colors"
               >
                 {t('getstarted')}
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/register')}
+                className="hidden sm:inline-flex bg-[#0a61d7] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
+              >
+                {t('contactUs')}
               </button>
 
               <button
@@ -432,7 +433,7 @@ export default function LandingNavbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-gray-600 hover:bg-[#eaf3ff] transition-colors"
               aria-label="Close menu"
             >
               <X className="w-5 h-5" strokeWidth={2} />
@@ -441,19 +442,11 @@ export default function LandingNavbar() {
 
           <div className="flex-1 overflow-y-auto px-5 py-4">
             <nav className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={() => goTo(`/${locale}/landing`)}
-                className="w-full text-left px-3 py-3 rounded-xl text-[15px] font-medium text-gray-800 hover:bg-gray-50 transition-colors"
-              >
-                {t('home')}
-              </button>
-
               <div className="rounded-xl">
                 <button
                   type="button"
                   onClick={() => setMobileFeaturesOpen((open) => !open)}
-                  className="w-full flex items-center justify-between px-3 py-3 rounded-xl text-[15px] font-medium text-gray-800 hover:bg-gray-50 transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-3 rounded-xl text-[15px] font-semibold text-gray-800 hover:bg-[#eaf3ff] transition-colors"
                 >
                   {t('features')}
                   <ChevronDown
@@ -472,7 +465,7 @@ export default function LandingNavbar() {
                           key={m.slug}
                           type="button"
                           onClick={() => goToFeature(m.slug)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-[#eaf3ff] transition-colors"
                         >
                           <Icon className="w-4 h-4 text-gray-500" strokeWidth={1.75} />
                           {tf(`${m.slug}.menuLabel`)}
@@ -489,7 +482,7 @@ export default function LandingNavbar() {
                           key={m.slug}
                           type="button"
                           onClick={() => goToFeature(m.slug)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-[#eaf3ff] transition-colors"
                         >
                           <Icon className="w-4 h-4 text-gray-500" strokeWidth={1.75} />
                           {tf(`${m.slug}.menuLabel`)}
@@ -506,7 +499,7 @@ export default function LandingNavbar() {
                           key={m.slug}
                           type="button"
                           onClick={() => goToFeature(m.slug)}
-                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-[#eaf3ff] transition-colors"
                         >
                           <Icon className="w-4 h-4 text-gray-500" strokeWidth={1.75} />
                           {tf(`${m.slug}.menuLabel`)}
@@ -524,12 +517,12 @@ export default function LandingNavbar() {
                 )}
               </div>
 
-              {navItems.slice(1).map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.href}
                   type="button"
                   onClick={() => goTo(item.href)}
-                  className="w-full text-left px-3 py-3 rounded-xl text-[15px] font-medium text-gray-800 hover:bg-gray-50 transition-colors"
+                  className="w-full text-left px-3 py-3 rounded-xl text-[15px] font-semibold text-gray-800 hover:bg-[#eaf3ff] transition-colors"
                 >
                   {item.label}
                 </button>
@@ -542,7 +535,7 @@ export default function LandingNavbar() {
               <button
                 type="button"
                 onClick={() => setLangOpen((open) => !open)}
-                className="flex items-center px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
+                className="flex items-center px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-[#eaf3ff] transition-colors"
                 aria-label="Select language"
               >
                 <Image
@@ -564,7 +557,7 @@ export default function LandingNavbar() {
                       key={option.code}
                       type="button"
                       onClick={() => handleLocaleChange(option.code)}
-                      className={`flex items-center w-full px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
+                      className={`flex items-center w-full px-3 py-2 text-sm hover:bg-[#eaf3ff] transition-colors ${
                         locale === option.code ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'
                       }`}
                     >
@@ -579,9 +572,16 @@ export default function LandingNavbar() {
               <button
                 type="button"
                 onClick={() => goTo('/register')}
-                className="flex-1 bg-[#0a61d7] text-white px-4 py-3 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
+                className="flex-1 border border-gray-200 bg-white text-[#0a61d7] px-4 py-3 rounded-xl text-sm font-semibold hover:bg-[#eaf3ff] transition-colors"
               >
                 {t('getstarted')}
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo('/register')}
+                className="flex-1 bg-[#0a61d7] text-white px-4 py-3 rounded-xl text-sm font-semibold hover:bg-[#084ba6] transition-colors"
+              >
+                {t('contactUs')}
               </button>
               <button
                 type="button"

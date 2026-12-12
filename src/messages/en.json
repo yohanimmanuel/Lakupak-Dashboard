@@ -10,7 +10,8 @@
     "about": "About",
     "documentation": "Documentation",
     "signin": "Sign In",
-    "getstarted": "Get Started"
+    "getstarted": "Get Started",
+    "contactUs": "Contact Us"
   },
   "featureModules": {
     "cta": "Start free trial",
@@ -638,6 +639,32 @@
       "title": "Connect the business you already run",
       "subtitle": "Start a 30-day free trial. Replace fragmented records with one operational view, then act with clearer follow-ups. No credit card required.",
       "cta": "Start free trial"
+    },
+    "salesMosaic": {
+      "title": "Everything your sales team needs to move forward.",
+      "subtitle": "Organize your team, follow buyer activity, and turn sales information into clear next steps.",
+      "cards": [
+        {
+          "title": "Keep targets in sight",
+          "description": "Give every rep a clear view of assigned products and targets."
+        },
+        {
+          "title": "Keep every sales rep connected",
+          "description": "Manage salespeople, assignments and buyer relationships."
+        },
+        {
+          "title": "Turn buyer signals into action",
+          "description": "Spot opportunities and prioritize the next conversation."
+        },
+        {
+          "title": "See your performance clearly",
+          "description": "Understand performance across your selling operation."
+        },
+        {
+          "title": "Make every follow-up count",
+          "description": "Keep commercial context close to the next sales conversation."
+        }
+      ]
     }
   },
   "features": {
@@ -903,7 +930,7 @@
       "title": "Ready to get started?",
       "subtitle": "Start your 30-day trial and run your distribution network on Lakupak",
       "trial": "Start Free Trial",
-      "contact": "Contact Sales"
+      "contact": "Contact Us"
     }
   },
   "solutions": {
