@@ -38,11 +38,7 @@ describe('SEC-01 authenticated RLS contexts', () => {
 
 describe('SEC-03 Marketplace row ownership policies', () => {
   it('does not retain permissive OR true policies for MarketplaceUser and Address', () => {
-    const migrations = [
-      'prisma/migrations/20261207150000_rls_register_and_tenant_bypass/migration.sql',
-      'prisma/migrations/20261213090000_tenant_scope_marketplace_user_address/migration.sql',
-    ].map(read).join('\n');
-    const hardening = migrations.slice(migrations.lastIndexOf('-- SEC-01/03: Replace permissive'));
+    const hardening = read('prisma/migrations/20261213090000_tenant_scope_marketplace_user_address/migration.sql');
     expect(hardening).toContain('"MarketplaceUser"');
     expect(hardening).toContain('"Address"');
     expect(hardening).not.toMatch(/OR\s+true/i);
@@ -53,4 +49,19 @@ describe('SEC-03 Marketplace row ownership policies', () => {
     expect(migration).toContain('"userId" = NULLIF(current_setting(\'app.user_id\', true), \'\')::int');
     expect(migration).toContain("current_setting('app.principal_type', true) = 'marketplace'");
   });
+  it('keeps authenticated runAsAuthedDb tenant-scoped', () => {
+    const source = read('src/lib/db.ts');
+    const start = source.indexOf('export function runAsAuthedDb');
+    const end = source.indexOf('export function runWithSystemBypassDb', start);
+    const authenticatedWrapper = source.slice(start, end);
+    expect(authenticatedWrapper).toContain('bypassRls: false');
+    expect(authenticatedWrapper).not.toContain('bypassRls: true');
+  });
+
+  it('uses tagged parameterized Prisma raw SQL for the address sequence helper', () => {
+    const source = read('src/utils/addressSequence.ts');
+    expect(source).toContain('prisma.$executeRaw`');
+    expect(source).not.toContain('$executeRawUnsafe');
+  });
+
 });
