@@ -213,22 +213,23 @@ export async function resolveGraphQLUserFromAccessToken(
     };
   }
 
+  const { runWithSystemBypassDb, runWithDbSecurityContext } = await import('@/lib/db');
+  const withSystem = <T>(fn: () => Promise<T>) => runWithSystemBypassDb(fn);
   let namespace = inferJwtPrincipalNamespace(payload);
   if (!namespace && !payload.type && !payload.iss) {
-    namespace = await resolveLegacyJwtPrincipalNamespace(payload);
+    namespace = await withSystem(() => resolveLegacyJwtPrincipalNamespace(payload));
   }
   if (!namespace) return null;
 
   if (namespace === 'dashboard') {
-    const id = await resolveDashboardGraphQLUser(payload.sub, payload.tv ?? 0);
+    const id = await withSystem(() => resolveDashboardGraphQLUser(payload.sub, payload.tv ?? 0));
     return id ? { id, type: 'dashboard' } : null;
   }
 
-  const id = await resolveMarketplaceGraphQLUser(payload.sub, payload.tv ?? 0);
+  const id = await withSystem(() => resolveMarketplaceGraphQLUser(payload.sub, payload.tv ?? 0));
   if (!id) return null;
   // Membership reads Buyer (FORCE RLS). Active storefront only — never keep a
   // revoked/pending JWT claim as a live distributorId.
-  const { runWithDbSecurityContext } = await import('@/lib/db');
   const claimed =
     typeof payload.distributorId === 'number' && payload.distributorId > 0
       ? payload.distributorId
