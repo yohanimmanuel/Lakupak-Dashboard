@@ -264,16 +264,11 @@ export async function getAuthenticatedSalesAgent(req: NextRequest): Promise<Sale
     return { ok: false, reason: 'invalid' };
   }
 
-  // Bind tenant scope early so resolveSalesSession Buyer joins see rows under laku_app.
-  if (distributorId) {
-    setDbSecurityContext({
-      userId: distributorId,
-      principalType: 'dashboard',
-      bypassRls: false,
-    });
-  }
+  // Resolve token owner and salesperson membership using a narrow server-only bootstrap context.
+  // The final request context is reset to the distributor tenant in resolveSalesSession.
+  const { runWithSystemBypassDb } = await import('@/lib/db');
 
-  return resolveSalesSession(loginId, distributorId, claimedBuyerId);
+  return runWithSystemBypassDb(() => resolveSalesSession(loginId, distributorId, claimedBuyerId));
 }
 
 export async function resolveSalesSession(
@@ -303,9 +298,8 @@ export async function resolveSalesSession(
   // Sales JWT sub is loginId; RLS tenant scope is the distributor User.id.
   setDbSecurityContext({
     userId: distributorId,
-    principalType: 'dashboard',
-    bypassRls: true,
-    skipRateLimit: true,
+    principalType: 'sales',
+    bypassRls: false,
   });
 
   let buyer: SalesBuyerProfile | null = null;
