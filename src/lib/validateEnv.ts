@@ -101,14 +101,18 @@ export function validateDashboardEnv(options: ValidateDashboardEnvOptions = {}):
   }
 
   const dbUrl = process.env.DATABASE_URL ?? '';
-  if (
-    isProductionRuntime &&
-    /supabase\.(co|com)/i.test(dbUrl) &&
-    !isNonEmpty(process.env.DB_SSL_CA) &&
-    !isNonEmpty(process.env.DB_SSL_CA_PATH)
-  ) {
+  const isSupabaseDatabase = /supabase\.(co|com)/i.test(dbUrl);
+  const hasTrustedCa =
+    isNonEmpty(process.env.DB_SSL_CA) || isNonEmpty(process.env.DB_SSL_CA_PATH);
+  if (isProductionRuntime && process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true') {
+    if (isSupabaseDatabase && !hasTrustedCa) {
+      throw new Error(
+        'DB_SSL_REJECT_UNAUTHORIZED=true requires DB_SSL_CA or DB_SSL_CA_PATH for Supabase.',
+      );
+    }
+  } else if (isProductionRuntime && isSupabaseDatabase && !hasTrustedCa) {
     console.warn(
-      '[env] Supabase DATABASE_URL without DB_SSL_CA / DB_SSL_CA_PATH — TLS encrypts but does not verify the peer. See certs/README.md.',
+      '[env] Supabase database TLS is encrypted but peer verification is disabled. Configure DB_SSL_CA and DB_SSL_REJECT_UNAUTHORIZED=true.',
     );
   }
 }
