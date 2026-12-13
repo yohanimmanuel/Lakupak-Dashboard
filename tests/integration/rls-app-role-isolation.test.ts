@@ -247,6 +247,55 @@ describe('laku_app RLS isolation (staging proof)', () => {
     });
   });
 
+  it('restricts MarketplaceUser profile rows to the authenticated marketplace principal', async () => {
+    const buyerA = await prisma.marketplaceUser.create({
+      data: { username: 'rls_profile_a', phone: '+620000009911', email: 'rls-profile-a@example.com', name: 'Buyer A' },
+      select: { id: true },
+    });
+    const buyerB = await prisma.marketplaceUser.create({
+      data: { username: 'rls_profile_b', phone: '+620000009912', email: 'rls-profile-b@example.com', name: 'Buyer B' },
+      select: { id: true },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, buyerA.id, 'marketplace');
+      const visible = await client.query<{ id: number }>(
+        'SELECT id FROM "MarketplaceUser" ORDER BY id',
+      );
+      expect(visible.rows.map((row) => row.id)).toEqual([buyerA.id]);
+      const foreign = await client.query(
+        'SELECT id FROM "MarketplaceUser" WHERE id = $1',
+        [buyerB.id],
+      );
+      expect(foreign.rowCount).toBe(0);
+    });
+  });
+
+  it('restricts Address rows to the authenticated marketplace user', async () => {
+    const buyerA = await prisma.marketplaceUser.create({
+      data: { username: 'rls_address_a', phone: '+620000009921', email: 'rls-address-a@example.com' },
+      select: { id: true },
+    });
+    const buyerB = await prisma.marketplaceUser.create({
+      data: { username: 'rls_address_b', phone: '+620000009922', email: 'rls-address-b@example.com' },
+      select: { id: true },
+    });
+    await prisma.address.createMany({
+      data: [
+        { userId: buyerA.id, fullName: 'A', phone: '+620000009921', address: 'A street', label: 'Home' },
+        { userId: buyerB.id, fullName: 'B', phone: '+620000009922', address: 'B street', label: 'Home' },
+      ],
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, buyerA.id, 'marketplace');
+      const visible = await client.query<{ userId: number }>(
+        'SELECT "userId" FROM "Address" ORDER BY "userId"',
+      );
+      expect(visible.rows.map((row) => row.userId)).toEqual([buyerA.id]);
+    });
+  });
+
   it('returns no tenant rows when app.user_id GUC is unset', async () => {
     const dist = await prisma.user.create({
       data: { email: 'rls-empty@example.com', password: 'x' },
