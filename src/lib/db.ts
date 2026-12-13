@@ -86,6 +86,32 @@ export function runWithSystemBypassDb<T>(fn: () => Promise<T> | T): Promise<T> |
 }
 
 /**
+ * Runtime role verification without exposing the connection string.
+ * Can be called from an authenticated health/ops check.
+ */
+export async function getDbRoleSecurityStatus(): Promise<{
+  currentRole: string;
+  isSuperuser: boolean;
+  bypassRls: boolean;
+}> {
+  const rows = await prisma.$queryRaw<Array<{
+    currentRole: string;
+    isSuperuser: boolean;
+    bypassRls: boolean;
+  }>>`
+    SELECT
+      current_user AS "currentRole",
+      COALESCE(bool_or(rolsuper), false) AS "isSuperuser",
+      COALESCE(bool_or(rolbypassrls), false) AS "bypassRls"
+    FROM pg_roles
+    WHERE rolname = current_user
+  `;
+  const role = rows[0];
+  if (!role) throw new Error('Unable to determine current database role');
+  return role;
+}
+
+/**
  * Get database security context from current async execution
  */
 export function getDbSecurityContext(): DbSecurityContext | undefined {
