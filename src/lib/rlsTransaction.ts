@@ -3,7 +3,8 @@ import type { Prisma, PrismaClient } from './prisma-generated';
 
 export type DbSecurityContext = {
   userId?: number | null;
-  principalType?: 'dashboard' | 'marketplace' | 'sales';
+  principalType?: 'dashboard' | 'marketplace' | 'sales' | 'system';
+  /** Reserved for narrowly scoped server-only bootstrap/maintenance operations. */
   bypassRls?: boolean;
   storefrontDistributorId?: number | null;
   ip?: string;
