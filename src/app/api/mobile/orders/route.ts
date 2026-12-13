@@ -79,9 +79,8 @@ export async function POST(request: NextRequest) {
       const response = await runWithDbSecurityContext(
         {
           userId: salesAuth.session.distributorId,
-          principalType: 'dashboard',
-          bypassRls: true,
-          skipRateLimit: true,
+          principalType: 'sales',
+          bypassRls: false,
           storefrontDistributorId: salesAuth.session.distributorId,
         },
         () => createSalesAgentOrder(request, salesAuth.session),
@@ -118,8 +117,7 @@ export async function POST(request: NextRequest) {
       {
         userId: tokenUserId,
         principalType: 'marketplace',
-        bypassRls: true,
-        skipRateLimit: true,
+        bypassRls: false,
         storefrontDistributorId: auth.distributorId,
       },
       () => createMobileMarketplaceOrders(request, tokenUserId),
