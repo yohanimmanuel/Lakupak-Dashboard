@@ -9,7 +9,7 @@ async function resolveDashboardUserId(
   opts?: { tokenVersion?: number; enforceTokenVersion?: boolean },
 ): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  // Session/JWT resolution runs before tenant GUC is set — bypass for the lookup.
+  // Session/JWT resolution runs before tenant GUC is set — server-only bootstrap for this lookup.
   return runWithSystemBypassDb(async () => {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -44,12 +44,12 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
         enforceTokenVersion: true,
       });
       if (userId != null) {
-        // App handlers already scope by userId; bypass keeps prod on par with local postgres.
+        // Bind authenticated tenant context; normal authenticated requests do not bypass RLS.
         setDbSecurityContext({
           userId,
           principalType: 'dashboard',
-          bypassRls: true,
-          skipRateLimit: true,
+          bypassRls: false,
+          skipRateLimit: false,
           ip: getClientIp(req),
           userAgent: req.headers.get('user-agent') || undefined,
         });
@@ -79,8 +79,8 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
           setDbSecurityContext({
             userId: resolved,
             principalType: 'dashboard',
-            bypassRls: true,
-            skipRateLimit: true,
+            bypassRls: false,
+            skipRateLimit: false,
             ip: getClientIp(req),
             userAgent: req.headers.get('user-agent') || undefined,
           });
@@ -144,8 +144,8 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
   const securityContext = {
     userId,
     principalType: 'marketplace' as const,
-    bypassRls: true,
-    skipRateLimit: true,
+    bypassRls: false,
+    skipRateLimit: false,
     storefrontDistributorId:
       typeof claimedDistributorId === 'number' && claimedDistributorId > 0
         ? claimedDistributorId

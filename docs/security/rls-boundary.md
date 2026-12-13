@@ -8,7 +8,7 @@
 | Role `laku_app` + least-privilege `GRANT`s | Migration `20261206220000_app_role_force_rls` |
 | `FORCE ROW LEVEL SECURITY` on Order, Product, Buyer, Offer, MarketplacePasswordResetToken, KycResubmitToken | Same migration |
 | Policies using `current_setting('app.user_id')` / `app.principal_type` | Same migration (highest-risk tables) |
-| Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` (same transaction as each query — required for PgBouncer) |
+| Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; enabled with `DB_APPLY_RLS_GUC=true` (same transaction as each query — required for PgBouncer) |
 | Automated proof (distributor + marketplace isolation under `laku_app`) | **Green** via `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
 | Drop open theater policies that OR’d with tenant policies | Migration `20261206230000_drop_theater_rls_policies` (+ LKB `lpad` fix `20261206240000`) |
 | Production `DATABASE_URL` as `laku_app` | **Not flipped yet** — keep privileged URL until staging cutover below |
@@ -50,9 +50,9 @@ Local stays on postgres so you always see data. Production uses `laku_app` once 
 1. `npm run test:rls` green on a migrated database.
 2. `ALTER ROLE laku_app LOGIN PASSWORD '…'` (or Supabase dashboard).
 3. Deploy the build that wraps queries with SET LOCAL (see `src/lib/db.ts`) **and** binds principals in:
-   - GraphQL (`runWithDbSecurityContext`; marketplace/sales JWT → `bypassRls` for catalog; dashboard stays GUC-bound)
+   - GraphQL (`runWithDbSecurityContext`; marketplace/sales JWT → explicit scoped principal context (`bypassRls: false`); dashboard stays GUC-bound)
    - `getAuthenticatedUserId` / `getAuthenticatedMarketplaceUserId`
-   - Marketplace login/register (post-auth `bypassRls` for Buyer membership writes)
+   - Marketplace login/register (authenticated tenant context for membership writes)
    - Sales session (dashboard principal = distributor `userId`)
    - Storefront scope from JWT `distributorId` + `storefrontDistributorId` ALS stash when Buyer lookup is empty
 4. **Preview first**: Vercel Preview `DATABASE_URL` = `laku_app.…` (same **aws-1** pooler host as postgres), `DIRECT_URL` = owner, `DB_APPLY_RLS_GUC=true`. Smoke dashboard login + home metrics + marketplace web login.

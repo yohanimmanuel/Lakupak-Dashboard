@@ -179,10 +179,9 @@ export async function runWithOptionalRlsTransaction<T>(
 
   // Prod: unscoped queries under FORCE RLS look like "no data" / create failures.
   if (!context) {
-    console.error(
-      `[RLS] ${model || 'unknown'}.${operation} ran without DbSecurityContext under RLS GUC mode`,
-    );
-    return query(args);
+    const message = `[RLS] Refusing ${model || 'unknown'}.${operation}: DbSecurityContext is required when RLS GUC mode is enabled`;
+    console.error(message);
+    throw new Error('Database security context missing');
   }
 
   const existingTx = rlsTxClient.getStore();
