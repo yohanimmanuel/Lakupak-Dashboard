@@ -48,8 +48,7 @@ export function runWithDbSecurityContext<T>(
 }
 
 /**
- * After app-level auth: hold bypass GUCs for the whole handler (enterWith alone drops on serverless).
- * Use around every Order/Product/Buyer/Offer CRUD that must behave like local postgres.
+ * Run an authenticated tenant-scoped operation. RLS remains enabled; never sets bypassRls.
  */
 export function runAsAuthedDb<T>(
   partial: {
@@ -63,8 +62,7 @@ export function runAsAuthedDb<T>(
     {
       userId: partial.userId,
       principalType: partial.principalType ?? 'dashboard',
-      bypassRls: true,
-      skipRateLimit: true,
+      bypassRls: false,
       storefrontDistributorId: partial.storefrontDistributorId ?? null,
     },
     fn,
@@ -72,14 +70,14 @@ export function runAsAuthedDb<T>(
 }
 
 /**
- * Unauthenticated flows (register, password reset) still need app.bypass_rls under laku_app.
- * No tenant userId yet — policies must allow bypass for INSERT/SELECT used at signup.
+ * Narrow server-only bootstrap context for unauthenticated registration and password-reset
+ * lookups. Do not use for normal authenticated requests or tenant CRUD.
  */
 export function runWithSystemBypassDb<T>(fn: () => Promise<T> | T): Promise<T> | T {
   return runWithDbSecurityContext(
     {
       userId: null,
-      principalType: 'dashboard',
+      principalType: 'system',
       bypassRls: true,
       skipRateLimit: true,
     },
