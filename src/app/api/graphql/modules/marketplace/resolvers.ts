@@ -179,8 +179,7 @@ export const marketplaceResolvers = {
             {
               userId: user.id,
               principalType: 'marketplace',
-              bypassRls: true,
-              skipRateLimit: true,
+              bypassRls: false,
             },
             () => activeStorefrontDistributorId(user.id),
           );
