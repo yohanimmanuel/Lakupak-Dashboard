@@ -558,9 +558,8 @@ async function handler(request: NextRequest) {
       // Bind RLS context for the rest of this request (ALS.run wraps Apollo below).
       rlsContextForRequest = {
         ...(await buildDbSecurityContextFromRequest(request, rlsUserId, {
-          skipRateLimit: true,
           principalType: rlsPrincipal,
-          bypassRls,
+          bypassRls: false,
         })),
         storefrontDistributorId,
       };
