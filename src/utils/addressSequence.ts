@@ -32,5 +32,5 @@ export const resetAddressIdSequence = async () => {
       COALESCE((SELECT MAX("id") FROM "Address"), 0),
       true
     );
-  `);
+  `;
 };
