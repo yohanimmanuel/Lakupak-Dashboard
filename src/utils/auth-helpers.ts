@@ -44,12 +44,11 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
         enforceTokenVersion: true,
       });
       if (userId != null) {
-        // App handlers already scope by userId; bypass keeps prod on par with local postgres.
+        // Bind the authenticated tenant; database RLS independently enforces ownership.
         setDbSecurityContext({
           userId,
           principalType: 'dashboard',
-          bypassRls: true,
-          skipRateLimit: true,
+          bypassRls: false,
           ip: getClientIp(req),
           userAgent: req.headers.get('user-agent') || undefined,
         });
@@ -79,8 +78,7 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
           setDbSecurityContext({
             userId: resolved,
             principalType: 'dashboard',
-            bypassRls: true,
-            skipRateLimit: true,
+            bypassRls: false,
             ip: getClientIp(req),
             userAgent: req.headers.get('user-agent') || undefined,
           });
@@ -138,14 +136,12 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     return { ok: false, reason: 'invalid_token' };
   }
 
-  // Bind marketplace principal before Buyer membership reads (FORCE RLS under laku_app).
-  // Prefer JWT storefront claim; bypass avoids ALS/GUC flakes on membership lookup.
+  // Bind marketplace principal before tenant-scoped Buyer membership reads.
   const { runWithDbSecurityContext, setDbSecurityContext } = await import('@/lib/db');
   const securityContext = {
     userId,
     principalType: 'marketplace' as const,
-    bypassRls: true,
-    skipRateLimit: true,
+    bypassRls: false,
     storefrontDistributorId:
       typeof claimedDistributorId === 'number' && claimedDistributorId > 0
         ? claimedDistributorId
