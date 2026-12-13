@@ -516,27 +516,37 @@ async function handler(request: NextRequest) {
       let rlsUserId: number | null = null;
       let rlsPrincipal: 'dashboard' | 'marketplace' = 'dashboard';
       let storefrontDistributorId: number | null = null;
-      // Authenticated GraphQL is already app-scoped (userId / distributorIds filters).
-      // Bypass FORCE RLS after auth so prod matches local postgres behavior.
-      let bypassRls = false;
+      // Keep the authenticated principal bound to PostgreSQL. Tenant policies,
+      // not a request-wide bypass flag, decide which rows can be accessed.
       if (marketplaceAuth.ok) {
         rlsUserId = marketplaceAuth.userId;
         rlsPrincipal = 'marketplace';
         storefrontDistributorId = marketplaceAuth.distributorId;
-        bypassRls = true;
       } else if (salesAuth?.ok) {
         rlsUserId = salesAuth.session.distributorId;
-        rlsPrincipal = 'dashboard';
+        rlsPrincipal = 'sales';
         storefrontDistributorId = salesAuth.session.distributorId;
-        bypassRls = true;
       } else if (dashboardUserId) {
         rlsUserId = dashboardUserId;
         rlsPrincipal = 'dashboard';
-        bypassRls = true;
-      } else {
-        rlsUserId = null;
-        rlsPrincipal = 'dashboard';
       }
+
+      const userId =
+        marketplaceAuth.ok
+          ? marketplaceAuth.userId
+          : salesAuth?.ok
+            ? salesAuth.session.loginId
+            : dashboardUserId;
+
+      rlsContextForRequest = {
+        ...(await buildDbSecurityContextFromRequest(request, rlsUserId, {
+          skipRateLimit: true,
+          principalType: rlsPrincipal,
+          bypassRls: false,
+        })),
+        storefrontDistributorId,
+      };
+      setDbSecurityContext(rlsContextForRequest);
 
       // Rate-limit key: marketplace id, sales login id, or dashboard user id.
       const userId =
