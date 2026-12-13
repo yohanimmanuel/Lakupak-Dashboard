@@ -1482,7 +1482,7 @@ export default function LandingPage() {
                       </div>
                       <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-600">{item.description}</p>
                     </div>
-                    <div className={`relative flex min-h-0 justify-center overflow-hidden px-3 -mb-10 ${item.image === '/Dashboardsales13.png' ? 'mt-0' : 'mt-1'}`}>
+                    <div className={`relative flex min-h-0 justify-center overflow-hidden px-3 ${item.image === '/Dashboardsales13.png' ? 'mt-0' : 'mt-1'}`}>
                       <SalesMosaicImage
                         src={item.image}
                         alt={item.title}
