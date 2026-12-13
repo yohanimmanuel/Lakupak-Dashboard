@@ -1,66 +1,53 @@
-# Database RLS boundary (SEC-05)
+# Database RLS boundary (SEC-01 to SEC-05)
 
-## Status (phased)
+## Scope and status
 
-| Layer | State |
-|-------|--------|
-| App-layer tenancy (`requireDashboardUser`, marketplace membership checks) | **Primary boundary (always)** |
-| Role `laku_app` + least-privilege `GRANT`s | Migration `20261206220000_app_role_force_rls` |
-| `FORCE ROW LEVEL SECURITY` on Order, Product, Buyer, Offer, MarketplacePasswordResetToken, KycResubmitToken | Same migration |
-| Policies using `current_setting('app.user_id')` / `app.principal_type` | Same migration (highest-risk tables) |
-| Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` (same transaction as each query — required for PgBouncer) |
-| Automated proof (distributor + marketplace isolation under `laku_app`) | **Green** via `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
-| Drop open theater policies that OR’d with tenant policies | Migration `20261206230000_drop_theater_rls_policies` (+ LKB `lpad` fix `20261206240000`) |
-| Production `DATABASE_URL` as `laku_app` | **Not flipped yet** — keep privileged URL until staging cutover below |
+This document describes the hardening branch. It is not a substitute for staging validation against the production-equivalent `laku_app` role and current Supabase schema.
 
-Until `DATABASE_URL` uses `laku_app` **and** GUC application is proven under your pooler mode, **do not claim RLS alone is the security boundary**. Superuser connections still bypass RLS.
+| Requirement | Changes in this branch | Remaining verification |
+|---|---|---|
+| SEC-01 — Restrict RLS bypass | Authenticated GraphQL, Dashboard/Marketplace authentication contexts, Sales contexts, order reads and mobile order workflows now bind a tenant principal with `bypassRls: false`. A system-only bootstrap wrapper remains for unauthenticated registration/reset and controlled maintenance. | Audit all REST route-specific context overrides and exercise module CRUD in staging. |
+| SEC-02 — Restricted DB role | Existing `laku_app` role migration retained. Added `getDbRoleSecurityStatus()` to report current role, superuser and BYPASSRLS attributes without exposing connection credentials. | Call only from a protected ops surface or staging console using the actual production-equivalent connection. Verify role attributes. |
+| SEC-03 — Authorization | Existing GraphQL auth wrappers retained; tenant-scoped RLS now forms an additional layer for main tenant entities. Added owner-scoped MarketplaceUser and Address policies. | Full resolver/REST object-level authorization audit remains necessary for every nested ID and admin operation. |
+| SEC-04 — TLS | Production validation now fails if strict TLS verification is requested for Supabase without a trusted CA. Without strict mode, missing CA remains a warning for compatibility. | Confirm `getDbTlsStatus().peerVerify === true` in deployed production. |
+| SEC-05 — Injection/security tests | Converted the static Address sequence raw query from `$executeRawUnsafe` to tagged `$executeRaw`; added unit regression checks for authenticated RLS context and MarketplaceUser/Address policies. Existing RLS integration suite remains. | Run full unit, lint, typecheck, GraphQL auth guard, and database integration suites. Extend object-level tests across all modules. |
 
-## Current production model
+## Important security rules
 
-- Tenancy and authorization are enforced in the **application layer**.
-- Prisma typically connects with a privileged database role. Open `USING (true)` policies do **not** isolate tenants for that role.
-- New policies on high-risk tables fail closed for `laku_app` unless `app.user_id` (and principal type) are set, or `app.bypass_rls=on` for trusted jobs.
+- Do not set `bypassRls: true` for ordinary authenticated Dashboard, Marketplace, or Sales requests.
+- `runAsAuthedDb` is tenant-scoped and must not set the bypass flag.
+- `runWithSystemBypassDb` is server-only. Use it only for narrow unauthenticated bootstrap, password-reset, or controlled maintenance work. Never invoke it with client-controlled callbacks or data access without validating the operation.
+- Never expose database connection strings, passwords, role secrets, or raw SQL errors through API responses.
+- Prisma tagged `$queryRaw` and `$executeRaw` must be preferred. Never interpolate untrusted values into dynamic SQL or `Prisma.raw`.
 
-## Staging verification (required before activating `laku_app`)
+## Migrations added
 
-1. Ensure migrations are applied (creates `laku_app`, FORCE RLS, rewritten policies).
-2. Run the isolation suite against a disposable DB (same as CI):
+1. `20261213090000_tenant_scope_marketplace_user_address`: replaces the permissive MarketplaceUser/Address policies with owner-scoped policies. Authenticated Marketplace requests must bind `app.principal_type='marketplace'` and the authenticated `app.user_id`. Registration/bootstrap uses the narrow server-side system context.
+2. `20261213100000_remove_legacy_permissive_rls_policies`: removes legacy policies that only required a non-null `userId` from the primary tenant entities and dependent tables. PostgreSQL permissive policies are OR-combined; leaving such policies in place would defeat the newer tenant policies.
 
-   ```bash
-   npm run test:rls
+**Apply these migrations to a disposable staging database first.** They may reveal additional missing owner policies in secondary tables; do not apply to production until all business flows pass.
+
+## Staging rollout
+
+1. Take a database backup or use a disposable staging database with schema/data representative of production.
+2. Apply migrations through the privileged `DIRECT_URL` connection. Do not use `DATABASE_URL` for migrations.
+3. Connect the app to staging using the restricted `laku_app` role and set `DB_APPLY_RLS_GUC=true`.
+4. Verify role attributes with:
+
+   ```sql
+   SELECT rolname, rolsuper, rolbypassrls, rolcanlogin
+   FROM pg_roles
+   WHERE rolname = current_user;
    ```
 
-   Proof covers: dashboard principal cannot read another distributor’s Product/Order; marketplace principal only sees Active-membership orders; empty `app.user_id` returns no tenant rows.
+   Expected: current role is `laku_app`, `rolsuper=false`, `rolbypassrls=false`, `rolcanlogin=true`.
 
-3. On staging Postgres (once): `ALTER ROLE laku_app LOGIN PASSWORD '…'` (never commit the password). Keep `DIRECT_URL` as owner for Prisma migrate.
-4. Point **staging** `DATABASE_URL` at `laku_app`; set `DB_APPLY_RLS_GUC=true`. Prefer `withDbRlsTransaction` under PgBouncer transaction pooling.
-5. Smoke login, place order, dashboard order list. Then switch production `DATABASE_URL` the same way.
+5. Use `getDbRoleSecurityStatus()` in a protected staging diagnostic to independently confirm the runtime session role. Do not add this detail to a public health endpoint.
+6. Run `npm run test:rls`, `npm run test:unit`, `npm run lint`, `npm run typecheck`, `npm run check:graphql-auth`, and `npm test`.
+7. Smoke all critical workflows: Dashboard login/home; create/edit/delete buyers, suppliers, products, variants, offers; Marketplace login/profile/address/cart/checkout/orders/returns; Sales login/assigned buyers/orders/returns; registration and password reset; uploads and company settings.
+8. Verify cross-tenant negative cases: a distributor cannot read/update another distributor's Buyer, Supplier, Product, Variant, Offer, Order, or child records; Marketplace accounts can access only their own profile and addresses; Sales agents can access only assigned buyers and orders within their distributor.
+9. Only after all tests pass should the same migrations and release be considered for production. Keep a rollback plan and backup ready.
 
-## Recommended env split (dev vs prod)
+## Rollback
 
-| Env | `DATABASE_URL` | `DIRECT_URL` | `DB_APPLY_RLS_GUC` |
-|-----|----------------|--------------|--------------------|
-| **Local / day-to-day dev** | `postgres.…` | `postgres.…` | unset / false |
-| **Vercel production** | `laku_app.…@aws-1-…:6543` | `postgres.…` | `true` |
-
-Local stays on postgres so you always see data. Production uses `laku_app` once this build is deployed (Prisma binds `app.user_id` in the **same transaction** as each query).
-
-## Cutover checklist (staging → prod)
-
-1. `npm run test:rls` green on a migrated database.
-2. `ALTER ROLE laku_app LOGIN PASSWORD '…'` (or Supabase dashboard).
-3. Deploy the build that wraps queries with SET LOCAL (see `src/lib/db.ts`) **and** binds principals in:
-   - GraphQL (`runWithDbSecurityContext`; marketplace/sales JWT → `bypassRls` for catalog; dashboard stays GUC-bound)
-   - `getAuthenticatedUserId` / `getAuthenticatedMarketplaceUserId`
-   - Marketplace login/register (post-auth `bypassRls` for Buyer membership writes)
-   - Sales session (dashboard principal = distributor `userId`)
-   - Storefront scope from JWT `distributorId` + `storefrontDistributorId` ALS stash when Buyer lookup is empty
-4. **Preview first**: Vercel Preview `DATABASE_URL` = `laku_app.…` (same **aws-1** pooler host as postgres), `DIRECT_URL` = owner, `DB_APPLY_RLS_GUC=true`. Smoke dashboard login + home metrics + marketplace web login.
-5. Then Production with the same three vars. Keep local `.env` on `postgres.…`.
-6. Instant rollback: Production `DATABASE_URL` → `postgres.…`, `DB_APPLY_RLS_GUC` → `false`, redeploy.
-
-## Near-term until cutover completes
-
-- Keep closing IDOR gaps in GraphQL/REST.
-- Do not add more open `USING (true)` policies that imply false isolation.
-- App-layer membership revoke (Active-only order detail) remains authoritative for storefront access.
+For an application-only rollback, restore the prior application release while retaining additive policy migrations only if they remain compatible. If a migration must be rolled back, prepare and review explicit reverse SQL against the exact production schema; do not drop policies ad hoc. Keep the restricted role and trusted TLS settings in place.
