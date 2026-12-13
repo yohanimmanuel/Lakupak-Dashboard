@@ -14,6 +14,8 @@ export const REGIONS: Region[] = [
     currencySymbol: 'Rp',
     flag: '🇮🇩'
   },
+  // Other regions are intentionally unavailable during the Indonesia-only launch.
+  /*
   {
     code: 'US',
     name: 'United States',
@@ -91,6 +93,7 @@ export const REGIONS: Region[] = [
     currencySymbol: '€',
     flag: '🇪🇺'
   }
+  */
 ];
 
 export const getRegionByCode = (code: string): Region | undefined => {

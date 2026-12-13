@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import React, { Suspense, useState, useCallback, useRef, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -671,6 +671,7 @@ function RegisterPageInner() {
   }, [updateValidation]);
 
   const handleRegionChange = useCallback((regionCode: string) => {
+    if (regionCode !== 'ID') return;
     setCompanyInfo({ ...companyInfo, region: regionCode });
     setShowRegionDropdown(false);
     updateValidation('region', true);

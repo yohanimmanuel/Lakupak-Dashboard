@@ -276,6 +276,10 @@ export async function POST(req: NextRequest) {
       return returnValidationError('Business region is required');
     }
     
+    if (region !== 'ID') {
+      return returnValidationError('Only Indonesia is currently supported');
+    }
+
     const selectedRegion = getRegionByCode(region);
     if (!selectedRegion) {
       return returnValidationError('Invalid region selected');

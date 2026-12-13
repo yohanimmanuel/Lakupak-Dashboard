@@ -16,6 +16,12 @@ interface LanguageRegionData {
 
 const LANGUAGE_CODES = ['en', 'id'] as const;
 
+// Indonesia is the only selectable region during the current rollout.
+// Other supported regions remain in regionConfig for future expansion.
+const AVAILABLE_REGIONS = REGIONS.filter((region) => region.code === 'ID');
+// Future region codes: US, SG, MY, TH, PH, VN, JP, KR, AU, GB, EU.
+
+
 export default function LanguageRegion() {
   const { user, updateUser } = useUserStore();
   const { tLanguage, translateLanguageOption, translateRegion } = useSettingsTranslations();
@@ -36,8 +42,8 @@ export default function LanguageRegion() {
     }
     return {
       language: user.language || 'en',
-      region: user.region || 'ID',
-      currency: user.currency || 'IDR',
+      region: 'ID',
+      currency: 'IDR',
     };
   });
 
@@ -74,8 +80,8 @@ export default function LanguageRegion() {
       prevUserIdRef.current = user.id;
       const userData = {
         language: user.language || 'en',
-        region: user.region || 'ID',
-        currency: user.currency || 'IDR',
+        region: 'ID',
+        currency: 'IDR',
       };
       setFormData(userData);
       setOriginalData(userData);
@@ -101,7 +107,9 @@ export default function LanguageRegion() {
   };
 
   const handleRegionChange = async (regionCode: string) => {
-    const selectedRegion = getRegionByCode(regionCode);    if (selectedRegion) {
+    if (regionCode !== 'ID') return;
+    const selectedRegion = getRegionByCode(regionCode);
+    if (selectedRegion) {
       const newFormData = {
         ...formData,
         region: regionCode,
@@ -135,13 +143,13 @@ export default function LanguageRegion() {
 
     if (!data.region || data.region.trim().length === 0) {
       validationErrors.push(tLanguage('errors.regionRequired'));
-    } else if (!['ID', 'US', 'SG', 'MY', 'TH', 'VN', 'PH'].includes(data.region)) {
+    } else if (data.region !== 'ID') {
       validationErrors.push(tLanguage('errors.regionInvalid'));
     }
 
     if (!data.currency || data.currency.trim().length === 0) {
       validationErrors.push(tLanguage('errors.currencyRequired'));
-    } else if (!['IDR', 'USD', 'SGD', 'MYR', 'THB', 'VND', 'PHP'].includes(data.currency)) {
+    } else if (data.currency !== 'IDR') {
       validationErrors.push(tLanguage('errors.currencyInvalid'));
     }
 
@@ -365,7 +373,7 @@ export default function LanguageRegion() {
 
               {showRegionDropdown && (
                 <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                  {REGIONS.map((region) => (
+                  {AVAILABLE_REGIONS.map((region) => (
                     <button
                       key={region.code}
                       onClick={() => handleRegionChange(region.code)}

@@ -32,7 +32,8 @@ function SalesMosaicImage({
         alt={alt}
         width={1400}
         height={850}
-        quality={85}
+        quality={90}
+        loading={src === '/Dashboardsales13.png' ? 'eager' : 'lazy'}
         sizes="(min-width: 1024px) 650px, (min-width: 768px) 45vw, 90vw"
         className={`relative z-10 block h-auto w-auto max-w-full rounded-xl border border-white/60 bg-white object-contain shadow-[0_18px_40px_-20px_rgba(0,0,0,0.24)] ${imageWidthClass} ${imageMaxHeightClass}`}
       />
