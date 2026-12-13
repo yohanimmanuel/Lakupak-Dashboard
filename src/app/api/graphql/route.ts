@@ -540,7 +540,6 @@ async function handler(request: NextRequest) {
 
       rlsContextForRequest = {
         ...(await buildDbSecurityContextFromRequest(request, rlsUserId, {
-          skipRateLimit: true,
           principalType: rlsPrincipal,
           bypassRls: false,
         })),
