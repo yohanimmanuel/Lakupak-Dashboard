@@ -124,10 +124,11 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
   if (!Number.isInteger(userId) || userId <= 0) return { ok: false, reason: 'invalid_token' };
 
   try {
-    const u = await prisma.marketplaceUser.findUnique({
+    const { runWithSystemBypassDb } = await import('@/lib/db');
+    const u = await runWithSystemBypassDb(() => prisma.marketplaceUser.findUnique({
       where: { id: userId },
       select: { isSuspended: true, tokenVersion: true },
-    });
+    }));
     if (!u) return { ok: false, reason: 'invalid_token' };
     if (u.isSuspended) return { ok: false, reason: 'suspended' };
     if (claimedTv !== (u.tokenVersion ?? 0)) return { ok: false, reason: 'invalid_token' };
