@@ -53,8 +53,7 @@ export async function GET(request: NextRequest) {
       {
         userId: tokenUserId,
         principalType: 'marketplace',
-        bypassRls: true,
-        skipRateLimit: true,
+        bypassRls: false,
         storefrontDistributorId: auth.distributorId,
       },
       () => getMobileMarketplaceOrders(request, tokenUserId, auth.distributorId),
@@ -113,7 +112,7 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await orderCreationRateLimiter(request, tokenUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    // Keep marketplace bypass GUC alive for the whole create (enterWith alone can drop).
+    // Keep marketplace tenant GUC alive for the whole create (enterWith alone can drop).
     const { runWithDbSecurityContext } = await import('@/lib/db');
     const response = await runWithDbSecurityContext(
       {
