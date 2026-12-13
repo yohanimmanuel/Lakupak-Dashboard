@@ -514,7 +514,7 @@ async function handler(request: NextRequest) {
           : await getAuthenticatedUserId(request);
 
       let rlsUserId: number | null = null;
-      let rlsPrincipal: 'dashboard' | 'marketplace' = 'dashboard';
+      let rlsPrincipal: 'dashboard' | 'marketplace' | 'sales' = 'dashboard';
       let storefrontDistributorId: number | null = null;
       // Keep the authenticated principal bound to PostgreSQL. Tenant policies,
       // not a request-wide bypass flag, decide which rows can be accessed.
@@ -530,22 +530,6 @@ async function handler(request: NextRequest) {
         rlsUserId = dashboardUserId;
         rlsPrincipal = 'dashboard';
       }
-
-      const userId =
-        marketplaceAuth.ok
-          ? marketplaceAuth.userId
-          : salesAuth?.ok
-            ? salesAuth.session.loginId
-            : dashboardUserId;
-
-      rlsContextForRequest = {
-        ...(await buildDbSecurityContextFromRequest(request, rlsUserId, {
-          principalType: rlsPrincipal,
-          bypassRls: false,
-        })),
-        storefrontDistributorId,
-      };
-      setDbSecurityContext(rlsContextForRequest);
 
       // Rate-limit key: marketplace id, sales login id, or dashboard user id.
       const userId =
