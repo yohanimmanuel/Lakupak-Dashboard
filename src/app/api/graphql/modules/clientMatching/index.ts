@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db';
 import { classifyClientSignals } from '@/lib/clientMatching/signals';
 import { withDashboardAuth } from '../common/auth';
-import { countBuyerMatchesForReview, dismissCandidate, findPossibleBuyerMatches, getClientMatchSettings, manualMergeOrder, mergeCandidate, pruneOrphanClientMatches, reopenUndoneMatches, setClientMatchSettings, undoAutoMerge, undoDismissedMatch } from '@/lib/clientMatching/service';
+import { countBuyerMatchesForReview, dismissCandidate, findPossibleBuyerMatches, getClientMatchSettings, manualMergeOrder, mergeCandidate, pruneOrphanClientMatches, reopenUndoneMatches, setClientMatchSettings, undoAutoMerge, undoDismissedMatch, previewSelectedBuyerPair, mergeSelectedBuyerPair } from '@/lib/clientMatching/service';
 
 export const clientMatchingTypeDefs = /* GraphQL */ `
   type ClientMatchSide {
@@ -48,7 +48,25 @@ export const clientMatchingTypeDefs = /* GraphQL */ `
     recentlyMerged: Int!
   }
 
+  type SelectedBuyerMatchSide {
+    buyerId: String!
+    storeName: String!
+    owner: String!
+    phone: String!
+    email: String!
+    address: String!
+    status: String!
+  }
+  type SelectedBuyerMatchPreview {
+    score: Int!
+    signals: [String!]!
+    survivorId: String!
+    absorbedId: String!
+    first: SelectedBuyerMatchSide!
+    second: SelectedBuyerMatchSide!
+  }
   extend type Query {
+    previewSelectedBuyerMatch(userId: Int!, firstId: String!, secondId: String!): SelectedBuyerMatchPreview!
     clientMatchCandidates(userId: Int!, queue: String): [ClientMatchCandidate!]!
     clientMatchPendingCount(userId: Int!): Int!
     clientMatchQueueCounts(userId: Int!): ClientMatchQueueCounts!
@@ -57,6 +75,7 @@ export const clientMatchingTypeDefs = /* GraphQL */ `
   }
 
   extend type Mutation {
+    mergeSelectedBuyerMatch(userId: Int!, firstId: String!, secondId: String!): Boolean!
     resolveClientMatch(userId: Int!, id: String!, action: String!): Boolean!
     undoClientMatch(userId: Int!, id: String!): Boolean!
     manualMergeClient(userId: Int!, existingClientId: String!, incomingOrderId: String!): Boolean!
@@ -295,6 +314,8 @@ const include = {
 
 export const clientMatchingResolvers = {
   Query: {
+    previewSelectedBuyerMatch: withDashboardAuth(async (args: { userId: number; firstId: string; secondId: string }) =>
+      previewSelectedBuyerPair(args.userId, args.firstId, args.secondId)),
     clientMatchCandidates: withDashboardAuth(async (args: { userId: number; queue?: string | null }) => {
       const queue = args.queue || 'pending';
       await pruneOrphanClientMatches(args.userId);
@@ -312,6 +333,14 @@ export const clientMatchingResolvers = {
           (row) => row.status === 'merged',
         );
         return [...mapped, ...withoutKnownPairs(rows, possible)];
+      }
+      if (queue === 'merged') {
+        const rows = await prisma.clientMatchCandidate.findMany({
+          where: { distributorId: args.userId, status: 'merged', undoneAt: null },
+          include,
+          orderBy: { createdAt: 'desc' },
+        });
+        return mapCandidatesWithProvisional(args.userId, rows, true);
       }
       if (queue === 'auto') {
         const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -398,6 +427,8 @@ export const clientMatchingResolvers = {
     }),
   },
   Mutation: {
+    mergeSelectedBuyerMatch: withDashboardAuth(async (args: { userId: number; firstId: string; secondId: string }) =>
+      mergeSelectedBuyerPair(args.userId, args.firstId, args.secondId)),
     resolveClientMatch: withDashboardAuth(async (args: { userId: number; id: string; action: string }) => {
       if (args.action === 'merge') await mergeCandidate(args.userId, args.id);
       else if (args.action === 'not_a_match' || args.action === 'needs_more_info') {

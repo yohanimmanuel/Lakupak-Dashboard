@@ -6,24 +6,15 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
+  useRef,
 } from 'react';
-import { GripVertical } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import AutomationCopilot from '@/components/automations/AutomationCopilot';
 import type { WorkflowCanvasEdit, WorkflowPlanStep } from '@/lib/lakuAi/workflowPlan';
 import type { ProspectFormFill } from '@/lib/salesJobs/prospectFormFill';
 import type { ProductFormFill } from '@/lib/lakuAi/productFormFill';
 import type { OfferFormFill } from '@/lib/lakuAi/offerFormFill';
-
-const WIDTH_KEY = 'laku-ai-panel-width';
-const DEFAULT_WIDTH = 384;
-const MIN_WIDTH = 320;
-const MAX_WIDTH = 720;
-/** Keep this much main-column width when the panel is docked side-by-side. */
-const MIN_CONTENT_WIDTH = 360;
-/** Below this parent width, dock as an overlay so dashboard content is not crushed. */
-const OVERLAY_PARENT_MIN = MIN_WIDTH + MIN_CONTENT_WIDTH;
 
 export type WorkflowAiBridge = {
   automationId: string | null;
@@ -78,27 +69,6 @@ export function useLakuAiPanel() {
 
 export function useLakuAiPanelOptional() {
   return useContext(LakuAiPanelContext);
-}
-
-function clampWidth(value: number, availableWidth?: number) {
-  if (typeof window === 'undefined') {
-    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
-  }
-  const available = availableWidth ?? window.innerWidth;
-  const overlay = available < OVERLAY_PARENT_MIN;
-  const max = overlay
-    ? Math.min(MAX_WIDTH, Math.floor(window.innerWidth * 0.92))
-    : Math.min(MAX_WIDTH, Math.max(0, Math.floor(available - MIN_CONTENT_WIDTH)));
-  const min = Math.min(MIN_WIDTH, max);
-  if (max <= 0) return min;
-  return Math.min(max, Math.max(min, Math.round(value)));
-}
-
-function readStoredWidth(availableWidth?: number) {
-  if (typeof window === 'undefined') return DEFAULT_WIDTH;
-  const raw = window.localStorage.getItem(WIDTH_KEY);
-  const parsed = raw ? Number.parseInt(raw, 10) : DEFAULT_WIDTH;
-  return clampWidth(Number.isFinite(parsed) ? parsed : DEFAULT_WIDTH, availableWidth);
 }
 
 export function LakuAiPanelProvider({ children }: { children: React.ReactNode }) {
@@ -203,128 +173,94 @@ export function LakuAiPanelProvider({ children }: { children: React.ReactNode })
   return <LakuAiPanelContext.Provider value={value}>{children}</LakuAiPanelContext.Provider>;
 }
 
-/** Sticky right rail for Laku AI. Place as a sibling of the main scroll area. */
+/** Floating AI assistant above the entire dashboard, including the Navbar. */
 export function LakuAiStickyPanel() {
   const {
-    open,
-    dockEmptyMessage,
-    closePanel,
-    workflowBridge,
-    prospectBridge,
-    productBridge,
-    offerBridge,
+    open, dockEmptyMessage, closePanel, workflowBridge,
+    prospectBridge, productBridge, offerBridge,
   } = useLakuAiPanel();
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
-  const [availableWidth, setAvailableWidth] = useState<number | undefined>(undefined);
-  const [dragging, setDragging] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(460);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
-  const asideRef = useRef<HTMLElement | null>(null);
-  const availableRef = useRef<number | undefined>(undefined);
-  availableRef.current = availableWidth;
-
-  const overlay = availableWidth != null && availableWidth < OVERLAY_PARENT_MIN;
+  const clampWidth = useCallback((value: number) => {
+    if (typeof window === 'undefined') return Math.min(900, Math.max(320, value));
+    const max = Math.min(900, window.innerWidth - 32);
+    return Math.min(max, Math.max(Math.min(320, max), value));
+  }, []);
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem('laku-ai-floating-width'));
+    if (Number.isFinite(saved) && saved > 0) setPanelWidth(clampWidth(saved));
+    const resize = () => setPanelWidth(current => clampWidth(current));
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [clampWidth]);
+  const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    dragRef.current = { startX: event.clientX, startWidth: panelWidth };
+    const move = (e: PointerEvent) => {
+      if (!dragRef.current) return;
+      setPanelWidth(clampWidth(dragRef.current.startWidth + dragRef.current.startX - e.clientX));
+    };
+    const end = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (drag) {
+        const next = clampWidth(drag.startWidth + drag.startX - e.clientX);
+        setPanelWidth(next);
+        window.localStorage.setItem('laku-ai-floating-width', String(next));
+      }
+      dragRef.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+  };
   const onCanvas = Boolean(workflowBridge);
 
-  useEffect(() => {
-    const parent = asideRef.current?.parentElement;
-    if (!parent) return;
-
-    const measure = () => {
-      const next = parent.clientWidth;
-      availableRef.current = next;
-      setAvailableWidth(next);
-      setWidth((current) => clampWidth(current, next));
-    };
-
-    measure();
-    setWidth(readStoredWidth(parent.clientWidth));
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(parent);
-    return () => observer.disconnect();
-  }, []);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!open) return;
-    const onResize = () => setWidth((current) => clampWidth(current, availableRef.current));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [open]);
-
-  useEffect(() => {
-    if (!dragging) return;
-
-    const onMove = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      const next = clampWidth(drag.startWidth + (drag.startX - event.clientX), availableRef.current);
-      setWidth(next);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closePanel();
     };
-
-    const onUp = () => {
-      dragRef.current = null;
-      setDragging(false);
-      setWidth((current) => {
-        const next = clampWidth(current, availableRef.current);
-        window.localStorage.setItem(WIDTH_KEY, String(next));
-        return next;
-      });
-    };
-
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [dragging]);
+  }, [open, closePanel]);
 
-  const startDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    dragRef.current = { startX: event.clientX, startWidth: width };
-    setDragging(true);
-  };
+  // Keep the copilot mounted while closed so conversations and streaming state survive.
+  if (!mounted) return null;
 
-  return (
-    <>
-      {open && overlay ? (
-        <button
-          type="button"
-          className="fixed inset-0 top-16 z-20 bg-black/30"
-          aria-label="Close AI panel"
-          onClick={closePanel}
-        />
-      ) : null}
+  return createPortal(
+    <div className={`fixed inset-0 z-[200] pointer-events-none ${open ? '' : 'invisible'}`}>
+      <button
+        type="button"
+        aria-label="Close AI assistant"
+        tabIndex={open ? 0 : -1}
+        onClick={closePanel}
+        className={`absolute inset-0 bg-black/40 transition-opacity duration-300 ease-in-out pointer-events-auto ${open ? 'opacity-100' : 'opacity-0'}`}
+      />
       <aside
-        ref={asideRef}
-        className={`flex flex-col overflow-hidden border-l border-[#e6e6e6] bg-white ${
-          open
-            ? overlay
-              ? 'fixed bottom-0 right-0 top-16 z-30 shadow-xl'
-              : 'relative h-full shrink-0'
-            : 'relative h-full w-0 shrink-0 border-l-0'
-        } ${dragging ? '' : 'transition-[width] duration-300 ease-in-out'}`}
-        style={open ? { width } : { width: 0 }}
+        role="dialog"
+        aria-modal={open ? true : undefined}
+        aria-label="Laku AI Assistant"
         aria-hidden={!open}
         inert={!open}
+        style={{ width: `min(${panelWidth}px, calc(100vw - 2rem))` }}
+        className={`pointer-events-auto absolute bottom-4 right-4 top-4 flex flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-2xl transition-[transform,opacity] duration-300 ease-in-out sm:bottom-6 sm:right-6 sm:top-6 ${open ? 'translate-x-0 opacity-100' : 'translate-x-[calc(100%+3rem)] opacity-0'}`}
       >
-        {open ? (
-          <button
-            type="button"
-            onPointerDown={startDrag}
-            className="absolute inset-y-0 -left-1.5 z-20 flex w-3 cursor-col-resize items-center justify-center"
-            aria-label="Resize AI panel"
-          >
-            <span className="flex h-10 w-3.5 items-center justify-center rounded-full border border-[#e6e6e6] bg-white text-gray-400 shadow-sm">
-              <GripVertical className="h-3.5 w-3.5" />
-            </span>
-          </button>
-        ) : null}
-        <div className="flex h-full min-h-0 w-full flex-col" style={open ? { width } : undefined}>
+        {open && <button type="button" onPointerDown={startResize} aria-label="Resize AI assistant" title="Drag to resize"
+          className="absolute inset-y-0 left-0 z-30 w-3 cursor-col-resize border-l-2 border-transparent hover:border-[#0a61d7] focus:border-[#0a61d7]" />}
+        <div className="flex h-full min-h-0 w-full flex-col">
           <AutomationCopilot
             surface="dock"
             active={open}
@@ -342,6 +278,7 @@ export function LakuAiStickyPanel() {
           />
         </div>
       </aside>
-    </>
+    </div>,
+    document.body,
   );
 }
