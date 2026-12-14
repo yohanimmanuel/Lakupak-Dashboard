@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  GripVertical,
   DollarSign,
   ShoppingCart,
   Package,
@@ -1147,22 +1146,22 @@ const supplierInsights = useMemo(() => {
 
   // Keep widget IDs, order, drag/drop and persisted preferences unchanged.
   // Wide intelligence modules and compact operational modules share a 12-column grid.
-  const activeWidgets: WidgetId[] = widgetOrder;
+  const activeWidgets: WidgetId[] = WIDGET_LIBRARY.map((widget) => widget.id).filter((id) => widgetOrder.includes(id));
   const widgetColumnSpan = (id: WidgetId): string => {
     switch (id) {
       case 'conversion':
       case 'opportunities':
         return '@4xl/main:col-span-6';
       case 'orders':
-      case 'buyers':
         return '@4xl/main:col-span-12 @6xl/main:col-span-7';
       case 'products':
-      case 'suppliers':
         return '@4xl/main:col-span-12 @6xl/main:col-span-5';
+      case 'buyers':
+      case 'suppliers':
       case 'analytics':
         return '@4xl/main:col-span-12';
       default:
-        return '@4xl/main:col-span-6 @6xl/main:col-span-4';
+        return '@4xl/main:col-span-6';
     }
   };
 
@@ -1190,30 +1189,11 @@ const supplierInsights = useMemo(() => {
             <div
               key={id}
               data-widget-id={id}
-              draggable
-              onDragStart={(event) => handleDragStart(event, id)}
-              onDragEnter={() => handleDragEnter(id)}
-              onDragLeave={() => handleDragLeave(id)}
-              onDragEnd={handleDragEnd}
-              onDrop={(event) => handleDrop(event, id)}
-              onDragOver={(event) => event.preventDefault()}
-              aria-grabbed={draggingWidget === id}
-              className={`${widgetColumnSpan(id)} min-w-0 rounded-lg transition-all ${
-                id === 'orders' || id === 'products' || id === 'buyers' || id === 'suppliers' ? 'min-h-[320px]' : ''
-              } ${
-                hoverWidget === id ? 'ring-2 ring-[#0a61d7]/60' : ''
-              } ${draggingWidget === id ? 'opacity-75' : 'opacity-100'}`}
+              className={`${widgetColumnSpan(id)} min-w-0 rounded-lg ${['orders', 'products', 'buyers', 'suppliers'].includes(id) ? 'min-h-[320px]' : ''}`}
             >
               <article className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
                 <div className="flex min-w-0 items-center justify-between gap-3 border-b border-[#e6e6e6] px-4 py-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <button
-                      type="button"
-                      className="inline-flex shrink-0 items-center justify-center text-gray-400 hover:text-[#0a61d7] focus:outline-none"
-                      aria-label={tCommon('dragToReorder')}
-                    >
-                      <GripVertical className="h-4 w-4" />
-                    </button>
                     <div className="flex min-w-0 items-center gap-2">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
                         <Icon className="h-4 w-4" />
@@ -1306,9 +1286,9 @@ const supplierInsights = useMemo(() => {
                   <div
                     key={widget.id}
                     draggable
-                    onDragStart={(event) => handleLibraryDragStart(event, widget.id)}
-                    onDragEnd={handleDragEnd}
-                    className={`group flex min-w-[22rem] max-w-[22rem] cursor-grab flex-col justify-between rounded-lg border border-[#e6e6e6] bg-white p-4 transition hover:border-[#0a61d7] active:cursor-grabbing ${
+                    
+                    
+                    className={`group flex min-w-[22rem] max-w-[22rem] flex-col justify-between rounded-lg border border-[#e6e6e6] bg-white p-4 transition hover:border-[#0a61d7] ${
                       isActive ? 'opacity-95' : ''
                     }`}
                   >
@@ -1327,7 +1307,7 @@ const supplierInsights = useMemo(() => {
                     </div>
                     <div className="mt-4 flex items-center justify-between">
                       <span className="text-[11px] uppercase tracking-wide text-gray-400">
-                        {isActive ? t('dragToReorder') : t('dragToAdd')}
+                        {isActive ? widgetName(widget.id) : widgetDescription(widget.id)}
                       </span>
                       <button
                         type="button"
@@ -1367,7 +1347,7 @@ const supplierInsights = useMemo(() => {
               className="inline-flex items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-semibold text-black transition hover:border-[#0a61d7]"
             >
               <Settings2 className="h-4 w-4 text-[#0a61d7]" />
-              {t('dragWidgets')}
+              {t('widgetLibrary')}
             </button>
           </header>
 
@@ -1395,8 +1375,6 @@ const supplierInsights = useMemo(() => {
 
           <section
             className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-12"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={handleDropToEnd}
           >
             {renderedWidgets}
           </section>
