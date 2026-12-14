@@ -1154,10 +1154,13 @@ const supplierInsights = useMemo(() => {
       case 'opportunities':
         return '@4xl/main:col-span-6';
       case 'orders':
+      case 'buyers':
+        return '@4xl/main:col-span-12 @6xl/main:col-span-7';
       case 'products':
-      case 'sales':
+      case 'suppliers':
+        return '@4xl/main:col-span-12 @6xl/main:col-span-5';
       case 'analytics':
-        return '@4xl/main:col-span-12 @6xl/main:col-span-6';
+        return '@4xl/main:col-span-12';
       default:
         return '@4xl/main:col-span-6 @6xl/main:col-span-4';
     }
@@ -1196,7 +1199,7 @@ const supplierInsights = useMemo(() => {
               onDragOver={(event) => event.preventDefault()}
               aria-grabbed={draggingWidget === id}
               className={`${widgetColumnSpan(id)} min-w-0 rounded-lg transition-all ${
-                id === 'conversion' || id === 'opportunities' ? '' : 'min-h-[260px]'
+                id === 'orders' || id === 'products' || id === 'buyers' || id === 'suppliers' ? 'min-h-[320px]' : ''
               } ${
                 hoverWidget === id ? 'ring-2 ring-[#0a61d7]/60' : ''
               } ${draggingWidget === id ? 'opacity-75' : 'opacity-100'}`}
