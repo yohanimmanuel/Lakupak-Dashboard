@@ -115,9 +115,6 @@ export default function HomeDashboard() {
   } | null>(null);
   const [widgetOrder, setWidgetOrder] =
     useState<WidgetId[]>(DEFAULT_WIDGET_ORDER);
-  const [draggingWidget, setDraggingWidget] = useState<WidgetId | null>(null);
-  const [hoverWidget, setHoverWidget] = useState<WidgetId | null>(null);
-  const [draggingSource, setDraggingSource] = useState<'layout' | 'library' | null>(null);
   const [isWidgetManagerOpen, setIsWidgetManagerOpen] = useState(false);
   const widgetManagerRef = useRef<HTMLDivElement | null>(null);
   const widgetManagerToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -861,148 +858,6 @@ const supplierInsights = useMemo(() => {
     t,
   ]);
 
-  const handleDragStart = (
-    event: React.DragEvent<HTMLDivElement>,
-    id: WidgetId,
-  ) => {
-    setDraggingWidget(id);
-    setDraggingSource('layout');
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', id);
-    event.dataTransfer.setData('application/widget-source', 'layout');
-  };
-
-  const handleDragEnter = (id: WidgetId) => {
-    if (draggingWidget && draggingWidget !== id) {
-      setHoverWidget(id);
-    }
-  };
-
-  const handleDragLeave = (id: WidgetId) => {
-    if (hoverWidget === id) {
-      setHoverWidget(null);
-    }
-  };
-
-  const handleLibraryDragStart = (
-    event: React.DragEvent<HTMLDivElement>,
-    id: WidgetId,
-  ) => {
-    setDraggingWidget(id);
-    setDraggingSource('library');
-    event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('text/plain', id);
-    event.dataTransfer.setData('application/widget-source', 'library');
-  };
-
-  const getDragContext = (
-    event: React.DragEvent,
-  ): { sourceId: WidgetId | null; sourceType: 'layout' | 'library' } => {
-    const rawId = draggingWidget ?? (event.dataTransfer.getData('text/plain') as WidgetId);
-    if (!rawId) {
-      return { sourceId: null, sourceType: 'layout' };
-    }
-
-    const rawSource =
-      draggingSource ??
-      (event.dataTransfer.getData('application/widget-source') as 'layout' | 'library');
-
-    const normalizedSource = rawSource === 'library' ? 'library' : 'layout';
-
-    if (normalizedSource === 'library' && widgetOrder.includes(rawId)) {
-      return { sourceId: rawId, sourceType: 'layout' };
-    }
-
-    return { sourceId: rawId, sourceType: normalizedSource };
-  };
-
-  const handleDrop = (
-    event: React.DragEvent<HTMLDivElement>,
-    targetId: WidgetId,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const { sourceId, sourceType } = getDragContext(event);
-    if (!sourceId) {
-      handleDragEnd();
-      return;
-    }
-
-    if (sourceType === 'layout') {
-      if (sourceId === targetId) {
-        handleDragEnd();
-        return;
-      }
-      if (!widgetOrder.includes(sourceId) || !widgetOrder.includes(targetId)) {
-        handleDragEnd();
-        return;
-      }
-      setWidgetOrder((prev) => {
-        const next = [...prev];
-        const fromIndex = next.indexOf(sourceId);
-        const toIndex = next.indexOf(targetId);
-        if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
-          return prev;
-        }
-        next.splice(fromIndex, 1);
-        // Place widget exactly where user dropped it. After removal: moving right and adjacent → insert at toIndex; moving right and not adjacent → insert at toIndex-1; moving left → insert at toIndex.
-        const movingRight = fromIndex < toIndex;
-        const insertAt = movingRight
-          ? (toIndex === fromIndex + 1 ? toIndex : toIndex - 1)
-          : toIndex;
-        next.splice(insertAt, 0, sourceId);
-        return next;
-      });
-    } else {
-      setWidgetOrder((prev) => {
-        if (prev.includes(sourceId)) {
-          return prev;
-        }
-        const next = [...prev];
-        const insertAt = next.indexOf(targetId);
-        if (insertAt === -1) {
-          next.push(sourceId);
-        } else {
-          next.splice(insertAt, 0, sourceId);
-        }
-        return next;
-      });
-    }
-
-    handleDragEnd();
-  };
-
-  const handleDragEnd = () => {
-    setDraggingWidget(null);
-    setHoverWidget(null);
-    setDraggingSource(null);
-  };
-
-  const handleDropToEnd = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const { sourceId, sourceType } = getDragContext(event);
-    if (!sourceId) {
-      handleDragEnd();
-      return;
-    }
-
-    if (sourceType === 'layout') {
-      if (!widgetOrder.includes(sourceId)) {
-        handleDragEnd();
-        return;
-      }
-      setWidgetOrder((prev) => {
-        const next = prev.filter((id) => id !== sourceId);
-        next.push(sourceId);
-        return next;
-      });
-    } else {
-      setWidgetOrder((prev) => (prev.includes(sourceId) ? prev : [...prev, sourceId]));
-    }
-
-    handleDragEnd();
-  };
-
   const handleWidgetToggle = (id: WidgetId) => {
     setWidgetOrder((prev) => {
       if (prev.includes(id)) {
@@ -1144,8 +999,7 @@ const supplierInsights = useMemo(() => {
   const getWidgetMeta = (widgetId: WidgetId) =>
     WIDGET_LIBRARY.find((widget) => widget.id === widgetId);
 
-  // Keep widget IDs, order, drag/drop and persisted preferences unchanged.
-  // Wide intelligence modules and compact operational modules share a 12-column grid.
+  // The library controls visibility; layout is curated and no longer draggable.
   const activeWidgets: WidgetId[] = WIDGET_LIBRARY.map((widget) => widget.id).filter((id) => widgetOrder.includes(id));
   const widgetColumnSpan = (id: WidgetId): string => {
     switch (id) {
