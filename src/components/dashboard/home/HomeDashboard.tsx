@@ -1016,8 +1016,17 @@ const supplierInsights = useMemo(() => {
     if (!meta || !visibleWidgets.has(id)) return null;
     const { content, action } = renderWidget(id);
     const Icon = meta.icon;
+    if (id === 'conversion' || id === 'opportunities') {
+      return (
+        <section key={id} data-widget-id={id} className="min-w-0 px-2 py-3">
+          <p className="mb-2 text-xs font-medium text-gray-500">{widgetName(id)}</p>
+          {content}
+          <div className="mt-2">{action}</div>
+        </section>
+      );
+    }
     return (
-      <article key={id} data-widget-id={id} className="@container min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
+      <article key={id} data-widget-id={id} className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#e6e6e6] px-3 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${id === 'inventory' ? 'bg-red-50 text-red-600' : 'bg-[#f7faff] text-[#0a61d7]'}`}>
@@ -1032,7 +1041,7 @@ const supplierInsights = useMemo(() => {
           </div>
           {!compact && action}
         </div>
-        <div className={compact ? 'min-w-0 p-3' : 'min-w-0 p-4'}>{content}</div>
+        <div className={compact ? 'min-w-0 p-3' : 'min-w-0 flex-1 p-4'}>{content}</div>
         {compact && action && <div className="border-t border-[#e6e6e6] px-3 py-2">{action}</div>}
       </article>
     );
@@ -1188,9 +1197,9 @@ const supplierInsights = useMemo(() => {
                   ))}
                 </section>
               )}
-              <section className="grid min-w-0 grid-cols-1 items-start gap-3 @4xl/main:grid-cols-12">
+              <section className="grid min-w-0 grid-cols-1 items-stretch gap-3 @4xl/main:grid-cols-12">
                 {mainWidgetIds.map((id) => (
-                  <div key={id} className={`min-w-0 ${id === 'orders' ? '@4xl/main:col-span-7' : id === 'products' ? '@4xl/main:col-span-5' : '@4xl/main:col-span-12'}`}>
+                  <div key={id} className={`min-w-0 h-full ${id === 'orders' ? '@4xl/main:col-span-7' : id === 'products' ? '@4xl/main:col-span-5' : '@4xl/main:col-span-12'}`}>
                     {renderDashboardPanel(id)}
                   </div>
                 ))}
