@@ -70,10 +70,10 @@ function SideSkeleton({ ai = false }: { ai?: boolean }) {
       </div>
       {ai ? (
         <>
-          <div className="space-y-3 rounded-lg bg-[#0a61d7] p-3">
-            <Skeleton className="h-3 w-20 bg-white/30" />
-            <Skeleton className="h-3 w-full bg-white/30" />
-            <Skeleton className="h-3 w-4/5 bg-white/30" />
+          <div className="space-y-3 rounded-lg bg-gray-100 p-3">
+            <Skeleton className="h-3 w-20 bg-gray-200" />
+            <Skeleton className="h-3 w-full bg-gray-200" />
+            <Skeleton className="h-3 w-4/5 bg-gray-200" />
           </div>
           <Skeleton className="h-7 w-32 rounded-full" />
         </>
