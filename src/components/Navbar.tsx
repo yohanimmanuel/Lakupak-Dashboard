@@ -661,7 +661,7 @@ const Navbar = () => {
           <Link
             href="/clients/buyers"
             onClick={() => setShowReviewDropdown(false)}
-            className="flex items-center justify-between gap-3 px-3 py-3 text-sm text-gray-800 hover:bg-gray-50"
+            className="flex items-center justify-between gap-3 px-3 py-3 text-xs text-gray-800 hover:bg-gray-50"
           >
             <span>
               <span className="block font-medium">Possible buyer matches</span>
