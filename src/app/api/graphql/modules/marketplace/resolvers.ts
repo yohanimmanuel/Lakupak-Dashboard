@@ -122,7 +122,7 @@ export const marketplaceResolvers = {
             {
               userId: user.id,
               principalType: 'marketplace',
-              bypassRls: true,
+              bypassRls: false,
               skipRateLimit: true,
             },
             () => activeStorefrontDistributorId(user.id),
@@ -180,7 +180,7 @@ export const marketplaceResolvers = {
             {
               userId: user.id,
               principalType: 'marketplace',
-              bypassRls: true,
+              bypassRls: false,
               skipRateLimit: true,
             },
             () => activeStorefrontDistributorId(user.id),

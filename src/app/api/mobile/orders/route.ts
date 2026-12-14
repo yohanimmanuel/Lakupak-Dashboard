@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
       {
         userId: tokenUserId,
         principalType: 'marketplace',
-        bypassRls: true,
+        bypassRls: false,
         skipRateLimit: true,
         storefrontDistributorId: auth.distributorId,
       },
@@ -80,8 +80,8 @@ export async function POST(request: NextRequest) {
       const response = await runWithDbSecurityContext(
         {
           userId: salesAuth.session.distributorId,
-          principalType: 'dashboard',
-          bypassRls: true,
+          principalType: 'sales',
+          bypassRls: false,
           skipRateLimit: true,
           storefrontDistributorId: salesAuth.session.distributorId,
         },
@@ -113,13 +113,12 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await orderCreationRateLimiter(request, tokenUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    // Keep marketplace bypass GUC alive for the whole create (enterWith alone can drop).
     const { runWithDbSecurityContext } = await import('@/lib/db');
     const response = await runWithDbSecurityContext(
       {
         userId: tokenUserId,
         principalType: 'marketplace',
-        bypassRls: true,
+        bypassRls: false,
         skipRateLimit: true,
         storefrontDistributorId: auth.distributorId,
       },

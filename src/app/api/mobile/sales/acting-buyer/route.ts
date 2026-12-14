@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   return runAsAuthedDb(
     {
       userId: auth.session.distributorId,
-      principalType: 'dashboard',
+      principalType: 'sales',
       storefrontDistributorId: auth.session.distributorId,
     },
     async () => {

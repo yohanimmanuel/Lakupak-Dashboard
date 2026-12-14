@@ -1,0 +1,18 @@
+# RLS bypass classification (SEC-03)
+
+Ordinary authenticated traffic must use `runAsAuthedDb` / `runWithDbSecurityContext` with `bypassRls: false` so `app.user_id` + `app.principal_type` drive policies.
+
+`runWithSystemBypassDb` sets `app.bypass_rls=on`. Keep it only for:
+
+| Class | Examples |
+|-------|----------|
+| **Pre-auth bootstrap** | Login, register, password reset, OTP, Google register proof, JWT user lookup before tenant GUC (`resolveDashboardUserId`) |
+| **Platform administration** | `/api/platform-admin/**` (cross-tenant) |
+| **Trusted system / ops** | `/api/health`, telemetry ingest when no tenant principal, cron-style jobs |
+| **Driver JWT flows** | Driver routes (no `driver` principal in RLS yet — treat as system until a driver policy set exists) |
+
+| Class | Must **not** use system bypass |
+|-------|--------------------------------|
+| **Authenticated tenant** | Dashboard settings (`/api/user/*`), company billing, navbar glance, GraphQL after auth, mobile marketplace/sales handlers, `runAsAuthedDb` callers |
+
+When adding a new `runWithSystemBypassDb` call, document which class it belongs to in a one-line comment above the call.

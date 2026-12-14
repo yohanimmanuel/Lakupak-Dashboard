@@ -9,6 +9,7 @@ import { logDatabaseAccess, checkDatabaseQueryRateLimit } from './db-security'
 import { getClientIp } from '@/utils/rateLimiter'
 import {
   applyDbRlsGuc as applyDbRlsGucImpl,
+  assertRlsConfigConsistency,
   createRlsAwareTransaction,
   isRlsGucEnabled,
   runInRlsTransaction,
@@ -48,8 +49,9 @@ export function runWithDbSecurityContext<T>(
 }
 
 /**
- * After app-level auth: hold bypass GUCs for the whole handler (enterWith alone drops on serverless).
- * Use around every Order/Product/Buyer/Offer CRUD that must behave like local postgres.
+ * After app-level auth: bind tenant GUCs for the handler (enterWith alone drops on serverless).
+ * Does **not** set app.bypass_rls — policies must allow the principal/userId.
+ * Prefer this for ordinary Dashboard / Marketplace / Sales traffic.
  */
 export function runAsAuthedDb<T>(
   partial: {
@@ -63,7 +65,7 @@ export function runAsAuthedDb<T>(
     {
       userId: partial.userId,
       principalType: partial.principalType ?? 'dashboard',
-      bypassRls: true,
+      bypassRls: false,
       skipRateLimit: true,
       storefrontDistributorId: partial.storefrontDistributorId ?? null,
     },
@@ -72,8 +74,9 @@ export function runAsAuthedDb<T>(
 }
 
 /**
- * Unauthenticated flows (register, password reset) still need app.bypass_rls under laku_app.
- * No tenant userId yet — policies must allow bypass for INSERT/SELECT used at signup.
+ * Privileged DB path: sets app.bypass_rls=on.
+ * Use only for pre-auth bootstrap, platform admin, health, or trusted jobs.
+ * Authenticated tenant work must use runAsAuthedDb instead (see docs/security/rls-bypass-classification.md).
  */
 export function runWithSystemBypassDb<T>(fn: () => Promise<T> | T): Promise<T> | T {
   return runWithDbSecurityContext(
@@ -139,12 +142,17 @@ function loadSupabaseCa(): string | undefined {
 
 const supabaseCa = isSupabaseDb ? loadSupabaseCa() : undefined;
 const wantStrictTls = process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true';
+if (isSupabaseDb && wantStrictTls && !supabaseCa) {
+  throw new Error(
+    '[db] DB_SSL_REJECT_UNAUTHORIZED=true requires certs/supabase-ca.crt or DB_SSL_CA — refusing to start without peer verify.',
+  );
+}
 const supabaseSsl = isSupabaseDb
   ? supabaseCa
     ? { rejectUnauthorized: true as const, ca: supabaseCa }
     : {
         // Encrypt without peer verify until certs/supabase-ca.crt or DB_SSL_CA is set.
-        // Forcing rejectUnauthorized=true without a CA breaks Vercel (self-signed chain).
+        // Forcing rejectUnauthorized=true without a CA is rejected above.
         rejectUnauthorized: false as const,
       }
   : undefined;
@@ -172,12 +180,9 @@ if (
   console.warn(
     '[db] Supabase TLS is encrypted but not CA-verified. Add certs/supabase-ca.crt or DB_SSL_CA (see certs/README.md).',
   );
-  if (wantStrictTls) {
-    console.warn(
-      '[db] DB_SSL_REJECT_UNAUTHORIZED=true was ignored because no Supabase CA is loaded.',
-    );
-  }
 }
+
+assertRlsConfigConsistency();
 
 // Vercel runs one short-lived instance per request. Supabase's pooler already
 // shares connections, so a local pool of 2–20 connections only adds cold-start delay.

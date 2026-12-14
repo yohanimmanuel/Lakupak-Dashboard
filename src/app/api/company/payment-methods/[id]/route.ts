@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { CompanyPaymentMethod, Prisma } from '@prisma/client';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import {
@@ -66,15 +66,14 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
+  const authenticatedUserId = await getAuthenticatedUserId(request);
+  if (!authenticatedUserId) {
+    return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401, headers });
+  }
 
+  return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
   try {
-    const authenticatedUserId = await getAuthenticatedUserId(request);
-    if (!authenticatedUserId) {
-      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401, headers });
-    }
-
     const rateLimitResponse = await settingsOperationRateLimiter(request, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
 
@@ -274,15 +273,14 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
+  const authenticatedUserId = await getAuthenticatedUserId(request);
+  if (!authenticatedUserId) {
+    return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401, headers });
+  }
 
+  return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
   try {
-    const authenticatedUserId = await getAuthenticatedUserId(request);
-    if (!authenticatedUserId) {
-      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401, headers });
-    }
-
     const rateLimitResponse = await settingsOperationRateLimiter(request, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
 

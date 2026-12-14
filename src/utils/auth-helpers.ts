@@ -44,11 +44,10 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
         enforceTokenVersion: true,
       });
       if (userId != null) {
-        // App handlers already scope by userId; bypass keeps prod on par with local postgres.
         setDbSecurityContext({
           userId,
           principalType: 'dashboard',
-          bypassRls: true,
+          bypassRls: false,
           skipRateLimit: true,
           ip: getClientIp(req),
           userAgent: req.headers.get('user-agent') || undefined,
@@ -79,7 +78,7 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<number |
           setDbSecurityContext({
             userId: resolved,
             principalType: 'dashboard',
-            bypassRls: true,
+            bypassRls: false,
             skipRateLimit: true,
             ip: getClientIp(req),
             userAgent: req.headers.get('user-agent') || undefined,
@@ -125,26 +124,11 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
 
   if (!Number.isInteger(userId) || userId <= 0) return { ok: false, reason: 'invalid_token' };
 
-  try {
-    const u = await prisma.marketplaceUser.findUnique({
-      where: { id: userId },
-      select: { isSuspended: true, tokenVersion: true },
-    });
-    if (!u) return { ok: false, reason: 'invalid_token' };
-    if (u.isSuspended) return { ok: false, reason: 'suspended' };
-    if (claimedTv !== (u.tokenVersion ?? 0)) return { ok: false, reason: 'invalid_token' };
-  } catch {
-    // If DB check fails, prefer denying rather than allowing expensive access.
-    return { ok: false, reason: 'invalid_token' };
-  }
-
-  // Bind marketplace principal before Buyer membership reads (FORCE RLS under laku_app).
-  // Prefer JWT storefront claim; bypass avoids ALS/GUC flakes on membership lookup.
   const { runWithDbSecurityContext, setDbSecurityContext } = await import('@/lib/db');
   const securityContext = {
     userId,
     principalType: 'marketplace' as const,
-    bypassRls: true,
+    bypassRls: false,
     skipRateLimit: true,
     storefrontDistributorId:
       typeof claimedDistributorId === 'number' && claimedDistributorId > 0
@@ -153,6 +137,22 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     ip: getClientIp(req),
     userAgent: req.headers.get('user-agent') || undefined,
   };
+
+  try {
+    const u = await runWithDbSecurityContext(securityContext, () =>
+      prisma.marketplaceUser.findUnique({
+        where: { id: userId },
+        select: { isSuspended: true, tokenVersion: true },
+      }),
+    );
+    if (!u) return { ok: false, reason: 'invalid_token' };
+    if (u.isSuspended) return { ok: false, reason: 'suspended' };
+    if (claimedTv !== (u.tokenVersion ?? 0)) return { ok: false, reason: 'invalid_token' };
+  } catch {
+    // If DB check fails, prefer denying rather than allowing expensive access.
+    return { ok: false, reason: 'invalid_token' };
+  }
+
   // Active membership only. Do not fall back to the JWT claim — a revoked /
   // pending client must not keep storefront access via an old token claim.
   const distributorId = await runWithDbSecurityContext(securityContext, () =>

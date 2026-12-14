@@ -217,7 +217,7 @@ export async function authenticateSalesAgent(input: {
   }
   const { runAsAuthedDb } = await import('@/lib/db');
   const buyers = await runAsAuthedDb(
-    { userId: distributorUserId, principalType: 'dashboard' },
+    { userId: distributorUserId, principalType: 'sales' },
     () => listAssignedBuyers(agent.id, distributorUserId),
   );
   return {
@@ -264,12 +264,12 @@ export async function getAuthenticatedSalesAgent(req: NextRequest): Promise<Sale
     return { ok: false, reason: 'invalid' };
   }
 
-  // Bind tenant scope early so resolveSalesSession Buyer joins see rows under laku_app.
+  // Bind distributor tenant as sales principal (no RLS bypass).
   if (distributorId) {
     setDbSecurityContext({
       userId: distributorId,
-      principalType: 'dashboard',
-      bypassRls: true,
+      principalType: 'sales',
+      bypassRls: false,
       skipRateLimit: true,
     });
   }
@@ -304,8 +304,8 @@ export async function resolveSalesSession(
   // Sales JWT sub is loginId; RLS tenant scope is the distributor User.id.
   setDbSecurityContext({
     userId: distributorId,
-    principalType: 'dashboard',
-    bypassRls: true,
+    principalType: 'sales',
+    bypassRls: false,
     skipRateLimit: true,
   });
 

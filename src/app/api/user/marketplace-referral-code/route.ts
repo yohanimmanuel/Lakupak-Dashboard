@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { settingsOperationRateLimiter } from '@/utils/rateLimiter';
@@ -11,12 +11,12 @@ const noStore = { 'Cache-Control': 'no-store, no-cache, must-revalidate, private
 
 /** The distributor's own marketplace referral code. */
 export async function GET(req: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const headers = { ...getSecurityHeaders(), ...noStore };
   const userId = await getAuthenticatedUserId(req);
   if (!userId) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401, headers });
   }
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { marketplaceReferralCode: true },
@@ -27,13 +27,13 @@ export async function GET(req: NextRequest) {
 
 /** Sets or clears the code. Clearing it stops new retailers from joining; existing ones keep access. */
 export async function PUT(req: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const headers = { ...getSecurityHeaders(), ...noStore };
   const userId = await getAuthenticatedUserId(req);
   if (!userId) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401, headers });
   }
 
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
   const rateLimitResponse = await settingsOperationRateLimiter(req, userId);
   if (rateLimitResponse) return rateLimitResponse;
 

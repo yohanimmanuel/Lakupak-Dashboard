@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { mergeTourBlobs, type TourProgressBlob } from '@/lib/dashboardTourProgress';
 
 async function getSessionUserId(): Promise<number | null> {
@@ -19,12 +19,12 @@ function parseUserId(session: { user?: { id?: string } } | null): number | null 
 
 /** GET current tour blob from DB (for cross-device merge). */
 export async function GET() {
-  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { dashboardTourState: true },
@@ -37,12 +37,12 @@ export async function GET() {
 
 /** PATCH merge client tours blob into User.dashboardTourState */
 export async function PATCH(request: Request) {
-  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
   let body: unknown;
   try {
     body = await request.json();

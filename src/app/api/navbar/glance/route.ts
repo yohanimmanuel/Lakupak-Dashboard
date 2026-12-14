@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loadNavbarGlance } from '@/lib/navbar/glance';
-import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
+import { setDbSecurityContextFromRequest, runAsAuthedDb } from '@/lib/db';
 
 async function getSessionUserId(): Promise<number | null> {
   const { getServerSession } = await import('next-auth');
@@ -13,13 +13,16 @@ async function getSessionUserId(): Promise<number | null> {
 }
 
 export async function GET(request: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  await setDbSecurityContextFromRequest(request, userId);
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+  await setDbSecurityContextFromRequest(request, userId, {
+    principalType: 'dashboard',
+    bypassRls: false,
+  });
 
   try {
     const glance = await loadNavbarGlance(userId);

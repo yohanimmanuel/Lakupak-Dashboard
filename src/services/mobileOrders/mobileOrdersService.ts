@@ -292,7 +292,7 @@ export async function getMobileMarketplaceOrders(
   const securityContext = {
     userId: tokenUserId,
     principalType: 'marketplace' as const,
-    bypassRls: true,
+    bypassRls: false,
     skipRateLimit: true,
     storefrontDistributorId:
       typeof storefrontDistributorId === 'number' && storefrontDistributorId > 0

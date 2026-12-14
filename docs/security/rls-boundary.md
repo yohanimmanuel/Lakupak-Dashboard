@@ -1,4 +1,4 @@
-# Database RLS boundary (SEC-05)
+# Database RLS boundary (SEC-01–12)
 
 ## Status (phased)
 
@@ -6,12 +6,17 @@
 |-------|--------|
 | App-layer tenancy (`requireDashboardUser`, marketplace membership checks) | **Primary boundary (always)** |
 | Role `laku_app` + least-privilege `GRANT`s | Migration `20261206220000_app_role_force_rls` |
-| `FORCE ROW LEVEL SECURITY` on Order, Product, Buyer, Offer, MarketplacePasswordResetToken, KycResubmitToken | Same migration |
-| Policies using `current_setting('app.user_id')` / `app.principal_type` | Same migration (highest-risk tables) |
-| Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` (same transaction as each query — required for PgBouncer) |
-| Automated proof (distributor + marketplace isolation under `laku_app`) | **Green** via `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
-| Drop open theater policies that OR’d with tenant policies | Migration `20261206230000_drop_theater_rls_policies` (+ LKB `lpad` fix `20261206240000`) |
-| Production `DATABASE_URL` as `laku_app` | **Not flipped yet** — keep privileged URL until staging cutover below |
+| `FORCE ROW LEVEL SECURITY` on Order, Product, Buyer, Offer, tokens, MarketplaceUser, Address, Supplier, variants, OrderItem, Sales* | `20261206220000` + `20261214120000_rls_sec_tenant_policies` |
+| Policies using `current_setting('app.user_id')` / `app.principal_type` / `app.bypass_rls` | Same; sales principal treated like dashboard for distributor rows |
+| Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` (or auto when URL is `laku_app`) |
+| Authenticated path | `runAsAuthedDb` / GraphQL / auth helpers use **`bypassRls: false`** (SEC-01) |
+| Privileged path | `runWithSystemBypassDb` only — see [rls-bypass-classification.md](./rls-bypass-classification.md) (SEC-03) |
+| Missing context under GUC mode | **Fail closed** (throws) — SEC-04/12 |
+| Automated proof | `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
+| Runtime role verify | `GET /api/health` → `dbRole` (SEC-07) |
+| Strict TLS | `DB_SSL_REJECT_UNAUTHORIZED=true` refuses start without CA (SEC-08) |
+| Object-level audit | [object-level-auth-checklist.md](./object-level-auth-checklist.md) (SEC-09) |
+| Production `DATABASE_URL` as `laku_app` | Cut over only after staging smoke below |
 
 Until `DATABASE_URL` uses `laku_app` **and** GUC application is proven under your pooler mode, **do not claim RLS alone is the security boundary**. Superuser connections still bypass RLS.
 
@@ -50,11 +55,12 @@ Local stays on postgres so you always see data. Production uses `laku_app` once 
 1. `npm run test:rls` green on a migrated database.
 2. `ALTER ROLE laku_app LOGIN PASSWORD '…'` (or Supabase dashboard).
 3. Deploy the build that wraps queries with SET LOCAL (see `src/lib/db.ts`) **and** binds principals in:
-   - GraphQL (`runWithDbSecurityContext`; marketplace/sales JWT → `bypassRls` for catalog; dashboard stays GUC-bound)
-   - `getAuthenticatedUserId` / `getAuthenticatedMarketplaceUserId`
-   - Marketplace login/register (post-auth `bypassRls` for Buyer membership writes)
-   - Sales session (dashboard principal = distributor `userId`)
+   - GraphQL (`runWithDbSecurityContext`; authenticated principals with `bypassRls: false`)
+   - `getAuthenticatedUserId` / `getAuthenticatedMarketplaceUserId` (tenant GUC, no bypass)
+   - Marketplace login/register / sales-login (pre-auth `runWithSystemBypassDb` only)
+   - Sales session (`principalType: 'sales'`, distributor `userId`, no bypass)
    - Storefront scope from JWT `distributorId` + `storefrontDistributorId` ALS stash when Buyer lookup is empty
+   - Confirm `/api/health` `dbRole.currentUser` is `laku_app` with `rolsuper=false` and `rolbypassrls=false`
 4. **Preview first**: Vercel Preview `DATABASE_URL` = `laku_app.…` (same **aws-1** pooler host as postgres), `DIRECT_URL` = owner, `DB_APPLY_RLS_GUC=true`. Smoke dashboard login + home metrics + marketplace web login.
 5. Then Production with the same three vars. Keep local `.env` on `postgres.…`.
 6. Instant rollback: Production `DATABASE_URL` → `postgres.…`, `DB_APPLY_RLS_GUC` → `false`, redeploy.

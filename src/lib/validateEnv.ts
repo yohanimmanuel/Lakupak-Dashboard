@@ -101,11 +101,20 @@ export function validateDashboardEnv(options: ValidateDashboardEnvOptions = {}):
   }
 
   const dbUrl = process.env.DATABASE_URL ?? '';
-  if (
+  const wantStrictTls = process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true';
+  const hasSupabaseCa =
+    isNonEmpty(process.env.DB_SSL_CA) || isNonEmpty(process.env.DB_SSL_CA_PATH);
+  if (wantStrictTls && /supabase\.(co|com)/i.test(dbUrl) && !hasSupabaseCa) {
+    const message =
+      '[env] DB_SSL_REJECT_UNAUTHORIZED=true requires DB_SSL_CA or DB_SSL_CA_PATH (or certs/supabase-ca.crt loaded by db.ts).';
+    if (strict) {
+      throw new Error(message);
+    }
+    console.warn(message);
+  } else if (
     isProductionRuntime &&
     /supabase\.(co|com)/i.test(dbUrl) &&
-    !isNonEmpty(process.env.DB_SSL_CA) &&
-    !isNonEmpty(process.env.DB_SSL_CA_PATH)
+    !hasSupabaseCa
   ) {
     console.warn(
       '[env] Supabase DATABASE_URL without DB_SSL_CA / DB_SSL_CA_PATH — TLS encrypts but does not verify the peer. See certs/README.md.',

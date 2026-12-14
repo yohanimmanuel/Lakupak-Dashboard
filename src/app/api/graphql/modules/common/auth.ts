@@ -237,7 +237,7 @@ export async function resolveGraphQLUserFromAccessToken(
     {
       userId: id,
       principalType: 'marketplace',
-      bypassRls: true,
+      bypassRls: false,
       skipRateLimit: true,
       storefrontDistributorId: claimed,
     },

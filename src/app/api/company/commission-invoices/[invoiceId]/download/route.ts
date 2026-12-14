@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { auditAccount } from '@/lib/audit';
@@ -61,17 +61,17 @@ function assertCloudinaryUrl(url: string): boolean {
 }
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ invoiceId: string }> }) {
-  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
-  try {
-    const userId = await getAuthenticatedUserId(req);
-    if (!userId) {
-      return new Response(JSON.stringify({ error: 'Unauthorized. Please log in.' }), {
-        status: 401,
-        headers: { ...headers, 'content-type': 'application/json' },
-      });
-    }
+  const userId = await getAuthenticatedUserId(req);
+  if (!userId) {
+    return new Response(JSON.stringify({ error: 'Unauthorized. Please log in.' }), {
+      status: 401,
+      headers: { ...headers, 'content-type': 'application/json' },
+    });
+  }
 
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+  try {
     const { invoiceId } = await ctx.params;
     if (!invoiceId) {
       return new Response(JSON.stringify({ error: 'Invalid invoiceId' }), {

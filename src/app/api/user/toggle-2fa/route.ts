@@ -1,23 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getSecurityHeaders } from '../../../../utils/auth-security';
 import { settingsOperationRateLimiter } from '../../../../utils/rateLimiter';
 import { getAuthenticatedUserId } from '../../../../utils/auth-helpers';
 import { auditAuth } from '@/lib/audit';
 
 export async function PUT(req: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
-  
+  const authenticatedUserId = await getAuthenticatedUserId(req);
+  if (!authenticatedUserId) {
+    return NextResponse.json(
+      { error: 'Authentication required' },
+      { status: 401, headers }
+    );
+  }
+
+  return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
   try {
-    // Authenticate user (supports both JWT and NextAuth session)
-    const authenticatedUserId = await getAuthenticatedUserId(req);
-    if (!authenticatedUserId) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401, headers }
-      );
-    }
     // Parse and validate request body
     let body;
     try {

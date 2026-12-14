@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { getSecurityHeaders } from '@/utils/auth-security';
 import { buildRawAttachmentUrl } from '@/lib/cloudinary';
@@ -64,14 +64,14 @@ function extFromDocumentUrl(documentUrl: string): 'pdf' | 'docx' {
 }
 
 export async function GET(req: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
-  try {
-    const authenticatedUserId = await getAuthenticatedUserId(req);
-    if (!authenticatedUserId) {
-      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401, headers });
-    }
+  const authenticatedUserId = await getAuthenticatedUserId(req);
+  if (!authenticatedUserId) {
+    return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401, headers });
+  }
 
+  return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
+  try {
     const { searchParams } = new URL(req.url);
     const userId = parsePositiveInt(searchParams.get('userId'));
     if (userId === null) {

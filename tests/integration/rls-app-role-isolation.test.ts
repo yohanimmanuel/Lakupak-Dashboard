@@ -43,7 +43,7 @@ async function withLakuAppRole<T>(
 async function setAppGuc(
   client: Client,
   userId: number,
-  principalType: 'dashboard' | 'marketplace',
+  principalType: 'dashboard' | 'marketplace' | 'sales',
 ) {
   await client.query(`SELECT set_config('app.user_id', $1, true)`, [String(userId)]);
   await client.query(`SELECT set_config('app.principal_type', $1, true)`, [principalType]);
@@ -273,6 +273,153 @@ describe('laku_app RLS isolation (staging proof)', () => {
       await client.query(`SELECT set_config('app.principal_type', 'dashboard', true)`);
       const products = await client.query(`SELECT "productId" FROM "Product"`);
       expect(products.rowCount).toBe(0);
+    });
+  });
+
+  it('sales principal sees own distributor Product/Order rows only', async () => {
+    const distA = await prisma.user.create({
+      data: { email: 'rls-sales-a@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const distB = await prisma.user.create({
+      data: { email: 'rls-sales-b@example.com', password: 'x' },
+      select: { id: true },
+    });
+    await prisma.product.create({
+      data: {
+        productId: 'P-RLS-SALES-A',
+        name: 'Sales A',
+        description: 'A',
+        productType: 'T',
+        brand: 'B',
+        supplier: 'S',
+        status: 'Published',
+        itemCategory: 'Default',
+        images: [],
+        marketplaceStatus: 'Published',
+        userId: distA.id,
+      },
+    });
+    await prisma.product.create({
+      data: {
+        productId: 'P-RLS-SALES-B',
+        name: 'Sales B',
+        description: 'B',
+        productType: 'T',
+        brand: 'B',
+        supplier: 'S',
+        status: 'Published',
+        itemCategory: 'Default',
+        images: [],
+        marketplaceStatus: 'Published',
+        userId: distB.id,
+      },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, distA.id, 'sales');
+      const products = await client.query<{ productId: string }>(
+        `SELECT "productId" FROM "Product" ORDER BY "productId"`,
+      );
+      expect(products.rows.map((r) => r.productId)).toEqual(['P-RLS-SALES-A']);
+    });
+  });
+
+  it('MarketplaceUser and Address are owner-scoped for marketplace principal', async () => {
+    const a = await prisma.marketplaceUser.create({
+      data: {
+        username: 'rls_mp_a',
+        phone: '+620000009901',
+        email: 'rls_mp_a@example.com',
+        name: 'A',
+        storeName: 'A',
+        chosenAddress: 'Addr',
+      },
+      select: { id: true },
+    });
+    const b = await prisma.marketplaceUser.create({
+      data: {
+        username: 'rls_mp_b',
+        phone: '+620000009902',
+        email: 'rls_mp_b@example.com',
+        name: 'B',
+        storeName: 'B',
+        chosenAddress: 'Addr',
+      },
+      select: { id: true },
+    });
+    await prisma.address.create({
+      data: {
+        userId: a.id,
+        fullName: 'A',
+        phone: '+620000009901',
+        address: 'Addr A',
+        label: 'Home',
+      },
+    });
+    await prisma.address.create({
+      data: {
+        userId: b.id,
+        fullName: 'B',
+        phone: '+620000009902',
+        address: 'Addr B',
+        label: 'Home',
+      },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, a.id, 'marketplace');
+      const users = await client.query<{ id: number }>(`SELECT id FROM "MarketplaceUser" ORDER BY id`);
+      expect(users.rows.map((r) => r.id)).toEqual([a.id]);
+      const addrs = await client.query<{ userId: number }>(
+        `SELECT "userId" FROM "Address" ORDER BY "userId"`,
+      );
+      expect(addrs.rows.map((r) => r.userId)).toEqual([a.id]);
+    });
+  });
+
+  it('Supplier rows are tenant-scoped for dashboard principal', async () => {
+    const distA = await prisma.user.create({
+      data: { email: 'rls-sup-a@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const distB = await prisma.user.create({
+      data: { email: 'rls-sup-b@example.com', password: 'x' },
+      select: { id: true },
+    });
+    await prisma.supplier.create({
+      data: {
+        supplierId: 'SUP-RLS-A',
+        name: 'A',
+        contact: 'A',
+        email: 'a@example.com',
+        phone: '1',
+        businessType: 'T',
+        address: 'Addr',
+        status: 'Active',
+        userId: distA.id,
+      },
+    });
+    await prisma.supplier.create({
+      data: {
+        supplierId: 'SUP-RLS-B',
+        name: 'B',
+        contact: 'B',
+        email: 'b@example.com',
+        phone: '2',
+        businessType: 'T',
+        address: 'Addr',
+        status: 'Active',
+        userId: distB.id,
+      },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, distA.id, 'dashboard');
+      const rows = await client.query<{ supplierId: string }>(
+        `SELECT "supplierId" FROM "Supplier" ORDER BY "supplierId"`,
+      );
+      expect(rows.rows.map((r) => r.supplierId)).toEqual(['SUP-RLS-A']);
     });
   });
 });

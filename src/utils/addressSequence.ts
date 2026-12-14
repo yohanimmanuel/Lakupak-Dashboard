@@ -26,11 +26,11 @@ export const resetAddressIdSequence = async () => {
     return;
   }
 
-  await prisma.$executeRawUnsafe(`
+  await prisma.$executeRaw`
     SELECT setval(
       pg_get_serial_sequence('"Address"', 'id'),
       COALESCE((SELECT MAX("id") FROM "Address"), 0),
       true
-    );
-  `);
+    )
+  `;
 };

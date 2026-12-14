@@ -60,6 +60,11 @@ export function getRlsTxOptions(overrides?: RlsTxOptions): {
   };
 }
 
+/** True when DATABASE_URL login role looks like laku_app. */
+export function isLakuAppDatabaseUrl(url = process.env.DATABASE_URL || ''): boolean {
+  return /\/\/([^:@/]*laku_app[^:@/]*)[:@]/i.test(url);
+}
+
 /**
  * Bind app.* GUCs whenever the runtime role is subject to RLS.
  * Prefer explicit DB_APPLY_RLS_GUC=true; also auto-enable for laku_app URLs so
@@ -68,8 +73,32 @@ export function getRlsTxOptions(overrides?: RlsTxOptions): {
 export function isRlsGucEnabled(): boolean {
   if (process.env.DB_APPLY_RLS_GUC === 'true') return true;
   if (process.env.DB_APPLY_RLS_GUC === 'false') return false;
-  const url = process.env.DATABASE_URL || '';
-  return /\/\/([^:@/]*laku_app[^:@/]*)[:@]/i.test(url);
+  return isLakuAppDatabaseUrl();
+}
+
+/**
+ * SEC-12: refuse contradictory RLS env (flag off on laku_app in prod; flag on without role hint in prod).
+ * Safe to call at module load.
+ */
+export function assertRlsConfigConsistency(): void {
+  if ((globalThis as { __lakuRlsConfigChecked?: boolean }).__lakuRlsConfigChecked) return;
+  (globalThis as { __lakuRlsConfigChecked?: boolean }).__lakuRlsConfigChecked = true;
+
+  const flag = process.env.DB_APPLY_RLS_GUC;
+  const onLakuApp = isLakuAppDatabaseUrl();
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (isProd && onLakuApp && flag === 'false') {
+    throw new Error(
+      '[RLS] DATABASE_URL uses laku_app but DB_APPLY_RLS_GUC=false — tenant GUCs would never bind. Set DB_APPLY_RLS_GUC=true or use a privileged URL for rollback.',
+    );
+  }
+
+  if (isProd && flag === 'true' && !onLakuApp) {
+    console.warn(
+      '[RLS] DB_APPLY_RLS_GUC=true but DATABASE_URL does not look like laku_app. GUC binding runs; ensure the live role is not BYPASSRLS/SUPERUSER (/api/health).',
+    );
+  }
 }
 
 export function shouldBindRlsGuc(context: DbSecurityContext | undefined): boolean {
@@ -177,12 +206,12 @@ export async function runWithOptionalRlsTransaction<T>(
     return query(args);
   }
 
-  // Prod: unscoped queries under FORCE RLS look like "no data" / create failures.
+  // SEC-04/12: never run unscoped under GUC mode (health/auth/jobs must pass explicit context).
   if (!context) {
     console.error(
       `[RLS] ${model || 'unknown'}.${operation} ran without DbSecurityContext under RLS GUC mode`,
     );
-    return query(args);
+    throw new Error('Database security context missing');
   }
 
   const existingTx = rlsTxClient.getStore();

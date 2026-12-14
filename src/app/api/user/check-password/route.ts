@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runAsAuthedDb } from '@/lib/db';
 import { 
   getSecurityHeaders 
 } from '../../../../utils/auth-security';
@@ -9,19 +9,17 @@ import { settingsOperationRateLimiter } from '@/utils/rateLimiter';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const headers = getSecurityHeaders();
-  
-  try {
-    // Authenticate user (supports both JWT and NextAuth session)
-    const authenticatedUserId = await getAuthenticatedUserId(req);
-    if (!authenticatedUserId) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401, headers }
-      );
-    }
+  const authenticatedUserId = await getAuthenticatedUserId(req);
+  if (!authenticatedUserId) {
+    return NextResponse.json(
+      { error: 'Authentication required' },
+      { status: 401, headers }
+    );
+  }
 
+  return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, async () => {
+  try {
     const rateLimitResponse = await settingsOperationRateLimiter(req, authenticatedUserId);
     if (rateLimitResponse) return rateLimitResponse;
     

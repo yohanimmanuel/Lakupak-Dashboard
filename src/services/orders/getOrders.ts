@@ -37,7 +37,7 @@ export async function getOrdersHandler(request: NextRequest) {
       {
         userId: actor.userId,
         principalType: actor.kind === 'marketplace' ? 'marketplace' : 'dashboard',
-        bypassRls: true,
+        bypassRls: false,
         skipRateLimit: true,
       },
       () => getOrdersHandlerWithActor(request, actor, headers),
