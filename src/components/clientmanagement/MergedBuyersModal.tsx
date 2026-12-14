@@ -52,21 +52,21 @@ export default function MergedBuyersModal({ onClose, onUnmerged }: { onClose: ()
         {error && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {loading ? <p className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="h-4 w-4 animate-spin" /> Loading merged buyers…</p>
           : rows.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No merged buyers yet.</p>
-          : <table className="w-full min-w-[650px] text-left text-sm">
-            <thead className="bg-gray-100 text-xs uppercase text-gray-600"><tr>
-              <th className="p-3">Merged buyer</th><th className="p-3">Surviving Buyer ID</th><th className="p-3">Original buyer</th><th className="p-3">Merged date</th><th className="p-3 text-right">Action</th>
+          : <div className="overflow-x-auto rounded-lg"><table className="min-w-full whitespace-nowrap text-left text-xs">
+            <thead className="whitespace-nowrap bg-gray-100 text-gray-500"><tr>
+              <th className="px-4 py-3 font-medium uppercase">Merged buyer</th><th className="p-3">Surviving Buyer ID</th><th className="p-3">Original buyer</th><th className="p-3">Merged date</th><th className="px-4 py-3 text-center font-medium uppercase">Action</th>
             </tr></thead>
-            <tbody>{rows.map(row => <tr key={row.id} className="border-b border-[#e6e6e6]">
-              <td className="p-3 font-medium text-gray-900">{row.incoming.name || row.existing.name || '—'}</td>
-              <td className="p-3 text-gray-700">{row.existingClientId}</td>
+            <tbody className="bg-white">{rows.map(row => <tr key={row.id} className="border-b border-[#e6e6e6] transition-colors hover:bg-gray-50">
+              <td className="px-4 py-3 font-semibold text-[#0a61d7]">{row.incoming.name || row.existing.name || '—'}</td>
+              <td className="px-4 py-3 text-gray-900">{row.existingClientId}</td>
               <td className="p-3 text-gray-700">{row.existing.name || '—'}</td>
-              <td className="p-3 text-gray-600">{new Date(row.createdAt).toLocaleDateString()}</td>
-              <td className="p-3 text-right"><button type="button" disabled={Boolean(busyId)} onClick={() => void unmerge(row)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50">
+              <td className="px-4 py-3 text-gray-600">{new Date(row.createdAt).toLocaleDateString()}</td>
+              <td className="px-4 py-3 text-center"><button type="button" disabled={Boolean(busyId)} onClick={() => void unmerge(row)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg p-2 text-[#0a61d7] transition-colors hover:bg-blue-50 disabled:opacity-50">
                 {busyId === row.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} Unmerge
               </button></td>
             </tr>)}</tbody>
-          </table>}
+          </table></div>}
       </div>
       <footer className="flex shrink-0 justify-end border-t border-[#e6e6e6] bg-white p-4">
         <button type="button" onClick={onClose} disabled={Boolean(busyId)} className="rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50">Close</button>
