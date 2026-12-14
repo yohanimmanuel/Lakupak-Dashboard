@@ -91,7 +91,7 @@ export default function InventoryWidget({ products }: InventoryWidgetProps) {
       {urgent ? (
         <div className="rounded-lg border border-[#e6e6e6] bg-white p-3">
           <p className="text-[11px] font-semibold text-gray-500">{t('lowStockLabel')}</p>
-          <p className="mt-1 truncate text-sm font-semibold text-black">{urgent.product.productName}</p>
+          <p className="mt-1 truncate text-sm font-semibold text-black">{urgent.product.name}</p>
           <p className="mt-1 text-xs text-gray-500">{t('stock')}: {urgent.totalStock.toLocaleString()} · {t('threshold')}: {urgent.lowStockThreshold.toLocaleString()}</p>
           <Link href="/products/list" className="mt-2 inline-flex text-xs font-semibold text-[#0a61d7]">{t('manageProducts')}</Link>
         </div>
