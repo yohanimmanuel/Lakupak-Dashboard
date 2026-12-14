@@ -1164,8 +1164,8 @@ const supplierInsights = useMemo(() => {
             </button>
           </header>
 
-          <div className="grid min-w-0 grid-cols-1 items-start gap-3 @6xl/main:grid-cols-12">
-            <main className="min-w-0 space-y-3 @6xl/main:col-span-9">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 @6xl/main:h-[calc(100dvh-12rem)] @6xl/main:min-h-0 @6xl/main:grid-cols-12">
+            <main className="min-w-0 space-y-3 @6xl/main:col-span-9 @6xl/main:h-full @6xl/main:min-h-0 @6xl/main:overflow-y-auto @6xl/main:overscroll-contain @6xl/main:pr-1">
               {statCards.length > 0 && (
                 <section className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4" aria-label="Business overview">
                   {statCards.map((card) => (
@@ -1187,7 +1187,7 @@ const supplierInsights = useMemo(() => {
                 ))}
               </section>
             </main>
-            <aside className="min-w-0 space-y-3 @6xl/main:col-span-3" aria-label="Business alerts and intelligence">
+            <aside className="min-w-0 space-y-3 @6xl/main:sticky @6xl/main:top-0 @6xl/main:col-span-3 @6xl/main:max-h-full @6xl/main:overflow-y-auto @6xl/main:overscroll-contain" aria-label="Business alerts and intelligence">
               {sidebarWidgetIds.map((id) => renderDashboardPanel(id, true))}
             </aside>
           </div>
