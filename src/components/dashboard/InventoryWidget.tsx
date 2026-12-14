@@ -67,16 +67,21 @@ export default function InventoryWidget({ products }: InventoryWidgetProps) {
 
   const urgent = lowStockPreview[0];
   return (
-    <p className="text-xs leading-5 text-gray-600">
-      {lowStockItems.length === 0
-        ? `${totalProducts.toLocaleString()} ${t('totalProducts').toLowerCase()} monitored. ${t('emptyTitle')}. ${t('emptyHint')}`
-        : (
-          <>
-            <span className="text-base font-semibold text-black">{lowStockItems.length.toLocaleString()}</span>{' '}
-            {t('lowStock').toLowerCase()} · <span className="font-semibold">{criticalLowStockItems.length.toLocaleString()}</span>{' '}
-            {t('critical').toLowerCase()}. {urgent ? `${urgent.product.name}: ${t('stock')} ${urgent.totalStock.toLocaleString()}, ${t('threshold')} ${urgent.lowStockThreshold.toLocaleString()}.` : ''}
-          </>
-        )}
-    </p>
+    <div className="min-w-0 space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-2xl font-semibold text-black">{lowStockItems.length.toLocaleString()}</p>
+          <p className="text-xs text-gray-500">{t('lowStock')}</p>
+        </div>
+        <div>
+          <p className="text-2xl font-semibold text-red-600">{criticalLowStockItems.length.toLocaleString()}</p>
+          <p className="text-xs text-gray-500">{t('critical')}</p>
+        </div>
+      </div>
+      <div className="border-t border-[#e6e6e6] pt-2">
+        <p className="text-xs text-gray-500">{t('totalProducts')}: <span className="font-semibold text-black">{totalProducts.toLocaleString()}</span></p>
+        {urgent && <p className="mt-1 truncate text-xs text-gray-600">{urgent.product.name} · {t('stock')}: {urgent.totalStock.toLocaleString()}</p>}
+      </div>
+    </div>
   );
 }
