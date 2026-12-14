@@ -122,41 +122,26 @@ export default function SalesConversionEngineWidget({
   // Keep the detailed filters and cards on the non-embedded Sales view.
   if (embedded) {
     const top = insights.opportunities[0];
-    const followUps = insights.opportunities.length;
     const highPriority = insights.opportunities.filter(
       (item) => getOpportunityUrgencyLevel(item.score) === 'high',
     ).length;
     return (
-      <div className="min-w-0 space-y-3">
-        <p className="text-xs leading-5 text-gray-500">{t('description')}</p>
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className="text-2xl font-bold text-black">{followUps.toLocaleString()}</span>
-          <span className="text-sm font-semibold text-gray-700">{t('recommendedActions')}</span>
-          <span className="text-xs text-gray-500">
-            · {insights.openOpportunities.toLocaleString()} {t('openOpportunities').toLowerCase()}
-            · {insights.overdueBuyers.toLocaleString()} {t('overdueBuyers').toLowerCase()}
-          </span>
-        </div>
-        {highPriority > 0 && (
-          <p className="text-xs font-medium text-[#0a61d7]">
-            {highPriority.toLocaleString()} {t('urgency.high').toLowerCase()}
-          </p>
-        )}
+      <div className="min-w-0 space-y-2">
+        <p className="text-sm leading-5 text-gray-700">
+          <strong className="text-xl text-black">{insights.openOpportunities.toLocaleString()}</strong>{' '}
+          {t('openOpportunities').toLowerCase()}
+          {highPriority > 0 && <span className="text-gray-500"> · {highPriority} {t('urgency.high').toLowerCase()}</span>}
+        </p>
         {top ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e6e6e6] bg-white p-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold text-gray-500">{t('recommendedActions')}</p>
-              <p className="mt-1 truncate text-sm font-semibold text-black">{top.title || t('salesTaskDetail')}</p>
-              <p className="mt-1 line-clamp-2 text-xs text-gray-600">{reasonFor(top)}</p>
-              {detailFor(top) && <p className="mt-1 truncate text-xs text-gray-500">{detailFor(top)}</p>}
-            </div>
-            <Link href={actionHref(top)} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#0a61d7] hover:text-[#084ba6]">
+          <div className="border-t border-[#e6e6e6] pt-2">
+            <p className="text-xs text-gray-500">{t('recommendedActions')}</p>
+            <p className="mt-1 text-sm font-semibold text-black">{top.title || t('salesTaskDetail')}</p>
+            <p className="mt-1 line-clamp-2 text-xs text-gray-600">{reasonFor(top)}</p>
+            <Link href={actionHref(top)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0a61d7]">
               {t(`actions.${top.kind}`)} <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-        ) : (
-          <p className="text-xs text-gray-500">{t('emptyHint')}</p>
-        )}
+        ) : <p className="text-xs text-gray-500">{t('emptyHint')}</p>}
       </div>
     );
   }
