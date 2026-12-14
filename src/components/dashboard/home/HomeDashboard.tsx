@@ -15,10 +15,8 @@ import {
 } from 'lucide-react';
 import { useUserStore } from '@/store/userStore';
 import {
-  AnalyticsMetricCard,
   calculateRevenueData,
   calculateTopProducts,
-  formatCurrency,
 } from '@/components/analyticsperformance/FinancialAnalytics';
 import { calculateSalesMetrics } from '@/components/analyticsperformance/CustomerSalesAnalytics';
 import { getDefaultCurrency, formatCompactCurrency } from '@/utils/currencyUtils';
@@ -809,7 +807,7 @@ const supplierInsights = useMemo(() => {
       {
         id: 'orderVolume',
         title: t('stats.orderVolume'),
-        value: formatCurrency(orderVolume, userCurrency),
+        value: formatCompactCurrency(orderVolume, userCurrency),
         change: orderGrowth.orderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.orderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.orderVolumePrevious, userCurrency),
@@ -839,7 +837,7 @@ const supplierInsights = useMemo(() => {
       {
         id: 'averageOrderVolume',
         title: t('stats.averageOrderVolume'),
-        value: formatCurrency(averageOrderVolume, userCurrency),
+        value: formatCompactCurrency(averageOrderVolume, userCurrency),
         change: orderGrowth.averageOrderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.averageOrderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.averageOrderVolumePrevious, userCurrency),
@@ -999,81 +997,37 @@ const supplierInsights = useMemo(() => {
   const getWidgetMeta = (widgetId: WidgetId) =>
     WIDGET_LIBRARY.find((widget) => widget.id === widgetId);
 
-  // The library controls visibility; layout is curated and no longer draggable.
-  const activeWidgets: WidgetId[] = WIDGET_LIBRARY.map((widget) => widget.id).filter((id) => widgetOrder.includes(id));
-  const widgetColumnSpan = (id: WidgetId): string => {
-    switch (id) {
-      case 'conversion':
-      case 'opportunities':
-        return '@4xl/main:col-span-6';
-      case 'orders':
-        return '@4xl/main:col-span-12 @6xl/main:col-span-7';
-      case 'products':
-        return '@4xl/main:col-span-12 @6xl/main:col-span-5';
-      case 'buyers':
-      case 'suppliers':
-      case 'analytics':
-        return '@4xl/main:col-span-12';
-      default:
-        return '@4xl/main:col-span-6';
-    }
-  };
+  // Fixed Nexus-inspired composition. The library controls visibility, not position.
+  const visibleWidgets = new Set(widgetOrder);
+  const sidebarWidgetIds: WidgetId[] = ['inventory', 'conversion', 'opportunities', 'sales', 'salesJobs'];
+  const mainWidgetIds: WidgetId[] = ['orders', 'products', 'buyers', 'suppliers', 'analytics'];
 
-  const renderedWidgets: React.ReactNode =
-    activeWidgets.length === 0
-      ? (
-          <div className="col-span-1 @4xl/main:col-span-12 flex min-h-[320px] flex-col items-center justify-center rounded-lg bg-white text-center">
-            <Settings2 className="mb-3 h-8 w-8 text-[#0a61d7]" />
-            <p className="text-sm font-semibold text-black">
-              {t('noWidgetsSelected')}
-            </p>
-            <p className="text-xs text-gray-500">
-              {t('noWidgetsSelectedHint')}
-            </p>
+  const renderDashboardPanel = (id: WidgetId, compact = false) => {
+    const meta = WIDGET_LIBRARY.find((widget) => widget.id === id);
+    if (!meta || !visibleWidgets.has(id)) return null;
+    const { content, action } = renderWidget(id);
+    const Icon = meta.icon;
+    return (
+      <article key={id} data-widget-id={id} className="@container min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#e6e6e6] px-3 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
+              <Icon className="h-4 w-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-black">{widgetName(id)}</h2>
+            {(id === 'conversion' || id === 'opportunities') && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#f7faff] px-2 py-0.5 text-[11px] font-semibold text-[#0a61d7]">
+                <Sparkles className="h-3 w-3" />{widgetText(id, 'aiAnalysis')}
+              </span>
+            )}
           </div>
-        )
-      : activeWidgets.map((id) => {
-          const meta = getWidgetMeta(id);
-          if (!meta) {
-            return null;
-          }
-          const { content, action } = renderWidget(id);
-          const Icon = meta.icon;
-          return (
-            <div
-              key={id}
-              data-widget-id={id}
-              className={`${widgetColumnSpan(id)} min-w-0 rounded-lg ${['orders', 'products', 'buyers', 'suppliers'].includes(id) ? 'min-h-[320px]' : ''}`}
-            >
-              <article className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
-                <div className="flex min-w-0 items-center justify-between gap-3 border-b border-[#e6e6e6] px-4 py-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-semibold leading-none text-black">
-                          {widgetName(id)}
-                        </h2>
-                        {id === 'opportunities' || id === 'conversion' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#f7faff] px-2 py-0.5 text-[11px] font-semibold leading-none text-[#0a61d7]">
-                            <Sparkles className="h-3 w-3" />
-                            {widgetText(id, 'aiAnalysis')}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                  {action ? (
-                    <div className="flex shrink-0 items-center">{action}</div>
-                  ) : null}
-                </div>
-                <div className="min-w-0 flex-1 overflow-hidden p-3 @4xl/main:p-4">{content}</div>
-              </article>
-            </div>
-          );
-        });
+          {!compact && action}
+        </div>
+        <div className={compact ? 'min-w-0 p-3' : 'min-w-0 p-4'}>{content}</div>
+        {compact && action && <div className="border-t border-[#e6e6e6] px-3 py-2">{action}</div>}
+      </article>
+    );
+  };
 
   if (loading || !hasHydratedLayout) {
     return <SkeletonHomePage />;
@@ -1139,9 +1093,6 @@ const supplierInsights = useMemo(() => {
                 return (
                   <div
                     key={widget.id}
-                    draggable
-                    
-                    
                     className={`group flex min-w-[22rem] max-w-[22rem] flex-col justify-between rounded-lg border border-[#e6e6e6] bg-white p-4 transition hover:border-[#0a61d7] ${
                       isActive ? 'opacity-95' : ''
                     }`}
@@ -1205,33 +1156,33 @@ const supplierInsights = useMemo(() => {
             </button>
           </header>
 
-          {statCards.length > 0 && (
-            <section className="grid grid-cols-1 gap-3 @3xl/main:grid-cols-2 @5xl/main:grid-cols-4">
-              {statCards.map((card) => (
-                <AnalyticsMetricCard
-                  key={card.id}
-                  title={card.title}
-                  value={card.value}
-                  change={card.change}
-                  currentValue={card.currentValue}
-                  previousValue={card.previousValue}
-                  icon={card.icon}
-                  color={card.color}
-                  comparisonLabel={tCommon('vsLastMonth')}
-                  naLabel={tCommon('notAvailable')}
-                  thisMonthLabel={tCommon('thisMonth')}
-                  lastMonthLabel={tCommon('vsLastMonth')}
-                  vsLabel={tCommon('monthComparisonVs')}
-                />
-              ))}
-            </section>
-          )}
-
-          <section
-            className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-12"
-          >
-            {renderedWidgets}
-          </section>
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 @6xl/main:grid-cols-12">
+            <main className="min-w-0 space-y-3 @6xl/main:col-span-9">
+              {statCards.length > 0 && (
+                <section className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4" aria-label="Business overview">
+                  {statCards.map((card) => (
+                    <div key={card.id} className="min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-3" title={`${card.title}: ${card.value}`}>
+                      <p className="truncate text-[11px] font-medium uppercase tracking-wide text-gray-500">{card.title}</p>
+                      <p className="mt-1 truncate text-xl font-semibold text-black" title={card.value}>{card.value}</p>
+                      <p className="mt-2 truncate text-[11px] text-gray-500">
+                        {card.currentValue} / {card.previousValue} · {tCommon('vsLastMonth')}
+                      </p>
+                    </div>
+                  ))}
+                </section>
+              )}
+              <section className="grid min-w-0 grid-cols-1 items-start gap-3 @4xl/main:grid-cols-12">
+                {mainWidgetIds.map((id) => (
+                  <div key={id} className={`min-w-0 ${id === 'orders' ? '@4xl/main:col-span-7' : id === 'products' ? '@4xl/main:col-span-5' : '@4xl/main:col-span-12'}`}>
+                    {renderDashboardPanel(id)}
+                  </div>
+                ))}
+              </section>
+            </main>
+            <aside className="min-w-0 space-y-3 @6xl/main:col-span-3" aria-label="Business alerts and intelligence">
+              {sidebarWidgetIds.map((id) => renderDashboardPanel(id, true))}
+            </aside>
+          </div>
         </div>
       </div>
     </>
