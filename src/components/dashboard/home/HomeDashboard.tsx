@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useUserStore } from '@/store/userStore';
 import {
+  AnalyticsMetricCard,
   calculateRevenueData,
   calculateTopProducts,
 } from '@/components/analyticsperformance/FinancialAnalytics';
@@ -1019,7 +1020,7 @@ const supplierInsights = useMemo(() => {
       <article key={id} data-widget-id={id} className="@container min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#e6e6e6] px-3 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${id === 'inventory' ? 'bg-red-50 text-red-600' : 'bg-[#f7faff] text-[#0a61d7]'}`}>
               <Icon className="h-4 w-4" />
             </span>
             <h2 className="text-sm font-semibold text-black">{widgetName(id)}</h2>
@@ -1164,18 +1165,26 @@ const supplierInsights = useMemo(() => {
             </button>
           </header>
 
-          <div className="grid min-w-0 grid-cols-1 items-start gap-3 @6xl/main:h-[calc(100dvh-12rem)] @6xl/main:min-h-0 @6xl/main:grid-cols-12">
-            <main className="min-w-0 space-y-3 @6xl/main:col-span-9 @6xl/main:h-full @6xl/main:min-h-0 @6xl/main:overflow-y-auto @6xl/main:overscroll-contain @6xl/main:pr-1">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 @6xl/main:grid-cols-12">
+            <main className="min-w-0 space-y-3 @6xl/main:col-span-9">
               {statCards.length > 0 && (
                 <section className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4" aria-label="Business overview">
                   {statCards.map((card) => (
-                    <div key={card.id} className="min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-3" title={`${card.title}: ${card.value}`}>
-                      <p className="truncate text-[11px] font-medium uppercase tracking-wide text-gray-500">{card.title}</p>
-                      <p className="mt-1 truncate text-xl font-semibold text-black" title={card.value}>{card.value}</p>
-                      <p className="mt-2 truncate text-[11px] text-gray-500">
-                        {card.currentValue} / {card.previousValue} · {tCommon('vsLastMonth')}
-                      </p>
-                    </div>
+                    <AnalyticsMetricCard
+                      key={card.id}
+                      title={card.title}
+                      value={card.value}
+                      change={card.change}
+                      currentValue={card.currentValue}
+                      previousValue={card.previousValue}
+                      icon={card.icon}
+                      color={card.color}
+                      comparisonLabel={tCommon('vsLastMonth')}
+                      naLabel={tCommon('notAvailable')}
+                      thisMonthLabel={tCommon('thisMonth')}
+                      lastMonthLabel={tCommon('vsLastMonth')}
+                      vsLabel={tCommon('monthComparisonVs')}
+                    />
                   ))}
                 </section>
               )}
@@ -1187,7 +1196,7 @@ const supplierInsights = useMemo(() => {
                 ))}
               </section>
             </main>
-            <aside className="min-w-0 space-y-3 @6xl/main:sticky @6xl/main:top-0 @6xl/main:col-span-3 @6xl/main:max-h-full @6xl/main:overflow-y-auto @6xl/main:overscroll-contain" aria-label="Business alerts and intelligence">
+            <aside className="min-w-0 space-y-3 @6xl/main:col-span-3" aria-label="Business alerts and intelligence">
               {sidebarWidgetIds.map((id) => renderDashboardPanel(id, true))}
             </aside>
           </div>
