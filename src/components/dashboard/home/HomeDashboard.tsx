@@ -1196,7 +1196,7 @@ const supplierInsights = useMemo(() => {
                 ))}
               </section>
             </main>
-            <aside className="min-w-0 space-y-3 @6xl/main:sticky @6xl/main:top-4 @6xl/main:col-span-3 @6xl/main:self-start @6xl/main:max-h-[calc(100dvh-2rem)] @6xl/main:overflow-y-auto @6xl/main:[scrollbar-width:none] @6xl/main:[&::-webkit-scrollbar]:hidden" aria-label="Business alerts and intelligence">
+            <aside className="min-w-0 space-y-3 @6xl/main:sticky @6xl/main:top-4 @6xl/main:col-span-3 @6xl/main:self-start @6xl/main:max-h-[calc(100dvh-2rem)] @6xl/main:overflow-y-auto @6xl/main:[scrollbar-width:none] @6xl/main:[-ms-overflow-style:none] @6xl/main:[&::-webkit-scrollbar]:hidden" aria-label="Business alerts and intelligence">
               {sidebarWidgetIds.map((id) => renderDashboardPanel(id, true))}
             </aside>
           </div>
