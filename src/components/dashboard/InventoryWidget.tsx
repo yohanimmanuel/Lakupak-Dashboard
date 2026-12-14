@@ -67,12 +67,12 @@ export default function InventoryWidget({ products }: InventoryWidgetProps) {
 
   const urgent = lowStockPreview[0];
   return (
-    <p className="text-xs leading-5 text-white">
+    <p className="text-xs leading-5 text-gray-600">
       {lowStockItems.length === 0
         ? `${totalProducts.toLocaleString()} ${t('totalProducts').toLowerCase()} monitored. ${t('emptyTitle')}. ${t('emptyHint')}`
         : (
           <>
-            <span className="text-base font-semibold">{lowStockItems.length.toLocaleString()}</span>{' '}
+            <span className="text-base font-semibold text-black">{lowStockItems.length.toLocaleString()}</span>{' '}
             {t('lowStock').toLowerCase()} · <span className="font-semibold">{criticalLowStockItems.length.toLocaleString()}</span>{' '}
             {t('critical').toLowerCase()}. {urgent ? `${urgent.product.name}: ${t('stock')} ${urgent.totalStock.toLocaleString()}, ${t('threshold')} ${urgent.lowStockThreshold.toLocaleString()}.` : ''}
           </>
