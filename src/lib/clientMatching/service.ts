@@ -192,7 +192,7 @@ function buyerMatchSide(buyer: { storeName: string; owner: string; phone: string
 }
 
 /** Prospects that look like another buyer and are not already in the open review queue. */
-export async function findPossibleBuyerMatches(distributorId: number): Promise<ReviewBuyerMatch[]> {
+export async function findPossibleBuyerMatches(distributorId: number, minimumScore = POSSIBLE_MATCH_SCORE): Promise<ReviewBuyerMatch[]> {
   const known = await prisma.clientMatchCandidate.findMany({
     where: { distributorId },
     select: { existingClientId: true, provisionalClientId: true, status: true },
@@ -229,7 +229,7 @@ export async function findPossibleBuyerMatches(distributorId: number): Promise<R
         existingStoreName: other.storeName,
         existingOwnerName: other.owner,
       });
-      if (result.score < POSSIBLE_MATCH_SCORE) continue;
+      if (result.score < minimumScore) continue;
       if (!best || result.score > best.result.score) best = { buyer: other, result };
     }
     if (!best) continue;
@@ -330,7 +330,7 @@ export async function pruneOrphanClientMatches(distributorId: number): Promise<n
   return deleted.count;
 }
 
-/** Open review rows, plus possible matches still pending or above 50 confidence. */
+/** Navbar counter includes any positive matching signal, even below the automatic review threshold. */
 export async function countBuyerMatchesForReview(distributorId: number): Promise<number> {
   await pruneOrphanClientMatches(distributorId);
   const open = await prisma.clientMatchCandidate.count({
@@ -339,7 +339,7 @@ export async function countBuyerMatchesForReview(distributorId: number): Promise
       status: { in: [...REVIEW_OPEN_STATUSES] },
     },
   });
-  const possible = await findPossibleBuyerMatches(distributorId);
+  const possible = await findPossibleBuyerMatches(distributorId, 1);
   return open + possible.length;
 }
 

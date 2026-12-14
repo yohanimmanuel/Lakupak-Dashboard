@@ -643,7 +643,7 @@ const Navbar = () => {
           aria-expanded={showReviewDropdown}
         >
           <ClipboardCheck className="w-5 h-5" />
-          {false && (
+          {(glance?.clientMatches ?? 0) > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f97316] px-0.5 text-[9px] font-semibold text-white">
               {(() => {
                 // AI sales jobs and draft automations are paused from this queue.
@@ -658,9 +658,19 @@ const Navbar = () => {
             <div className="font-semibold text-sm text-gray-800">{tNavbar('reviewQueue')}</div>
             <p className="mt-0.5 text-[11px] text-gray-500">{tNavbar('reviewQueueHint')}</p>
           </div>
-          <p className="px-3 py-4 text-xs text-gray-500">
-            Buyer matching is now available by selecting two buyers in Clients.
-          </p>
+          <Link
+            href="/clients/buyers"
+            onClick={() => setShowReviewDropdown(false)}
+            className="flex items-center justify-between gap-3 px-3 py-3 text-sm text-gray-800 hover:bg-gray-50"
+          >
+            <span>
+              <span className="block font-medium">Possible buyer matches</span>
+              <span className="block text-xs text-gray-500">Select two buyers to compare and merge.</span>
+            </span>
+            <span className="rounded-full bg-[#eef4fc] px-2 py-1 text-xs font-semibold text-[#0a61d7]">
+              {glance?.clientMatches ?? 0}
+            </span>
+          </Link>
         </DropdownPortal>
 
         {/* Connected apps hidden
