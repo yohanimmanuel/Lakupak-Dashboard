@@ -35,6 +35,8 @@ import { automationsTypeDefs, automationsResolvers } from './modules/automations
 import {
   resolveGraphQLUserFromAccessToken,
   resolveDashboardGraphQLUser,
+  getGraphqlPreAuthUser,
+  runWithGraphqlPreAuthUser,
   type GraphQLAuthContext,
 } from './modules/common/auth';
 import {
@@ -112,6 +114,12 @@ const server = new ApolloServer({
 
 const apolloHandler = startServerAndCreateNextHandler<NextRequest>(server, {
   context: async (req: NextRequest): Promise<GraphQLAuthContext> => {
+    // Prefer principal already validated in the route wrapper (buyer/sales RLS-safe).
+    const preAuth = getGraphqlPreAuthUser();
+    if (preAuth !== undefined) {
+      return { user: preAuth };
+    }
+
     try {
       const authHeader = req.headers.get('authorization');
       if (authHeader?.startsWith('Bearer ')) {
@@ -498,6 +506,8 @@ async function handler(request: NextRequest) {
     const operation = isPost ? extractGraphQLOperation(parsedBody) : null;
     let rlsContextForRequest: Awaited<ReturnType<typeof buildDbSecurityContextFromRequest>> | null =
       null;
+    /** Same principal as RLS — reused by Apollo context so buyer JWT is not re-resolved under a wrong GUC. */
+    let graphqlPreAuth: GraphQLAuthContext['user'] = null;
     
     if (operation) {
       const { query } = operation;
@@ -521,13 +531,26 @@ async function handler(request: NextRequest) {
         rlsUserId = marketplaceAuth.userId;
         rlsPrincipal = 'marketplace';
         storefrontDistributorId = marketplaceAuth.distributorId;
+        graphqlPreAuth = {
+          id: marketplaceAuth.userId,
+          type: 'marketplace',
+          distributorId: marketplaceAuth.distributorId,
+        };
       } else if (salesAuth?.ok) {
         rlsUserId = salesAuth.session.distributorId;
         rlsPrincipal = 'sales';
         storefrontDistributorId = salesAuth.session.distributorId;
+        graphqlPreAuth = {
+          id: salesAuth.session.loginId,
+          type: 'sales',
+          distributorId: salesAuth.session.distributorId,
+          salesAgentId: salesAuth.session.salesAgentId,
+          buyerId: salesAuth.session.buyerId,
+        };
       } else if (dashboardUserId) {
         rlsUserId = dashboardUserId;
         rlsPrincipal = 'dashboard';
+        graphqlPreAuth = { id: dashboardUserId, type: 'dashboard' };
       } else {
         rlsUserId = null;
         rlsPrincipal = 'dashboard';
@@ -812,7 +835,9 @@ async function handler(request: NextRequest) {
         ? createApolloRequest(request, parsedBody)
         : new NextRequest(request.url, { method: 'POST', headers: request.headers, body: '' })
       : request;
-    const handleApollo = () => apolloHandler(requestForApollo);
+
+    const handleApollo = () =>
+      runWithGraphqlPreAuthUser(graphqlPreAuth, () => apolloHandler(requestForApollo));
     // Keep ALS alive through Apollo resolvers / Prisma (enterWith alone can drop on Vercel).
     if (rlsContextForRequest) {
       return await runWithDbSecurityContext(rlsContextForRequest, handleApollo);

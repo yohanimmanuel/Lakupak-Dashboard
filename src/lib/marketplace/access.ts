@@ -291,10 +291,15 @@ export async function activeStorefrontDistributorId(
       row?.userId === claimedDistributorId &&
       isActiveStatus(row.status)
     ) {
-      const distributor = await prisma.user.findUnique({
-        where: { id: claimedDistributorId },
-        select: { id: true, isSuspended: true, accountStatus: true },
-      });
+      // Marketplace principal cannot read User rows (tenant = marketplace id).
+      // Distributor open-check is a privileged status read only.
+      const { runWithSystemBypassDb } = await import('@/lib/db');
+      const distributor = await runWithSystemBypassDb(() =>
+        prisma.user.findUnique({
+          where: { id: claimedDistributorId },
+          select: { id: true, isSuspended: true, accountStatus: true },
+        }),
+      );
       if (
         distributor &&
         !distributor.isSuspended &&

@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db';
+import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import {
   geocodeWithGoogle,
   getGoogleMapsApiKey,
@@ -38,20 +38,23 @@ export async function lookupCachedGeocode(address: string): Promise<CachedGeocod
   if (!trimmed) return null;
 
   const normalized = normalizeAddressKey(trimmed);
-  const cached = await prisma.address.findFirst({
-    where: {
-      addressNormalized: normalized,
-      latitude: { not: null },
-      longitude: { not: null },
-    },
-    orderBy: { updatedAt: 'desc' },
-    select: {
-      address: true,
-      latitude: true,
-      longitude: true,
-      geocodePrecision: true,
-    },
-  });
+  // Cross-tenant address cache — not bound to the calling dashboard principal.
+  const cached = await runWithSystemBypassDb(() =>
+    prisma.address.findFirst({
+      where: {
+        addressNormalized: normalized,
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        address: true,
+        latitude: true,
+        longitude: true,
+        geocodePrecision: true,
+      },
+    }),
+  );
 
   if (
     cached?.latitude == null ||
@@ -94,12 +97,14 @@ export async function persistGeocodeResult(
           geocodePrecision: result.precision,
         };
 
-  await prisma.address.updateMany({
-    where: {
-      OR: [{ addressNormalized: normalized }, { address: trimmed }],
-    },
-    data,
-  });
+  await runWithSystemBypassDb(() =>
+    prisma.address.updateMany({
+      where: {
+        OR: [{ addressNormalized: normalized }, { address: trimmed }],
+      },
+      data,
+    }),
+  );
 }
 
 /**

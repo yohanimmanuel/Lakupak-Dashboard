@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
 import { mapboxGeocodeRateLimiter } from '@/utils/rateLimiter';
 import { geocodeAddressesBatch } from '@/utils/geocodeBatch';
@@ -53,12 +54,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'One or more addresses are too long' }, { status: 400 });
   }
 
-  const batch = await geocodeAddressesBatch(addresses);
-  const results: Record<string, GeocodeResultBody> = {};
-  for (const address of addresses) {
-    const item = batch[address];
-    results[address] = item ?? { coordinates: null, address };
+  try {
+    // Stable ALS through cache + Google (enterWith alone can drop on Vercel under RLS GUC).
+    return await runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+      const batch = await geocodeAddressesBatch(addresses);
+      const results: Record<string, GeocodeResultBody> = {};
+      for (const address of addresses) {
+        const item = batch[address];
+        results[address] = item ?? { coordinates: null, address };
+      }
+      return NextResponse.json({ results });
+    });
+  } catch (error) {
+    console.error(
+      '[mapbox-geocode]',
+      error instanceof Error ? error.message : error,
+    );
+    return NextResponse.json({ error: 'Geocoding failed' }, { status: 500 });
   }
-
-  return NextResponse.json({ results });
 }

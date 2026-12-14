@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { GraphQLError } from 'graphql';
-import { prisma } from '@/lib/db';
+import { prisma, runWithDbSecurityContext, runWithSystemBypassDb } from '@/lib/db';
 import {
   JWT_ISSUER_DASHBOARD,
   JWT_ISSUER_MARKETPLACE,
@@ -20,6 +21,20 @@ export type GraphQLAuthContext = {
     buyerId?: string | null;
   } | null;
 };
+
+/** Pre-resolved principal from the GraphQL route (avoids re-auth under a wrong RLS GUC). */
+const graphqlPreAuth = new AsyncLocalStorage<GraphQLAuthContext['user']>();
+
+export function runWithGraphqlPreAuthUser<T>(
+  user: GraphQLAuthContext['user'],
+  fn: () => Promise<T> | T,
+): Promise<T> | T {
+  return graphqlPreAuth.run(user, fn);
+}
+
+export function getGraphqlPreAuthUser(): GraphQLAuthContext['user'] | undefined {
+  return graphqlPreAuth.getStore();
+}
 
 export function getContextUser(ctx: unknown): GraphQLAuthContext['user'] {
   const user = (ctx as GraphQLAuthContext | null | undefined)?.user;
@@ -108,14 +123,17 @@ export async function resolveDashboardGraphQLUser(
   tokenVersion?: number,
 ): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, isSuspended: true, accountStatus: true, tokenVersion: true },
+  // Auth resolution before tenant GUC is reliable — privileged lookup.
+  return runWithSystemBypassDb(async () => {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, isSuspended: true, accountStatus: true, tokenVersion: true },
+    });
+    if (!user || user.isSuspended) return null;
+    if ((user.accountStatus ?? 'active') === 'pending') return null;
+    if (tokenVersion !== undefined && tokenVersion !== (user.tokenVersion ?? 0)) return null;
+    return user.id;
   });
-  if (!user || user.isSuspended) return null;
-  if ((user.accountStatus ?? 'active') === 'pending') return null;
-  if (tokenVersion !== undefined && tokenVersion !== (user.tokenVersion ?? 0)) return null;
-  return user.id;
 }
 
 export async function resolveMarketplaceGraphQLUser(
@@ -124,10 +142,19 @@ export async function resolveMarketplaceGraphQLUser(
   tokenVersion?: number,
 ): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  const user = await prisma.marketplaceUser.findUnique({
-    where: { id: userId },
-    select: { id: true, isSuspended: true, suspensionReason: true, tokenVersion: true },
-  });
+  const user = await runWithDbSecurityContext(
+    {
+      userId,
+      principalType: 'marketplace',
+      bypassRls: false,
+      skipRateLimit: true,
+    },
+    () =>
+      prisma.marketplaceUser.findUnique({
+        where: { id: userId },
+        select: { id: true, isSuspended: true, suspensionReason: true, tokenVersion: true },
+      }),
+  );
   if (!user) return null;
   if (user.isSuspended) {
     throw new GraphQLError('ACCOUNT_SUSPENDED', {
@@ -141,11 +168,13 @@ export async function resolveMarketplaceGraphQLUser(
 /** Existence-only lookup for legacy namespace disambiguation (must not enforce suspension). */
 async function findMarketplaceUserIdForLegacyProbe(userId: number): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  const user = await prisma.marketplaceUser.findUnique({
-    where: { id: userId },
-    select: { id: true },
+  return runWithSystemBypassDb(async () => {
+    const user = await prisma.marketplaceUser.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    return user?.id ?? null;
   });
-  return user?.id ?? null;
 }
 
 /**
@@ -228,7 +257,6 @@ export async function resolveGraphQLUserFromAccessToken(
   if (!id) return null;
   // Membership reads Buyer (FORCE RLS). Active storefront only — never keep a
   // revoked/pending JWT claim as a live distributorId.
-  const { runWithDbSecurityContext } = await import('@/lib/db');
   const claimed =
     typeof payload.distributorId === 'number' && payload.distributorId > 0
       ? payload.distributorId
