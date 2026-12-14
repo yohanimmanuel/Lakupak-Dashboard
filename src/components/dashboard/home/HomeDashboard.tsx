@@ -1021,16 +1021,16 @@ const supplierInsights = useMemo(() => {
       return (
         <article key={id} data-widget-id={id} className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-3">
           <p className="mb-2 text-xs font-medium text-gray-500">{widgetName(id)}</p>
-          <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
-            {isAi && (
+          {isAi ? (
+            <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
               <div className="mb-2 flex items-center gap-2 text-xs font-semibold">
                 <Sparkles className="h-3.5 w-3.5" />
                 {widgetText(id, 'aiAnalysis')}
               </div>
-            )}
-            {content}
-          </div>
-          {action && <div className="mt-3">{action}</div>}
+              {content}
+            </div>
+          ) : <div className="min-w-0">{content}</div>}
+          {!isAi && action && <div className="mt-3">{action}</div>}
         </article>
       );
     }
