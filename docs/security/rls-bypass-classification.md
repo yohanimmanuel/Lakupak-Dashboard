@@ -16,4 +16,4 @@ Ordinary authenticated traffic must use `runAsAuthedDb` / `runWithDbSecurityCont
 |-------|--------------------------------|
 | **Authenticated tenant** | Dashboard settings (`/api/user/*`), company billing, navbar glance, GraphQL after auth, mobile marketplace/sales handlers, Laku AI chat/conversations, places prospecting, WhatsApp CS / automations copilot, `runAsAuthedDb` callers |
 
-When adding a new `runWithSystemBypassDb` call, document which class it belongs to in a one-line comment above the call.
+When adding a new `runWithSystemBypassDb` call, document which class it belongs to in a one-line comment above the call, then add the path to `ALLOWED` in `scripts/check-system-bypass-allowlist.mjs` (`npm run check:system-bypass` / CI).

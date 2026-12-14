@@ -13,20 +13,18 @@ function diagnosticsAuthorized(request: NextRequest): boolean {
 }
 
 /**
- * Public: ok / db / ts (+ optional TLS peer-verify flag).
- * Role diagnostics only when HEALTH_DIAGNOSTICS_TOKEN matches (SEC-07).
+ * Public: ok / db / ts only (SEC-07).
+ * Role / RLS / TLS / commit diagnostics only when HEALTH_DIAGNOSTICS_TOKEN matches.
  */
 export async function GET(request: NextRequest) {
+  // Trusted system / ops — health has no tenant principal.
   return runWithSystemBypassDb(async () => {
-    const tls = getDbTlsStatus();
     const wantDiag = diagnosticsAuthorized(request);
-    const commitSha = process.env.VERCEL_GIT_COMMIT_SHA?.trim();
     const payload: {
       ok: boolean;
       db: 'up' | 'down';
       ts: string;
       dbTlsPeerVerify?: boolean;
-      /** Safe prod diagnostics (no role secrets). */
       rlsGucEnabled?: boolean;
       urlLooksLikeLakuApp?: boolean;
       commit?: string;
@@ -42,10 +40,6 @@ export async function GET(request: NextRequest) {
       ok: false,
       db: 'down',
       ts: new Date().toISOString(),
-      rlsGucEnabled: isRlsGucEnabled(),
-      urlLooksLikeLakuApp: isLakuAppDatabaseUrl(),
-      ...(commitSha ? { commit: commitSha.slice(0, 7) } : {}),
-      ...(tls.supabase ? { dbTlsPeerVerify: tls.peerVerify } : {}),
     };
 
     try {
@@ -54,6 +48,13 @@ export async function GET(request: NextRequest) {
       payload.db = 'up';
 
       if (wantDiag) {
+        const tls = getDbTlsStatus();
+        const commitSha = process.env.VERCEL_GIT_COMMIT_SHA?.trim();
+        payload.rlsGucEnabled = isRlsGucEnabled();
+        payload.urlLooksLikeLakuApp = isLakuAppDatabaseUrl();
+        if (commitSha) payload.commit = commitSha.slice(0, 7);
+        if (tls.supabase) payload.dbTlsPeerVerify = tls.peerVerify;
+
         const roleRows = await prisma.$queryRaw<
           Array<{
             current_user: string;

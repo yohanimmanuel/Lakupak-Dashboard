@@ -37,6 +37,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run check:graphql-auth
+      - run: npm run check:system-bypass
       - run: npm run test:unit
       - name: Build source branch ZIP
         if: github.event_name == 'pull_request'

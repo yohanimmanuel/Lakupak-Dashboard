@@ -13,7 +13,10 @@
 | Privileged path | `runWithSystemBypassDb` only — see [rls-bypass-classification.md](./rls-bypass-classification.md) (SEC-03) |
 | Missing context under GUC mode | **Fail closed** (throws) — SEC-04/12 |
 | Automated proof | `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
-| Runtime role verify | `GET /api/health` public ok/db/ts; `dbRole` only with `HEALTH_DIAGNOSTICS_TOKEN` (SEC-07) |
+| Runtime role verify | `GET /api/health` public **ok/db/ts only**; RLS/role/TLS/commit via `HEALTH_DIAGNOSTICS_TOKEN` + `npm run verify:prod-rls-role` (SEC-07/12) |
+| Bypass CI guardrail | `npm run check:system-bypass` allowlist (SEC-03) |
+| Policy verification | `npm run verify:rls-policies` (SEC-06) |
+| Final regression | [final-regression-checklist.md](./final-regression-checklist.md) (SEC-09/10) |
 | Strict TLS | `DB_SSL_REJECT_UNAUTHORIZED=true` refuses start without CA (SEC-08) |
 | Object-level audit | [object-level-auth-checklist.md](./object-level-auth-checklist.md) (SEC-09) |
 | Production `DATABASE_URL` as `laku_app` | Cut over only after staging smoke below |

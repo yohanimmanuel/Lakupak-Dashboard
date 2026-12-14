@@ -28,3 +28,7 @@ Authentication + RLS wrappers do not prove every client-supplied id is authorize
 
 ## Nested deletes
 - [ ] Cascade deletes from UI still pass the parent ownership check before issuing Prisma deletes.
+
+## Final pass
+- [ ] Complete [final-regression-checklist.md](./final-regression-checklist.md) after any RLS or auth-boundary change.
+- [ ] Buyer marketplace login retested on production `laku_app` before merging auth-helper changes.
