@@ -40,6 +40,17 @@ async function withLakuAppRole<T>(
   }
 }
 
+/** A rejected SQL statement aborts the transaction until rolled back to a savepoint. */
+async function expectRlsRejected(client: Client, query: string, params: unknown[]): Promise<void> {
+  await client.query('SAVEPOINT expected_rls_denial');
+  try {
+    await expect(client.query(query, params)).rejects.toThrow(/row-level security|policy/i);
+  } finally {
+    await client.query('ROLLBACK TO SAVEPOINT expected_rls_denial');
+    await client.query('RELEASE SAVEPOINT expected_rls_denial');
+  }
+}
+
 async function setAppGuc(
   client: Client,
   userId: number,
@@ -685,9 +696,11 @@ describe('laku_app RLS isolation (staging proof)', () => {
       );
       expect(created.rows[0]?.status).toBe('Prospect');
 
-      await expect(
-        client.query(`UPDATE "Buyer" SET status = 'Active' WHERE "buyerId" = $1`, [prospectId]),
-      ).rejects.toThrow(/row-level security|policy/i);
+      await expectRlsRejected(
+        client,
+        `UPDATE "Buyer" SET status = 'Active' WHERE "buyerId" = $1`,
+        [prospectId],
+      );
 
       const profile = await client.query(
         `UPDATE "Buyer" SET "storeName" = 'W Store 2' WHERE "buyerId" = $1 RETURNING "storeName", status`,
@@ -697,13 +710,12 @@ describe('laku_app RLS isolation (staging proof)', () => {
       expect(profile.rows[0]?.status).toBe('Active');
 
       // buyerId suffix claims distributor, userId points at a different tenant
-      await expect(
-        client.query(
-          `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId", "updatedAt")
-           VALUES ($1, 'X', 'x@example.com', '9', 'X', '', 'A', 'Prospect', $2, NOW())`,
-          [buildMobileBuyerId(mpUser.id, distributor.id), otherDist.id],
-        ),
-      ).rejects.toThrow(/row-level security|policy/i);
+      await expectRlsRejected(
+        client,
+        `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId", "updatedAt")
+         VALUES ($1, 'X', 'x@example.com', '9', 'X', '', 'A', 'Prospect', $2, NOW())`,
+        [buildMobileBuyerId(mpUser.id, distributor.id), otherDist.id],
+      );
     });
   });
 });
