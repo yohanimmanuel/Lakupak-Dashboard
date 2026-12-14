@@ -667,13 +667,6 @@ const Navbar = () => {
               //   hint: tNavbar('reviewSalesJobsHint'),
               //   count: glance?.salesJobs ?? 0,
               // },
-              {
-                key: 'matches',
-                href: '/clients/buyers/buyer-matching',
-                label: tNavbar('reviewMatches'),
-                hint: tNavbar('reviewMatchesHint'),
-                count: glance?.clientMatches ?? 0,
-              },
               // {
               //   key: 'drafts',
               //   href: '/automation',

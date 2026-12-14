@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Statcards from '@/components/clientmanagement/Statcards';
 import BuyerTable from "@/components/clientmanagement/BuyerTable";
 import Link from 'next/link';
-import { Plus, Upload, Download, RefreshCw, Check, AlertTriangle, GitCompare, Layers } from 'lucide-react';
+import { Plus, Upload, Download, RefreshCw, Check, AlertTriangle, Layers } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import ImportData from '@/components/clientmanagement/ImportData';
 import { useUserStore } from '@/store/userStore';
@@ -92,7 +92,6 @@ export default function BuyersPage() {
   const hasLoadedBuyersRef = useRef(false);
   const redirectedAddRef = useRef(false);
   const user = useUserStore(state => state.user);
-  const [pendingMatches, setPendingMatches] = useState(0);
 
   useEffect(() => {
     if (redirectedAddRef.current) return;
@@ -230,15 +229,7 @@ export default function BuyersPage() {
       setBuyers(buyersWithAnalytics);
       hasLoadedBuyersRef.current = true;
       setOverlayMessage(tBuyers('showingData', { count: buyersWithAnalytics.length }));
-      try {
-        const matchData = await fetchGraphQL<{ clientMatchPendingCount: number }>(
-          `query MatchCount($userId: Int!) { clientMatchPendingCount(userId: $userId) }`,
-          { userId: user.id },
-        );
-        setPendingMatches(matchData.clientMatchPendingCount || 0);
-      } catch {
-        setPendingMatches(0);
-      }
+
     } catch (error) {
       // Error fetching buyers
       console.error('Error loading buyers:', error);
@@ -330,17 +321,6 @@ export default function BuyersPage() {
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 @4xl/main:w-auto"
           >
             <Layers className="h-4 w-4" /> {tBuyers('marketSegmentsButton')}
-          </Link>
-          <Link
-            href="/clients/buyers/buyer-matching"
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-gray-100 @4xl/main:w-auto"
-          >
-            <GitCompare className="h-4 w-4" /> {tBuyers('matchBuyers')}
-            {pendingMatches > 0 && (
-              <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-[#0a61d7] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                {pendingMatches > 99 ? '99+' : pendingMatches}
-              </span>
-            )}
           </Link>
           <Link
             href="/clients/buyers/add"

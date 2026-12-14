@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useRef, useLayoutEffect, useCallback, useMemo, useEffect } from "react";
 import { useRouter } from 'next/navigation';
-import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, AlertCircle, Loader2, Users, User } from "lucide-react";
+import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, AlertCircle, Loader2, Users, User, GitCompare } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { useUserStore } from '@/store/userStore';
 import { format } from 'date-fns';
@@ -13,6 +13,7 @@ import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
 import { readBuyerLogistics } from '@/utils/buyerLogistics';
 import type { AssignedSalesAgent } from '@/hooks/useBuyerAssignedSales';
+import BuyerMatchModal from './BuyerMatchModal';
 
 const statusTabs = [
   { label: "All" },
@@ -138,6 +139,7 @@ export default function BuyerTable({
   const [buyerToDelete, setBuyerToDelete] = useState<BuyerTableRow | null>(null);
   const [isBulkDelete, setIsBulkDelete] = useState(false);
   const [selectedBuyers, setSelectedBuyers] = useState<string[]>([]);
+  const [showMatchModal, setShowMatchModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
@@ -879,6 +881,12 @@ export default function BuyerTable({
                   </div>
                 )}
               </div>
+              {!pickerMode && selectedBuyers.length === 2 && (
+                <button type="button" onClick={() => setShowMatchModal(true)}
+                  className="mb-2 md:mb-0 inline-flex w-full md:w-auto items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-50">
+                  <GitCompare className="h-4 w-4" /> Match Buyers
+                </button>
+              )}
               {pickerMode ? (
                 <button
                   type="button"
@@ -1056,7 +1064,13 @@ return (
                 </td>
                 <td className="py-3 px-4 text-center">
                   <div className="flex items-center justify-center gap-2">
-                    {pickerMode ? (
+                    {!pickerMode && selectedBuyers.length === 2 && (
+                <button type="button" onClick={() => setShowMatchModal(true)}
+                  className="mb-2 md:mb-0 inline-flex w-full md:w-auto items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-50">
+                  <GitCompare className="h-4 w-4" /> Match Buyers
+                </button>
+              )}
+              {pickerMode ? (
                       <span className="text-[11px] text-gray-400">—</span>
                     ) : (
                       <>
@@ -1278,6 +1292,13 @@ return (
       {/* Hidden export trigger for parent */}
       {onExportXLSX && <span style={{ display: 'none' }} id="buyer-table-export-xlsx-trigger" onClick={handleExportXLSX}></span>}
       
+      {showMatchModal && selectedBuyers.length === 2 && (
+        <BuyerMatchModal
+          buyerIds={selectedBuyers.map((id) => buyers.find((buyer) => String(buyer.id) === id)?.buyerId ?? '')}
+          onClose={() => setShowMatchModal(false)}
+          onMerged={() => { setShowMatchModal(false); setSelectedBuyers([]); onRefresh?.(); }}
+        />
+      )}
       {/* Enhanced Delete Modal */}
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">

@@ -52,7 +52,7 @@ Nilai memakai mata uang akun dari Pengaturan.
 | **Import Data** | Buat pembeli massal dari spreadsheet (XLSX) |
 | **Export Data** | Unduh tabel terfilter ke XLSX |
 | **Market Segments** (Segmen Pasar) | Buka direktori segmen pasar (`/clients/buyers/market-segments`), tempat saluran utama, sub-saluran, dan rincian outlet disimpan untuk harga segmen |
-| **Match Buyers** (Cocokkan Pembeli) | Buka pencocokan pembeli (`/clients/buyers/buyer-matching`) untuk meninjau prospek terhadap pesanan Marketplace. Angka biru menunjukkan pencocokan yang menunggu |
+| **Match Buyers** | Select exactly two buyers in the table, then use the bulk-action modal to compare and merge. |
 | **Add Buyer** | Buka `/clients/buyers/add` |
 
 Setelah refresh, toast singkat menampilkan jumlah pembeli yang dimuat.
@@ -134,44 +134,7 @@ Kolom tambahan bisa masuk logistik atau catatan. Setiap baris membuat pembeli vi
 
 ## Pencocokan pembeli
 
-Pencocokan pembeli memeriksa apakah pembeli yang sudah ada di Klien adalah toko yang sama dengan pembeli yang mendaftar atau memesan di Marketplace. Buka dari **Clients → Buyers → Match Buyers** (`/clients/buyers/buyer-matching`).
-
-Angka biru pada **Match Buyers** adalah jumlah pasangan yang masih di **Pending**.
-
-### Fungsi
-
-| Fungsi | Kegunaannya |
-|--------|-------------|
-| **Keyakinan dan sinyal** | Skor dari telepon, nama toko, pemilik, dan alamat jalan. Kecocokan persis menambah lebih banyak daripada yang mirip, dan lencana menyebut kolom yang cocok. **75 atau lebih** tinggi. **50 sampai 74** sedang. Di bawah 50 tidak masuk antrean. Nomor yang sama diutamakan jika lebih dari satu pembeli mungkin cocok. |
-| **Kartu** | Kartu kiri adalah **Prospect buyer**, pembeli yang sudah ada di daftar Anda. Kartu kanan adalah **Existing buyer**, akun Marketplace, beserta nomor pesanan jika ada. |
-| **Antrean** | **Pending** masih terbuka. **Needs more info**, **Not a match**, dan **Recently merged** (30 hari terakhir) adalah tab lainnya. |
-| **Merge** | Mempertahankan pembeli Marketplace dan menyerap pembeli CRM ke dalamnya. Pesanan, pekerjaan sales, penawaran, dan baris pesanan pindah ke pembeli Marketplace. Catatan pembeli CRM dihapus. Nama, telepon, toko, dan alamat Marketplace yang dipakai; catatan CRM hanya mengisi yang kosong. Saluran utama mempertahankan segmen CRM jika saluran Marketplace masih kosong. Penggabungan tidak menyetujui akses etalase. Pasangan itu kemudian tampil di **Recently merged**. |
-| **Not a match** | Menolak pasangan ke tab **Not a match**. Kedua pembeli tetap terpisah. |
-| **Needs more info** | Memindahkan pasangan ke tab **Needs more info** agar bisa diperiksa nanti. |
-| **Undo** | Pada pasangan yang ditolak, mengembalikannya ke **Pending**. Pada pasangan yang sudah digabung, memulihkan pembeli CRM dan mengembalikan pesanan, pekerjaan, serta penawaran. Undo tidak menulis segmen bawaan dan tidak menghapus harga segmen produk. |
-| **Auto matching** | Mati secara bawaan. Jika menyala, hanya pasangan berkeyakinan tinggi (75 atau lebih) yang tergabung sendiri. Pasangan sedang tetap menunggu di **Pending**. |
-| **Search** | Menyaring tab yang terbuka menurut pembeli, toko, alamat, atau telepon. |
-
-Menghapus pembeli juga menghapus setiap pencocokan terbuka yang memakai pembeli itu di salah satu sisi. Lencana Match Buyers dihitung ulang setelah daftar pembeli dimuat ulang.
-
-Setiap aksi menampilkan putaran pada tombolnya sampai permintaan selesai.
-
-### Cara meninjau pasangan
-
-1. Buka **Clients → Buyers → Match Buyers**.
-2. Biarkan **Auto matching** mati sampai Anda yakin pada pasangan berkeyakinan tinggi.
-3. Buka **Pending**. Baca skor dan lencana sinyal.
-4. Bandingkan **Prospect buyer** di kiri dengan **Existing buyer** dan pesanan di kanan.
-5. Klik **Merge** jika mereka toko yang sama. Klik **Not a match** jika berbeda. Klik **Needs more info** jika perlu dicek dulu.
-6. Pakai tab dan pencarian untuk menemukan pasangan nanti. **Undo** penggabungan atau penolakan dari kartu itu.
-
-### Yang dilihat pembeli
-
-1. Toko itu sudah menjadi Prospect, atau pembeli lain, di daftar Klien Anda.
-2. Toko yang sama mendaftar atau memesan di Marketplace. Keanggotaan baru mulai tanpa saluran utama.
-3. Jika telepon, toko, pemilik, atau alamat mencapai skor 50 atau lebih, kartu muncul di Pending. Skor 75 atau lebih tergabung sendiri hanya jika **Auto matching** menyala.
-4. Setelah Anda menggabungkan, riwayat berada pada pembeli Marketplace. Akses tetap menunggu.
-5. Buka pembeli itu, isi **Business type (main channel)** jika masih kosong, lalu **Approve access**. Marketplace kemudian memakai harga segmen saluran itu. Lihat [Harga segmen pasar](#harga-segmen-pasar).
+Pilih tepat dua baris di **Clients → Buyers**, lalu klik **Match Buyers** pada bilah aksi massal. Modal membandingkan nama toko, telepon, pemilik, dan alamat menggunakan skor kecocokan yang sudah ada. Skor hanya saran: distributor dapat mengonfirmasi meskipun skor di bawah ambang rekomendasi otomatis. Modal menampilkan Buyer yang dipertahankan (keanggotaan Marketplace diprioritaskan), dan konfirmasi menggunakan proses penggabungan transaksional yang sudah ada. Tidak dibuat Buyer baru. Penggabungan tidak menyetujui akses Marketplace.
 
 ## Harga segmen pasar
 

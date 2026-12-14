@@ -950,14 +950,6 @@ export default function BuyerProfile({ buyer, onClose, onUpdate }: BuyerProfileP
                       {translateStatus('Blocked')}
                     </span>
                   )}
-                  {buyer.status === 'Prospect' && (
-                    <Link
-                      href={`/clients/buyers/buyer-matching?buyerId=${encodeURIComponent(buyer.buyerId)}`}
-                      className="text-xs font-medium text-[#0a61d7] hover:underline"
-                    >
-                      {tBuyersProfile('matchWithOrder')}
-                    </Link>
-                  )}
           </div>
           </div>
 

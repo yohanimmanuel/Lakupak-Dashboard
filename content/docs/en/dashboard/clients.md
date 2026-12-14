@@ -52,7 +52,7 @@ Values use your account currency from Settings.
 | **Import Data** | Bulk create buyers from spreadsheet (XLSX) |
 | **Export Data** | Download the filtered table to XLSX |
 | **Market Segments** | Open the market segment directory (`/clients/buyers/market-segments`), where main channels, sub-channels, and outlet specifics are kept for segment pricing |
-| **Match Buyers** | Open buyer matching (`/clients/buyers/buyer-matching`) to review a prospect against a marketplace order. A blue count shows pending matches |
+| **Match Buyers** | Select exactly two buyers in the table, then use the bulk-action modal to compare and merge. |
 | **Add Buyer** | Open `/clients/buyers/add` |
 
 After refresh, a short status toast shows how many buyers loaded.
@@ -134,44 +134,7 @@ Unmapped columns can be stored in logistics or notes. Each row creates a buyer v
 
 ## Buyer matching
 
-Buyer matching checks whether a buyer you already keep in Clients is the same shop as a buyer who registered or ordered in Marketplace. Open it from **Clients → Buyers → Match Buyers** (`/clients/buyers/buyer-matching`).
-
-The blue count on **Match Buyers** is the number of pairs still in **Pending**.
-
-### Functions
-
-| Function | What it does |
-|----------|----------------|
-| **Confidence and signals** | Score from phone, store name, owner, and street address. An exact field adds more than a similar one, and the badges name the fields that lined up. **75 or more** is high. **50 to 74** is medium. Below 50 is not queued. A shared phone is preferred when more than one buyer could match. |
-| **Cards** | The left card is **Prospect buyer**, the buyer already in your list. The right card is **Existing buyer**, the Marketplace account, with the order id when there is one. |
-| **Queues** | **Pending** is still open. **Needs more info**, **Not a match**, and **Recently merged** (last 30 days) are the other tabs. |
-| **Merge** | Keeps the Marketplace buyer and absorbs the CRM buyer into it. Orders, sales jobs, offers, and order lines move to the Marketplace buyer. The CRM buyer record is removed. Marketplace name, phone, store, and address win; the CRM record only fills blanks. The main channel keeps the CRM segment when the Marketplace channel is blank. Merge does not approve storefront access. The pair then shows under **Recently merged**. |
-| **Not a match** | Dismisses the pair into the **Not a match** tab. The two buyers stay separate. |
-| **Needs more info** | Moves the pair into the **Needs more info** tab so you can check it later. |
-| **Undo** | On a dismissed pair, returns it to **Pending**. On a merged pair, restores the CRM buyer and moves orders, jobs, and offers back. Undo does not write a default segment and does not delete product segment prices. |
-| **Auto matching** | Off by default. When it is on, only a high-confidence pair (75 or more) merges by itself. Medium pairs still wait in **Pending**. |
-| **Search** | Filters the open tab by buyer, store, address, or phone. |
-
-Deleting a buyer also removes every open match that uses that buyer on either side. The Match Buyers badge recounts after the buyers list refreshes.
-
-Each action shows a spinner on its button until the request finishes.
-
-### How to review a pair
-
-1. Open **Clients → Buyers → Match Buyers**.
-2. Leave **Auto matching** off until you trust high-confidence pairs.
-3. Open **Pending**. Read the score and the signal badges.
-4. Compare **Prospect buyer** on the left with **Existing buyer** and the order on the right.
-5. Click **Merge** when they are the same shop. Click **Not a match** when they are different. Click **Needs more info** when you need to check first.
-6. Use the tabs and search to find a pair later. **Undo** a merge or a dismissal from that card.
-
-### What the buyer sees
-
-1. The shop is already a Prospect, or another buyer, in your Clients list.
-2. The same shop registers or orders in Marketplace. The new membership starts with a blank main channel.
-3. If the phone, store, owner, or address reaches a score of 50 or more, a card appears in Pending. A score of 75 or more merges on its own only when **Auto matching** is on.
-4. After you merge, history sits on the Marketplace buyer. Access stays pending.
-5. Open that buyer, set **Business type (main channel)** if it is still blank, then **Approve access**. Marketplace then uses that channel’s segment price. See [Market segment pricing](#market-segment-pricing).
+Select exactly two rows in **Clients → Buyers** and choose **Match Buyers** in the bulk-action bar. The modal compares store name, phone, owner and address using the existing confidence scoring. The score is advisory: the distributor may confirm a match even below the automatic suggestion threshold. The modal identifies the Buyer record that survives (Marketplace membership takes priority), and confirmation reuses the existing transactional merge and history transfer. No additional Buyer is created. This operation does not approve Marketplace access.
 
 ## Market segment pricing
 

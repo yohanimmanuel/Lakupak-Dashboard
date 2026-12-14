@@ -1469,3 +1469,32 @@ export async function manualMergeOrder(distributorId: number, existingClientId: 
     });
   });
 }
+
+/** Manual matching does not use the automatic suggestion score threshold. */
+export async function previewSelectedBuyerPair(distributorId: number, firstId: string, secondId: string) {
+  if (!firstId || !secondId || firstId === secondId || firstId.includes(':') || secondId.includes(':')) throw new Error('Select two different buyers');
+  const buyers = await prisma.buyer.findMany({
+    where: { userId: distributorId, buyerId: { in: [firstId, secondId] } },
+    select: { buyerId: true, storeName: true, owner: true, phone: true, email: true, address: true, status: true },
+  });
+  if (buyers.length !== 2) throw new Error('Both buyers must belong to your distributor');
+  const first = buyers.find(b => b.buyerId === firstId)!;
+  const second = buyers.find(b => b.buyerId === secondId)!;
+  const score = classifyClientSignals({
+    incomingPhone: first.phone, incomingAddress: first.address, incomingStoreName: first.storeName, incomingOwnerName: first.owner,
+    existingPhone: second.phone, existingAddress: second.address, existingStoreName: second.storeName, existingOwnerName: second.owner,
+  });
+  const fm = isMarketplaceBuyerId(first.buyerId);
+  const sm = isMarketplaceBuyerId(second.buyerId);
+  const survivor = fm !== sm ? (fm ? first : second)
+    : first.status !== second.status && (first.status === 'Active' || second.status === 'Active')
+      ? (first.status === 'Active' ? first : second) : first;
+  const absorbed = survivor.buyerId === first.buyerId ? second : first;
+  return { score: score.score, signals: score.signals, survivorId: survivor.buyerId, absorbedId: absorbed.buyerId, first, second };
+}
+
+export async function mergeSelectedBuyerPair(distributorId: number, firstId: string, secondId: string) {
+  const preview = await previewSelectedBuyerPair(distributorId, firstId, secondId);
+  await mergeCandidate(distributorId, `possible:${preview.absorbedId}:${preview.survivorId}`);
+  return true;
+}
