@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { runAsAuthedDb } from '@/lib/db';
 import { getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { isMarketplaceMember } from '@/lib/marketplace/access';
 
@@ -20,7 +21,15 @@ export async function requireDistributorMember(
       ),
     };
   }
-  const isMember = await isMarketplaceMember(auth.userId, distributorId);
+  // Membership Buyer read must run under marketplace GUCs (auth bootstrap bypass ends above).
+  const isMember = await runAsAuthedDb(
+    {
+      userId: auth.userId,
+      principalType: 'marketplace',
+      storefrontDistributorId: auth.distributorId,
+    },
+    () => isMarketplaceMember(auth.userId, distributorId),
+  );
   if (
     (auth.distributorId != null && auth.distributorId !== distributorId) ||
     !isMember

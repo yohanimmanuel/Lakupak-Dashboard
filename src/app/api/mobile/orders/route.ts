@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
       return runAsAuthedDb(
         {
           userId: salesAuth.session.distributorId,
-          principalType: 'dashboard',
+          principalType: 'sales',
           storefrontDistributorId: salesAuth.session.distributorId,
         },
         () => listSalesAgentOrders(salesAuth.session, page, limit),
@@ -164,7 +164,7 @@ export async function PATCH(request: NextRequest) {
       const response = await runAsAuthedDb(
         {
           userId: salesAuth.session.distributorId,
-          principalType: 'dashboard',
+          principalType: 'sales',
           storefrontDistributorId: salesAuth.session.distributorId,
         },
         () =>

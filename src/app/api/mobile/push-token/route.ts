@@ -151,12 +151,14 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'language must be a 2-letter code' }, { status: 400 });
     }
 
-    await prisma.pushNotificationToken.updateMany({
-      where: { userId: authUserId, isActive: true },
-      data: { language: language.toLowerCase(), updatedAt: new Date() },
-    });
+    return runAsAuthedDb({ userId: authUserId, principalType: 'marketplace' }, async () => {
+      await prisma.pushNotificationToken.updateMany({
+        where: { userId: authUserId, isActive: true },
+        data: { language: language.toLowerCase(), updatedAt: new Date() },
+      });
 
-    return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true });
+    });
   } catch (error) {
     console.error('Error updating push token language:', error);
     return NextResponse.json(
@@ -191,29 +193,31 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const existing = await prisma.pushNotificationToken.findFirst({
-      where: { token },
+    return runAsAuthedDb({ userId: authUserId, principalType: 'marketplace' }, async () => {
+      const existing = await prisma.pushNotificationToken.findFirst({
+        where: { token },
+      });
+
+      if (!existing) {
+        return NextResponse.json(
+          { error: 'Push token not found' },
+          { status: 404 }
+        );
+      }
+
+      if (existing.userId !== authUserId) {
+        return NextResponse.json(
+          { error: 'You do not have permission to delete this push token' },
+          { status: 403 }
+        );
+      }
+
+      await prisma.pushNotificationToken.deleteMany({
+        where: { token, userId: authUserId },
+      });
+
+      return NextResponse.json({ success: true });
     });
-
-    if (!existing) {
-      return NextResponse.json(
-        { error: 'Push token not found' },
-        { status: 404 }
-      );
-    }
-
-    if (existing.userId !== authUserId) {
-      return NextResponse.json(
-        { error: 'You do not have permission to delete this push token' },
-        { status: 403 }
-      );
-    }
-
-    await prisma.pushNotificationToken.deleteMany({
-      where: { token, userId: authUserId },
-    });
-
-    return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Error removing push token:', error);
     return NextResponse.json(
@@ -248,20 +252,22 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const tokens = await prisma.pushNotificationToken.findMany({
-      where: {
-        userId: parsedUserId,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        token: true,
-        platform: true,
-        createdAt: true,
-      },
-    });
+    return runAsAuthedDb({ userId: authUserId, principalType: 'marketplace' }, async () => {
+      const tokens = await prisma.pushNotificationToken.findMany({
+        where: {
+          userId: parsedUserId,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          token: true,
+          platform: true,
+          createdAt: true,
+        },
+      });
 
-    return NextResponse.json({ tokens });
+      return NextResponse.json({ tokens });
+    });
   } catch (error) {
     console.error('Error fetching push tokens:', error);
     return NextResponse.json(

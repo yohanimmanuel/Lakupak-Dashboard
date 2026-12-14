@@ -19,7 +19,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
     }
 
-    await bumpMarketplaceTokenVersion(auth.userId);
+    const { runAsAuthedDb } = await import('@/lib/db');
+    await runAsAuthedDb({ userId: auth.userId, principalType: 'marketplace' }, () =>
+      bumpMarketplaceTokenVersion(auth.userId),
+    );
 
     auditAuth(req, {
       action: 'logout',

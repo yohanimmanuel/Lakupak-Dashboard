@@ -13,6 +13,7 @@ const ALLOWED = [
   'src/lib/db.ts', // definition only
   'src/lib/auth-options.ts',
   'src/lib/googleRegisterProof.ts',
+  'src/lib/clientMatching/service.ts', // trusted post-order CRM match finalize
   'src/utils/auth-helpers.ts',
   'src/utils/addressGeocodeCache.ts',
   'src/app/api/graphql/modules/common/auth.ts',
@@ -26,6 +27,8 @@ const ALLOWED = [
   'src/app/api/fleet/',
   'src/app/api/marketplace/',
   'src/app/api/user-activity/metrics/',
+  'src/app/api/buyers/return-stock/', // platform-admin branch
+  'src/app/api/buyers/return-records-sync/', // platform-admin branch
 ];
 
 function walk(dir, out = []) {

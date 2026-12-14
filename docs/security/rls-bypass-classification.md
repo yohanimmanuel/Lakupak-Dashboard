@@ -8,7 +8,7 @@ Ordinary authenticated traffic must use `runAsAuthedDb` / `runWithDbSecurityCont
 |-------|----------|
 | **Pre-auth bootstrap** | Login, register, password reset, OTP, Google register proof, JWT user lookup before tenant GUC (`resolveDashboardUserId`, `getAuthenticatedMarketplaceUserId` account/membership resolve after crypto verify) |
 | **Platform administration** | `/api/platform-admin/**` (cross-tenant) |
-| **Trusted system / ops** | `/api/health`, telemetry ingest when no tenant principal, cron-style jobs, `/api/user-activity/metrics` (cross-tenant aggregates) |
+| **Trusted system / ops** | `/api/health`, telemetry ingest when no tenant principal, cron-style jobs, `/api/user-activity/metrics` (cross-tenant aggregates), marketplace post-order client-match finalize (`ClientMatchCandidate` / prospect merge), platform-admin branches of `/api/buyers/return-stock` and `return-records-sync` |
 | **Driver JWT flows** | Driver routes (no `driver` principal in RLS yet — treat as system until a driver policy set exists) |
 | **Public storefront reads** | Unauthenticated storefront slug / by-distributor / latest-updates / followers-count |
 

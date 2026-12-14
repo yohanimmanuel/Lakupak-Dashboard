@@ -951,6 +951,14 @@ async function clearNullOriginOrders(tx: Tx, distributorId: number, orderIds: st
 
 export async function finalizeMarketplaceClientMatch(plan: MarketplaceMatchPlan, incomingOrderId: string) {
   if (!plan.candidate) return;
+  // Distributor CRM writes (ClientMatchCandidate / prospect merge) are not visible to
+  // marketplace GUCs — run as trusted post-order side effect.
+  const { runWithSystemBypassDb } = await import('@/lib/db');
+  return runWithSystemBypassDb(() => finalizeMarketplaceClientMatchInner(plan, incomingOrderId));
+}
+
+async function finalizeMarketplaceClientMatchInner(plan: MarketplaceMatchPlan, incomingOrderId: string) {
+  if (!plan.candidate) return;
   if (plan.kind === 'high') {
     await prisma.$transaction(async (tx) => {
       const undo = await mergeProspectIntoMarketplace(tx, {

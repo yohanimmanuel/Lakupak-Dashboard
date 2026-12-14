@@ -78,13 +78,13 @@ export async function actorOwnsOrder(
   return Boolean(assigned);
 }
 
-/** Hold bypass RLS GUCs for the whole order action (status, pay, return, etc.). */
+/** Bind tenant GUCs for the whole order action (status, pay, return, cancel, etc.). */
 export function runWithOrderActorDb<T>(actor: OrderActor, fn: () => Promise<T> | T): Promise<T> | T {
   if (actor.kind === 'sales') {
     return runAsAuthedDb(
       {
         userId: actor.distributorId,
-        principalType: 'dashboard',
+        principalType: 'sales',
         storefrontDistributorId: actor.distributorId,
       },
       fn,

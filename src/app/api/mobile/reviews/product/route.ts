@@ -30,12 +30,14 @@ export async function GET(request: NextRequest) {
     }
 
     const trimmedId = productId.trim();
-    const owner = await prisma.product.findUnique({ where: { productId: trimmedId }, select: { userId: true } });
-    if (!owner?.userId) {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404, headers });
+    const { getAuthenticatedMarketplaceUserId } = await import('@/utils/auth-helpers');
+    const auth = await getAuthenticatedMarketplaceUserId(request);
+    if (!auth.ok) {
+      return NextResponse.json(
+        auth.reason === 'suspended' ? { error: 'Account suspended' } : { error: 'Sign in to continue' },
+        { status: auth.reason === 'suspended' ? 403 : 401, headers },
+      );
     }
-    const guard = await requireDistributorMember(request, owner.userId, headers);
-    if (!guard.ok) return guard.response;
 
     const page = Math.max(1, parseInt(pageParam ?? String(DEFAULT_PAGE), 10) || DEFAULT_PAGE);
     const limit = Math.min(MAX_LIMIT, Math.max(1, parseInt(limitParam ?? String(DEFAULT_LIMIT), 10) || DEFAULT_LIMIT));
@@ -45,11 +47,18 @@ export async function GET(request: NextRequest) {
 
     return runAsAuthedDb(
       {
-        userId: guard.marketplaceUserId,
+        userId: auth.userId,
         principalType: 'marketplace',
-        storefrontDistributorId: owner.userId,
+        storefrontDistributorId: auth.distributorId,
       },
       async () => {
+    const owner = await prisma.product.findUnique({ where: { productId: trimmedId }, select: { userId: true } });
+    if (!owner?.userId) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404, headers });
+    }
+    const guard = await requireDistributorMember(request, owner.userId, headers);
+    if (!guard.ok) return guard.response;
+
     const [aggregateResult, ratingGroups, reviews] = await Promise.all([
       prisma.productReview.aggregate({
         where,

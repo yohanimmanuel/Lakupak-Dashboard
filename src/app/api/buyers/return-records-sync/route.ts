@@ -147,7 +147,8 @@ export async function POST(request: NextRequest) {
       const { runAsAuthedDb } = await import('@/lib/db');
       return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, execute);
     }
-    return execute();
+    const { runWithSystemBypassDb } = await import('@/lib/db');
+    return runWithSystemBypassDb(execute);
   } catch (error) {
     console.error('[return-records-sync] POST error', error);
     return NextResponse.json({ error: 'Failed to sync return records' }, { status: 500, headers });

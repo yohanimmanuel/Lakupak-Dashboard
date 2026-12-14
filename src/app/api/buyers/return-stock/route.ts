@@ -78,7 +78,8 @@ export async function POST(request: NextRequest) {
       const { runAsAuthedDb } = await import('@/lib/db');
       return runAsAuthedDb({ userId: authenticatedUserId, principalType: 'dashboard' }, execute);
     }
-    return execute();
+    const { runWithSystemBypassDb } = await import('@/lib/db');
+    return runWithSystemBypassDb(execute);
   } catch (error) {
     console.error('[return-stock] POST error', error);
     return NextResponse.json({ error: 'Failed to apply stock decision' }, { status: 500, headers });

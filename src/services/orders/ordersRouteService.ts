@@ -1,25 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runAsAuthedDb } from '@/lib/db';
-import { getAuthenticatedUserId } from '@/utils/auth-helpers';
+import { getAuthenticatedUserId, getAuthenticatedMarketplaceUserId } from '@/utils/auth-helpers';
 import { getOrdersHandler } from './getOrders';
 import { updateOrderHandler } from './updateOrder';
 import { deleteOrderHandler } from './deleteOrder';
 import { createDistributorOrderHandler } from './createDistributorOrder';
 
 /**
- * Dashboard order REST CRUD: hold bypass GUCs for the whole handler so FORCE RLS
- * under laku_app matches local postgres (handlers already scope by userId).
+ * Order REST mutations: bind tenant GUCs for dashboard, marketplace, or sales.
+ * Never run the handler bare under GUC mode — marketplace cancel used to hit
+ * "Database security context missing" when getAuthenticatedUserId returned null.
  */
-async function withDashboardOrderDb(
+async function withOrderMutationDb(
   request: NextRequest,
   fn: () => Promise<NextResponse>,
 ): Promise<NextResponse> {
   const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    // Let the handler emit its own auth error shape when it re-checks.
-    return fn();
+  if (userId) {
+    return runAsAuthedDb({ userId, principalType: 'dashboard' }, fn) as Promise<NextResponse>;
   }
-  return runAsAuthedDb({ userId, principalType: 'dashboard' }, fn) as Promise<NextResponse>;
+
+  const { getAuthenticatedSalesAgent } = await import('@/lib/sales/marketplaceSession');
+  const salesAuth = await getAuthenticatedSalesAgent(request);
+  if (salesAuth.ok) {
+    return runAsAuthedDb(
+      {
+        userId: salesAuth.session.distributorId,
+        principalType: 'sales',
+        storefrontDistributorId: salesAuth.session.distributorId,
+      },
+      fn,
+    ) as Promise<NextResponse>;
+  }
+  if (salesAuth.reason === 'invalid' || salesAuth.reason === 'inactive') {
+    return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
+  }
+
+  const marketplaceAuth = await getAuthenticatedMarketplaceUserId(request);
+  if (marketplaceAuth.ok) {
+    return runAsAuthedDb(
+      {
+        userId: marketplaceAuth.userId,
+        principalType: 'marketplace',
+        storefrontDistributorId: marketplaceAuth.distributorId,
+      },
+      fn,
+    ) as Promise<NextResponse>;
+  }
+
+  // No principal — handler returns its own Unauthorized without tenant queries.
+  return fn();
 }
 
 export async function GET(request: NextRequest) {
@@ -28,13 +58,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  return withDashboardOrderDb(request, () => createDistributorOrderHandler(request));
+  return withOrderMutationDb(request, () => createDistributorOrderHandler(request));
 }
 
 export async function PUT(request: NextRequest) {
-  return withDashboardOrderDb(request, () => updateOrderHandler(request));
+  return withOrderMutationDb(request, () => updateOrderHandler(request));
 }
 
 export async function DELETE(request: NextRequest) {
-  return withDashboardOrderDb(request, () => deleteOrderHandler(request));
+  return withOrderMutationDb(request, () => deleteOrderHandler(request));
 }
