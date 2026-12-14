@@ -3,6 +3,7 @@ import { prisma, runWithSystemBypassDb } from '@/lib/db';
 import { getClientIp, rateLimit } from '@/utils/rateLimiter';
 
 export async function POST(request: NextRequest) {
+  // Cross-tenant product aggregates (views/clicks/sales) — trusted system path (SEC-03).
   return runWithSystemBypassDb(async () => {
   try {
     // Public-ish analytics endpoint: rate limit per IP to reduce scraping/DB pressure.

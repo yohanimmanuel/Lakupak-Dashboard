@@ -378,6 +378,158 @@ describe('laku_app RLS isolation (staging proof)', () => {
     });
   });
 
+  it('marketplace principal can SELECT Active-membership distributor User/Company only', async () => {
+    const companyA = await prisma.company.create({
+      data: { name: 'RLS Co A' },
+      select: { id: true },
+    });
+    const companyB = await prisma.company.create({
+      data: { name: 'RLS Co B' },
+      select: { id: true },
+    });
+    const distributor = await prisma.user.create({
+      data: { email: 'rls-mp-user-dist@example.com', password: 'x', companyId: companyA.id },
+      select: { id: true },
+    });
+    const otherDist = await prisma.user.create({
+      data: { email: 'rls-mp-user-other@example.com', password: 'x', companyId: companyB.id },
+      select: { id: true },
+    });
+    const buyer = await prisma.marketplaceUser.create({
+      data: {
+        username: 'rls_mp_user_buyer',
+        phone: '+620000009904',
+        email: 'rls_mp_user_buyer@example.com',
+        name: 'RLS User Buyer',
+        storeName: 'Store',
+        chosenAddress: 'Addr',
+      },
+      select: { id: true },
+    });
+    await prisma.buyer.create({
+      data: {
+        buyerId: buildMobileBuyerId(buyer.id, distributor.id),
+        owner: 'RLS User Buyer',
+        email: 'rls_mp_user_buyer@example.com',
+        phone: '+620000009904',
+        storeName: 'Store',
+        businessType: 'Retail',
+        address: 'Addr',
+        status: 'Active',
+        userId: distributor.id,
+      },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, buyer.id, 'marketplace');
+      const users = await client.query<{ id: number }>(`SELECT id FROM "User" ORDER BY id`);
+      expect(users.rows.map((r) => r.id)).toEqual([distributor.id]);
+      const companies = await client.query<{ id: number }>(`SELECT id FROM "Company" ORDER BY id`);
+      expect(companies.rows.map((r) => r.id)).toEqual([companyA.id]);
+      const foreign = await client.query(`SELECT id FROM "User" WHERE id = $1`, [otherDist.id]);
+      expect(foreign.rowCount).toBe(0);
+    });
+  });
+
+  it('AiConversation rows are owner-scoped for dashboard principal', async () => {
+    const distA = await prisma.user.create({
+      data: { email: 'rls-ai-a@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const distB = await prisma.user.create({
+      data: { email: 'rls-ai-b@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const convA = await prisma.aiConversation.create({
+      data: { userId: distA.id, title: 'A' },
+      select: { id: true },
+    });
+    await prisma.aiConversation.create({
+      data: { userId: distB.id, title: 'B' },
+      select: { id: true },
+    });
+    await prisma.aiMessage.create({
+      data: { conversationId: convA.id, role: 'user', content: 'hi' },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, distA.id, 'dashboard');
+      const convs = await client.query<{ id: string }>(
+        `SELECT id FROM "AiConversation" ORDER BY id`,
+      );
+      expect(convs.rows.map((r) => r.id)).toEqual([convA.id]);
+      const msgs = await client.query<{ conversationId: string }>(
+        `SELECT "conversationId" FROM "AiMessage"`,
+      );
+      expect(msgs.rows.map((r) => r.conversationId)).toEqual([convA.id]);
+    });
+  });
+
+  it('FavoriteProduct is scoped via SalesAgent.userId for dashboard principal', async () => {
+    const distA = await prisma.user.create({
+      data: { email: 'rls-fav-a@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const distB = await prisma.user.create({
+      data: { email: 'rls-fav-b@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const productA = await prisma.product.create({
+      data: {
+        productId: 'P-RLS-FAV-A',
+        name: 'Fav A',
+        description: 'A',
+        productType: 'T',
+        brand: 'B',
+        supplier: 'S',
+        status: 'Published',
+        itemCategory: 'Default',
+        images: [],
+        marketplaceStatus: 'Published',
+        userId: distA.id,
+      },
+      select: { id: true },
+    });
+    const productB = await prisma.product.create({
+      data: {
+        productId: 'P-RLS-FAV-B',
+        name: 'Fav B',
+        description: 'B',
+        productType: 'T',
+        brand: 'B',
+        supplier: 'S',
+        status: 'Published',
+        itemCategory: 'Default',
+        images: [],
+        marketplaceStatus: 'Published',
+        userId: distB.id,
+      },
+      select: { id: true },
+    });
+    const agentA = await prisma.salesAgent.create({
+      data: { name: 'Agent A', userId: distA.id },
+      select: { id: true },
+    });
+    const agentB = await prisma.salesAgent.create({
+      data: { name: 'Agent B', userId: distB.id },
+      select: { id: true },
+    });
+    await prisma.favoriteProduct.create({
+      data: { salesAgentId: agentA.id, productId: productA.id },
+    });
+    await prisma.favoriteProduct.create({
+      data: { salesAgentId: agentB.id, productId: productB.id },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, distA.id, 'dashboard');
+      const rows = await client.query<{ productId: number }>(
+        `SELECT "productId" FROM "FavoriteProduct" ORDER BY "productId"`,
+      );
+      expect(rows.rows.map((r) => r.productId)).toEqual([productA.id]);
+    });
+  });
+
   it('Supplier rows are tenant-scoped for dashboard principal', async () => {
     const distA = await prisma.user.create({
       data: { email: 'rls-sup-a@example.com', password: 'x' },

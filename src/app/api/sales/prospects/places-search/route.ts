@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
+import { runAsAuthedDb } from '@/lib/db';
 import {
   runPlacesProspecting,
   type PlacesProspectCriteria,
@@ -41,59 +41,57 @@ function readCriteria(record: Record<string, unknown>): PlacesProspectCriteria {
  * Server-side Google Places (New) Text Search → optional Prospect rows.
  */
 export async function POST(request: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  await setDbSecurityContextFromRequest(request, userId);
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+    const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+    const criteria = readCriteria(record);
+    const result = await runPlacesProspecting(userId, criteria);
 
-  const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
-  const criteria = readCriteria(record);
-  const result = await runPlacesProspecting(userId, criteria);
+    if (!result.ok) {
+      return NextResponse.json(
+        {
+          error: result.error || 'Places search failed',
+          query: result.query,
+          candidates: [],
+          createdCount: 0,
+          skippedCount: 0,
+        },
+        { status: 502 },
+      );
+    }
 
-  if (!result.ok) {
-    return NextResponse.json(
-      {
-        error: result.error || 'Places search failed',
-        query: result.query,
-        candidates: [],
-        createdCount: 0,
-        skippedCount: 0,
-      },
-      { status: 502 },
-    );
-  }
-
-  return NextResponse.json({
-    query: result.query,
-    includedType: result.includedType,
-    createdCount: result.createdCount,
-    skippedCount: result.skippedCount,
-    candidates: result.candidates.map((c) => ({
-      placeId: c.placeId,
-      storeName: c.storeName,
-      owner: c.owner,
-      phone: c.phone,
-      address: c.address,
-      region: c.region,
-      buyerType: c.buyerType,
-      notes: c.notes,
-      googleMapsUri: c.googleMapsUri,
-      latitude: c.latitude,
-      longitude: c.longitude,
-      created: c.created,
-      skippedReason: c.skippedReason ?? null,
-      buyerId: c.prospect?.buyerId ?? null,
-    })),
-  });
+    return NextResponse.json({
+      query: result.query,
+      includedType: result.includedType,
+      createdCount: result.createdCount,
+      skippedCount: result.skippedCount,
+      candidates: result.candidates.map((c) => ({
+        placeId: c.placeId,
+        storeName: c.storeName,
+        owner: c.owner,
+        phone: c.phone,
+        address: c.address,
+        region: c.region,
+        buyerType: c.buyerType,
+        notes: c.notes,
+        googleMapsUri: c.googleMapsUri,
+        latitude: c.latitude,
+        longitude: c.longitude,
+        created: c.created,
+        skippedReason: c.skippedReason ?? null,
+        buyerId: c.prospect?.buyerId ?? null,
+      })),
+    });
   });
 }

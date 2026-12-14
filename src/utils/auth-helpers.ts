@@ -124,45 +124,49 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
 
   if (!Number.isInteger(userId) || userId <= 0) return { ok: false, reason: 'invalid_token' };
 
-  const { runWithSystemBypassDb, setDbSecurityContext } = await import('@/lib/db');
+  const { runWithDbSecurityContext, setDbSecurityContext } = await import('@/lib/db');
+  const securityContext = {
+    userId,
+    principalType: 'marketplace' as const,
+    bypassRls: false,
+    skipRateLimit: true,
+    storefrontDistributorId:
+      typeof claimedDistributorId === 'number' && claimedDistributorId > 0
+        ? claimedDistributorId
+        : null,
+    ip: getClientIp(req),
+    userAgent: req.headers.get('user-agent') || undefined,
+  };
 
-  // JWT already verified — account + Active membership checks are app authz.
-  // Do not depend on MarketplaceUser/User RLS here (marketplace principal cannot
-  // read distributor User rows; that previously wiped storefrontDistributorId).
+  // Conventional buyer path: marketplace principal + own MarketplaceUser / Active LKB.
+  // Distributor User/Company SELECT is allowed by membership-scoped RLS (20261214140000).
   try {
-    const resolved = await runWithSystemBypassDb(async () => {
-      const u = await prisma.marketplaceUser.findUnique({
+    const u = await runWithDbSecurityContext(securityContext, () =>
+      prisma.marketplaceUser.findUnique({
         where: { id: userId },
         select: { isSuspended: true, tokenVersion: true },
-      });
-      if (!u) return { ok: false as const, reason: 'invalid_token' as const };
-      if (u.isSuspended) return { ok: false as const, reason: 'suspended' as const };
-      if (claimedTv !== (u.tokenVersion ?? 0)) {
-        return { ok: false as const, reason: 'invalid_token' as const };
-      }
-      // Active membership only. Do not keep a revoked/pending JWT claim live.
-      const distributorId = await activeStorefrontDistributorId(userId, claimedDistributorId);
-      return { ok: true as const, distributorId };
-    });
-    if (!resolved.ok) return { ok: false, reason: resolved.reason };
-
-    setDbSecurityContext({
-      userId,
-      principalType: 'marketplace',
-      bypassRls: false,
-      skipRateLimit: true,
-      storefrontDistributorId: resolved.distributorId,
-      ip: getClientIp(req),
-      userAgent: req.headers.get('user-agent') || undefined,
-    });
-
-    return {
-      ok: true,
-      userId,
-      distributorId: resolved.distributorId,
-    };
+      }),
+    );
+    if (!u) return { ok: false, reason: 'invalid_token' };
+    if (u.isSuspended) return { ok: false, reason: 'suspended' };
+    if (claimedTv !== (u.tokenVersion ?? 0)) return { ok: false, reason: 'invalid_token' };
   } catch {
     return { ok: false, reason: 'invalid_token' };
   }
+
+  const distributorId = await runWithDbSecurityContext(securityContext, () =>
+    activeStorefrontDistributorId(userId, claimedDistributorId),
+  );
+
+  setDbSecurityContext({
+    ...securityContext,
+    storefrontDistributorId: distributorId,
+  });
+
+  return {
+    ok: true,
+    userId,
+    distributorId,
+  };
 }
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runDistributorAppAssistant } from '@/lib/lakuAi/runDistributorAppAssistant';
-import { setDbSecurityContextFromRequest, runWithSystemBypassDb } from '@/lib/db';
+import { runAsAuthedDb } from '@/lib/db';
 import { assistantEventResponse, type AssistantStreamResult } from '@/lib/lakuAi/assistantStream';
 import type { AssistantActivity } from '@/lib/lakuAi/aiActivityStatus';
 
@@ -55,40 +55,38 @@ async function runChat(
 }
 
 export async function POST(request: NextRequest) {
-  return runWithSystemBypassDb(async () => {
   const userId = await getSessionUserId();
   if (userId == null) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  await setDbSecurityContextFromRequest(request, userId);
+  return runAsAuthedDb({ userId, principalType: 'dashboard' }, async () => {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+    const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+    const message = String(record.message ?? '').trim();
+    const locale = typeof record.locale === 'string' ? record.locale : null;
+    const historyRaw = Array.isArray(record.history) ? record.history : [];
+    const history = historyRaw
+      .map((row) => {
+        if (!row || typeof row !== 'object') return null;
+        const r = row as Record<string, unknown>;
+        const role = r.role === 'assistant' ? 'assistant' : r.role === 'user' ? 'user' : null;
+        const content = String(r.content ?? '').trim();
+        if (!role || !content) return null;
+        return { role, content } as const;
+      })
+      .filter(Boolean) as Array<{ role: 'user' | 'assistant'; content: string }>;
 
-  const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
-  const message = String(record.message ?? '').trim();
-  const locale = typeof record.locale === 'string' ? record.locale : null;
-  const historyRaw = Array.isArray(record.history) ? record.history : [];
-  const history = historyRaw
-    .map((row) => {
-      if (!row || typeof row !== 'object') return null;
-      const r = row as Record<string, unknown>;
-      const role = r.role === 'assistant' ? 'assistant' : r.role === 'user' ? 'user' : null;
-      const content = String(r.content ?? '').trim();
-      if (!role || !content) return null;
-      return { role, content } as const;
-    })
-    .filter(Boolean) as Array<{ role: 'user' | 'assistant'; content: string }>;
+    if (!message) {
+      return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
+    }
 
-  if (!message) {
-    return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
-  }
-
-  return assistantEventResponse((onStatus) => runChat(userId, message, history, locale, onStatus));
+    return assistantEventResponse((onStatus) => runChat(userId, message, history, locale, onStatus));
   });
 }

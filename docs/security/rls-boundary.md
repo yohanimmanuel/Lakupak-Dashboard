@@ -7,13 +7,13 @@
 | App-layer tenancy (`requireDashboardUser`, marketplace membership checks) | **Primary boundary (always)** |
 | Role `laku_app` + least-privilege `GRANT`s | Migration `20261206220000_app_role_force_rls` |
 | `FORCE ROW LEVEL SECURITY` on Order, Product, Buyer, Offer, tokens, MarketplaceUser, Address, Supplier, variants, OrderItem, Sales* | `20261206220000` + `20261214120000_rls_sec_tenant_policies` |
-| Policies using `current_setting('app.user_id')` / `app.principal_type` / `app.bypass_rls` | Same; sales principal treated like dashboard for distributor rows |
+| Policies using `current_setting('app.user_id')` / `app.principal_type` / `app.bypass_rls` | Same; sales principal treated like dashboard for distributor rows; marketplace may SELECT Active-membership `User`/`Company` (`20261214140000`) |
 | Runtime `SET LOCAL` via Prisma query wrapper + `withDbRlsTransaction` | Wired in `src/lib/db.ts`; **opt-in** with `DB_APPLY_RLS_GUC=true` (or auto when URL is `laku_app`) |
 | Authenticated path | `runAsAuthedDb` / GraphQL / auth helpers use **`bypassRls: false`** (SEC-01) |
 | Privileged path | `runWithSystemBypassDb` only — see [rls-bypass-classification.md](./rls-bypass-classification.md) (SEC-03) |
 | Missing context under GUC mode | **Fail closed** (throws) — SEC-04/12 |
 | Automated proof | `tests/integration/rls-app-role-isolation.test.ts` (`npm run test:rls`) |
-| Runtime role verify | `GET /api/health` → `dbRole` (SEC-07) |
+| Runtime role verify | `GET /api/health` public ok/db/ts; `dbRole` only with `HEALTH_DIAGNOSTICS_TOKEN` (SEC-07) |
 | Strict TLS | `DB_SSL_REJECT_UNAUTHORIZED=true` refuses start without CA (SEC-08) |
 | Object-level audit | [object-level-auth-checklist.md](./object-level-auth-checklist.md) (SEC-09) |
 | Production `DATABASE_URL` as `laku_app` | Cut over only after staging smoke below |
@@ -60,7 +60,8 @@ Local stays on postgres so you always see data. Production uses `laku_app` once 
    - Marketplace login/register / sales-login (pre-auth `runWithSystemBypassDb` only)
    - Sales session (`principalType: 'sales'`, distributor `userId`, no bypass)
    - Storefront scope from JWT `distributorId` + `storefrontDistributorId` ALS stash when Buyer lookup is empty
-   - Confirm `/api/health` `dbRole.currentUser` is `laku_app` with `rolsuper=false` and `rolbypassrls=false`
+   - Confirm `/api/health` with `HEALTH_DIAGNOSTICS_TOKEN`: `dbRole.currentUser` is `laku_app` with `rolsuper=false` and `rolbypassrls=false`
+   - Apply `20261214140000_rls_sec_remaining_policies` so buyer storefront can read membership distributor `User`/`Company` without system bypass
 4. **Preview first**: Vercel Preview `DATABASE_URL` = `laku_app.…` (same **aws-1** pooler host as postgres), `DIRECT_URL` = owner, `DB_APPLY_RLS_GUC=true`. Smoke dashboard login + home metrics + marketplace web login.
 5. Then Production with the same three vars. Keep local `.env` on `postgres.…`.
 6. Instant rollback: Production `DATABASE_URL` → `postgres.…`, `DB_APPLY_RLS_GUC` → `false`, redeploy.

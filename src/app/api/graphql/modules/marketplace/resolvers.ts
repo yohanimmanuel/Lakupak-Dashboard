@@ -111,15 +111,21 @@ export const marketplaceResolvers = {
       // membership re-resolve when Apollo context missed distributorId.
       let distributorIds = user.distributorId ? [user.distributorId] : [];
       if (distributorIds.length === 0) {
-        const { getDbSecurityContext, setDbSecurityContext, runWithSystemBypassDb } =
+        const { getDbSecurityContext, setDbSecurityContext, runWithDbSecurityContext } =
           await import('@/lib/db');
         const stashed = getDbSecurityContext()?.storefrontDistributorId;
         if (typeof stashed === 'number' && stashed > 0) {
           distributorIds = [stashed];
         } else {
           const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
-          const resolved = await runWithSystemBypassDb(() =>
-            activeStorefrontDistributorId(user.id),
+          const resolved = await runWithDbSecurityContext(
+            {
+              userId: user.id,
+              principalType: 'marketplace',
+              bypassRls: false,
+              skipRateLimit: true,
+            },
+            () => activeStorefrontDistributorId(user.id),
           );
           if (resolved) {
             distributorIds = [resolved];

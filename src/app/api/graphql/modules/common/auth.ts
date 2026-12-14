@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { GraphQLError } from 'graphql';
-import { prisma, runWithSystemBypassDb } from '@/lib/db';
+import { prisma, runWithDbSecurityContext, runWithSystemBypassDb } from '@/lib/db';
 import {
   JWT_ISSUER_DASHBOARD,
   JWT_ISSUER_MARKETPLACE,
@@ -142,12 +142,18 @@ export async function resolveMarketplaceGraphQLUser(
   tokenVersion?: number,
 ): Promise<number | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  // Auth bootstrap: same as dashboard JWT resolve — don't require tenant GUC yet.
-  const user = await runWithSystemBypassDb(() =>
-    prisma.marketplaceUser.findUnique({
-      where: { id: userId },
-      select: { id: true, isSuspended: true, suspensionReason: true, tokenVersion: true },
-    }),
+  const user = await runWithDbSecurityContext(
+    {
+      userId,
+      principalType: 'marketplace',
+      bypassRls: false,
+      skipRateLimit: true,
+    },
+    () =>
+      prisma.marketplaceUser.findUnique({
+        where: { id: userId },
+        select: { id: true, isSuspended: true, suspensionReason: true, tokenVersion: true },
+      }),
   );
   if (!user) return null;
   if (user.isSuspended) {
@@ -249,14 +255,20 @@ export async function resolveGraphQLUserFromAccessToken(
 
   const id = await resolveMarketplaceGraphQLUser(payload.sub, payload.tv ?? 0);
   if (!id) return null;
-  // Active storefront only — membership/distributor open checks need User rows
-  // the marketplace principal cannot read under RLS.
+  // Active storefront only (membership-scoped User SELECT under marketplace principal).
   const claimed =
     typeof payload.distributorId === 'number' && payload.distributorId > 0
       ? payload.distributorId
       : null;
-  const distributorId = await runWithSystemBypassDb(() =>
-    activeStorefrontDistributorId(id, claimed),
+  const distributorId = await runWithDbSecurityContext(
+    {
+      userId: id,
+      principalType: 'marketplace',
+      bypassRls: false,
+      skipRateLimit: true,
+      storefrontDistributorId: claimed,
+    },
+    () => activeStorefrontDistributorId(id, claimed),
   );
   return {
     id,

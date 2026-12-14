@@ -20,11 +20,7 @@ export async function requireDistributorMember(
       ),
     };
   }
-  // Prefer Active storefront from auth; also accept membership if ALS missed distributorId.
-  const { runWithSystemBypassDb } = await import('@/lib/db');
-  const isMember = await runWithSystemBypassDb(() =>
-    isMarketplaceMember(auth.userId, distributorId),
-  );
+  const isMember = await isMarketplaceMember(auth.userId, distributorId);
   if (
     (auth.distributorId != null && auth.distributorId !== distributorId) ||
     !isMember
