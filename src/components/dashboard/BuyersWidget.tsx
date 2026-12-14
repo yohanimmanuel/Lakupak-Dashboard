@@ -39,81 +39,70 @@ export default function BuyersWidget({
   const t = useTranslations('dashboard.home.widgets.buyers');
   const tCommon = useTranslations('dashboard.common');
 
+  const maxRevenue = Math.max(1, ...topBuyers.map((buyer) => buyer.revenue));
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2 @lg:grid-cols-3">
-        <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+    <div className="min-w-0 space-y-4">
+      <div className="grid grid-cols-2 gap-4 border-b border-[#e6e6e6] pb-4 @md:grid-cols-4">
+        <div>
           <p className="text-xs text-gray-500">{t('totalBuyers')}</p>
-          <p className="mt-1 text-xl font-semibold text-black">{totalBuyers.toLocaleString()}</p>
-          <p className="mt-1 text-[11px] uppercase tracking-wide text-gray-500">
-            {tCommon('active')}:{' '}
-            <span className="font-semibold text-black">{activeBuyers.toLocaleString()}</span>
-          </p>
+          <p className="mt-1 text-2xl font-semibold text-black">{totalBuyers.toLocaleString()}</p>
+          <p className="text-xs text-gray-500">{tCommon('active')}: {activeBuyers.toLocaleString()}</p>
         </div>
-        <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+        <div>
           <p className="text-xs text-gray-500">{t('avgOrderValue')}</p>
-          <p className="mt-1 text-xl font-semibold text-black">
-            {formatCurrency(avgOrderValue, userCurrency)}
-          </p>
-          <p className="mt-1 text-[11px] uppercase tracking-wide text-gray-500">
-            {t('acrossOrders', { count: totalOrders.toLocaleString() })}
-          </p>
+          <p className="mt-1 text-xl font-semibold text-black">{formatCurrency(avgOrderValue, userCurrency)}</p>
+          <p className="text-xs text-gray-500">{t('acrossOrders', { count: totalOrders.toLocaleString() })}</p>
         </div>
-        <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+        <div>
           <p className="text-xs text-gray-500">{t('piecesSold')}</p>
-          <p className="mt-1 text-xl font-semibold text-black">
-            {totalPiecesSold.toLocaleString()}
-          </p>
-          <p className="mt-1 text-[11px] uppercase tracking-wide text-gray-500">
-            {tCommon('units')} {totalUnitsSold.toLocaleString()}
-          </p>
+          <p className="mt-1 text-2xl font-semibold text-black">{totalPiecesSold.toLocaleString()}</p>
+          <p className="text-xs text-gray-500">{tCommon('units')} {totalUnitsSold.toLocaleString()}</p>
+        </div>
+        <div>
+          <p className="text-xs text-gray-500">{tCommon('orders')}</p>
+          <p className="mt-1 text-2xl font-semibold text-black">{totalOrders.toLocaleString()}</p>
         </div>
       </div>
-      {topBuyers.length === 0 ? (
-        <div className="flex h-40 flex-col items-center justify-center rounded-lg">
-          <Users className="mb-3 h-8 w-8 text-gray-300" />
-          <p className="text-sm font-semibold text-gray-600">{t('emptyTitle')}</p>
-          <p className="mt-1 text-xs text-gray-500">{t('emptyHint')}</p>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t('topBuyers')}</h3>
+      {topBuyers.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px] text-left text-xs">
+            <thead className="border-b border-[#e6e6e6] text-gray-500">
+              <tr>
+                <th className="py-2 pr-4 font-medium">#</th>
+                <th className="py-2 pr-4 font-medium">{t('totalBuyers')}</th>
+                <th className="py-2 pr-4 font-medium">{tCommon('orders')}</th>
+                <th className="py-2 pr-4 font-medium">{tCommon('revenue')}</th>
+                <th className="py-2 pr-4 font-medium">{tCommon('pieces')}</th>
+                <th className="py-2 font-medium">{t('topBuyers')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {topBuyers.map((buyer, index) => (
+                <tr key={buyer.buyerId} className="border-b border-[#e6e6e6] last:border-0">
+                  <td className="py-3 pr-4 text-gray-500">{index + 1}</td>
+                  <td className="py-3 pr-4">
+                    <p className="font-semibold text-black">{buyer.name}</p>
+                    <p className="text-gray-500">{translateRecordStatus(buyer.status)}</p>
+                  </td>
+                  <td className="py-3 pr-4">{buyer.orders.toLocaleString()}</td>
+                  <td className="py-3 pr-4 font-semibold text-black">{formatCurrency(buyer.revenue, userCurrency)}</td>
+                  <td className="py-3 pr-4">{buyer.pieces.toLocaleString()}</td>
+                  <td className="w-32 py-3">
+                    <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                      <div className="h-full rounded-full bg-[#0a61d7]" style={{ width: `${Math.max(0, Math.min(100, buyer.revenue / maxRevenue * 100))}%` }} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
-        <div>
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            {t('topBuyers')}
-          </h3>
-          <ul className="space-y-3">
-            {topBuyers.map((buyer, index) => (
-              <li
-                key={buyer.buyerId}
-                className="flex items-center justify-between rounded-lg border border-[#e6e6e6] bg-white px-4 py-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f7faff] text-xs font-semibold text-[#0a61d7]">
-                    {index + 1}
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-black">{buyer.name}</p>
-                    <p className="text-xs text-gray-500">{translateRecordStatus(buyer.status)}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-6 text-sm">
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500">{tCommon('orders')}</p>
-                    <p className="font-semibold text-black">{buyer.orders.toLocaleString()}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500">{tCommon('revenue')}</p>
-                    <p className="font-semibold text-black">
-                      {formatCurrency(buyer.revenue, userCurrency)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500">{tCommon('pieces')}</p>
-                    <p className="font-semibold text-black">{buyer.pieces.toLocaleString()}</p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+        <div className="flex flex-col items-center justify-center py-6 text-center">
+          <Users className="mb-2 h-7 w-7 text-gray-300" />
+          <p className="text-sm font-semibold text-gray-600">{t('emptyTitle')}</p>
+          <p className="text-xs text-gray-500">{t('emptyHint')}</p>
         </div>
       )}
     </div>
