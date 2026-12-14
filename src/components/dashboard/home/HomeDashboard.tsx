@@ -4,22 +4,20 @@ import { SkeletonHomePage } from '@/components/skeleton/SkeletonHomePage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
 import {
-  GripVertical,
   DollarSign,
   ShoppingCart,
   Package,
   ArrowRight,
   Settings2,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { useUserStore } from '@/store/userStore';
 import {
   AnalyticsMetricCard,
   calculateRevenueData,
   calculateTopProducts,
-  formatCurrency,
 } from '@/components/analyticsperformance/FinancialAnalytics';
 import { calculateSalesMetrics } from '@/components/analyticsperformance/CustomerSalesAnalytics';
 import { getDefaultCurrency, formatCompactCurrency } from '@/utils/currencyUtils';
@@ -53,7 +51,6 @@ import {
   WIDGET_LIBRARY,
   DEFAULT_WIDGET_ORDER,
   WIDGET_ID_SET,
-  UNIFORM_WIDGET_LAYOUT,
   MAX_PIPELINE_ROWS,
   MAX_PRODUCT_PERFORMANCE_ROWS,
   getWidgetLayoutStorageKey,
@@ -95,6 +92,12 @@ export default function HomeDashboard() {
     translateOrderStatus,
   } = useHomeTranslations();
   const { user, isHydrated } = useUserStore();
+  const locale = useLocale();
+  const compactMoney = (value: number) => {
+    const formatted = formatCompactCurrency(value, user?.currency || getDefaultCurrency());
+    if (locale !== 'id') return formatted;
+    return formatted.replace(/(\d)\.(\d)/g, '$1,$2').replace(/([BMk])$/, (_match, suffix: string) => ({ B: 'M', M: 'jt', k: 'rb' })[suffix] || suffix);
+  };
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
@@ -117,9 +120,6 @@ export default function HomeDashboard() {
   } | null>(null);
   const [widgetOrder, setWidgetOrder] =
     useState<WidgetId[]>(DEFAULT_WIDGET_ORDER);
-  const [draggingWidget, setDraggingWidget] = useState<WidgetId | null>(null);
-  const [hoverWidget, setHoverWidget] = useState<WidgetId | null>(null);
-  const [draggingSource, setDraggingSource] = useState<'layout' | 'library' | null>(null);
   const [isWidgetManagerOpen, setIsWidgetManagerOpen] = useState(false);
   const widgetManagerRef = useRef<HTMLDivElement | null>(null);
   const widgetManagerToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -814,7 +814,7 @@ const supplierInsights = useMemo(() => {
       {
         id: 'orderVolume',
         title: t('stats.orderVolume'),
-        value: formatCurrency(orderVolume, userCurrency),
+        value: compactMoney(orderVolume),
         change: orderGrowth.orderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.orderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.orderVolumePrevious, userCurrency),
@@ -844,7 +844,7 @@ const supplierInsights = useMemo(() => {
       {
         id: 'averageOrderVolume',
         title: t('stats.averageOrderVolume'),
-        value: formatCurrency(averageOrderVolume, userCurrency),
+        value: compactMoney(averageOrderVolume),
         change: orderGrowth.averageOrderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.averageOrderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.averageOrderVolumePrevious, userCurrency),
@@ -861,149 +861,8 @@ const supplierInsights = useMemo(() => {
     orders.length,
     orderGrowth,
     t,
+    locale,
   ]);
-
-  const handleDragStart = (
-    event: React.DragEvent<HTMLDivElement>,
-    id: WidgetId,
-  ) => {
-    setDraggingWidget(id);
-    setDraggingSource('layout');
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', id);
-    event.dataTransfer.setData('application/widget-source', 'layout');
-  };
-
-  const handleDragEnter = (id: WidgetId) => {
-    if (draggingWidget && draggingWidget !== id) {
-      setHoverWidget(id);
-    }
-  };
-
-  const handleDragLeave = (id: WidgetId) => {
-    if (hoverWidget === id) {
-      setHoverWidget(null);
-    }
-  };
-
-  const handleLibraryDragStart = (
-    event: React.DragEvent<HTMLDivElement>,
-    id: WidgetId,
-  ) => {
-    setDraggingWidget(id);
-    setDraggingSource('library');
-    event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('text/plain', id);
-    event.dataTransfer.setData('application/widget-source', 'library');
-  };
-
-  const getDragContext = (
-    event: React.DragEvent,
-  ): { sourceId: WidgetId | null; sourceType: 'layout' | 'library' } => {
-    const rawId = draggingWidget ?? (event.dataTransfer.getData('text/plain') as WidgetId);
-    if (!rawId) {
-      return { sourceId: null, sourceType: 'layout' };
-    }
-
-    const rawSource =
-      draggingSource ??
-      (event.dataTransfer.getData('application/widget-source') as 'layout' | 'library');
-
-    const normalizedSource = rawSource === 'library' ? 'library' : 'layout';
-
-    if (normalizedSource === 'library' && widgetOrder.includes(rawId)) {
-      return { sourceId: rawId, sourceType: 'layout' };
-    }
-
-    return { sourceId: rawId, sourceType: normalizedSource };
-  };
-
-  const handleDrop = (
-    event: React.DragEvent<HTMLDivElement>,
-    targetId: WidgetId,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const { sourceId, sourceType } = getDragContext(event);
-    if (!sourceId) {
-      handleDragEnd();
-      return;
-    }
-
-    if (sourceType === 'layout') {
-      if (sourceId === targetId) {
-        handleDragEnd();
-        return;
-      }
-      if (!widgetOrder.includes(sourceId) || !widgetOrder.includes(targetId)) {
-        handleDragEnd();
-        return;
-      }
-      setWidgetOrder((prev) => {
-        const next = [...prev];
-        const fromIndex = next.indexOf(sourceId);
-        const toIndex = next.indexOf(targetId);
-        if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
-          return prev;
-        }
-        next.splice(fromIndex, 1);
-        // Place widget exactly where user dropped it. After removal: moving right and adjacent → insert at toIndex; moving right and not adjacent → insert at toIndex-1; moving left → insert at toIndex.
-        const movingRight = fromIndex < toIndex;
-        const insertAt = movingRight
-          ? (toIndex === fromIndex + 1 ? toIndex : toIndex - 1)
-          : toIndex;
-        next.splice(insertAt, 0, sourceId);
-        return next;
-      });
-    } else {
-      setWidgetOrder((prev) => {
-        if (prev.includes(sourceId)) {
-          return prev;
-        }
-        const next = [...prev];
-        const insertAt = next.indexOf(targetId);
-        if (insertAt === -1) {
-          next.push(sourceId);
-        } else {
-          next.splice(insertAt, 0, sourceId);
-        }
-        return next;
-      });
-    }
-
-    handleDragEnd();
-  };
-
-  const handleDragEnd = () => {
-    setDraggingWidget(null);
-    setHoverWidget(null);
-    setDraggingSource(null);
-  };
-
-  const handleDropToEnd = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const { sourceId, sourceType } = getDragContext(event);
-    if (!sourceId) {
-      handleDragEnd();
-      return;
-    }
-
-    if (sourceType === 'layout') {
-      if (!widgetOrder.includes(sourceId)) {
-        handleDragEnd();
-        return;
-      }
-      setWidgetOrder((prev) => {
-        const next = prev.filter((id) => id !== sourceId);
-        next.push(sourceId);
-        return next;
-      });
-    } else {
-      setWidgetOrder((prev) => (prev.includes(sourceId) ? prev : [...prev, sourceId]));
-    }
-
-    handleDragEnd();
-  };
 
   const handleWidgetToggle = (id: WidgetId) => {
     setWidgetOrder((prev) => {
@@ -1146,82 +1005,50 @@ const supplierInsights = useMemo(() => {
   const getWidgetMeta = (widgetId: WidgetId) =>
     WIDGET_LIBRARY.find((widget) => widget.id === widgetId);
 
-  const activeWidgets: WidgetId[] = widgetOrder;
+  // Fixed Nexus-inspired composition. The library controls visibility, not position.
+  const visibleWidgets = new Set(widgetOrder);
+  const sidebarWidgetIds: WidgetId[] = ['inventory', 'conversion', 'opportunities', 'sales', 'salesJobs'];
+  const mainWidgetIds: WidgetId[] = ['orders', 'products', 'buyers', 'suppliers', 'analytics'];
 
-  const renderedWidgets: React.ReactNode =
-    activeWidgets.length === 0
-      ? (
-          <div className="col-span-1 @4xl/main:col-span-2 flex min-h-[320px] flex-col items-center justify-center rounded-lg bg-white text-center">
-            <Settings2 className="mb-3 h-8 w-8 text-[#0a61d7]" />
-            <p className="text-sm font-semibold text-black">
-              {t('noWidgetsSelected')}
-            </p>
-            <p className="text-xs text-gray-500">
-              {t('noWidgetsSelectedHint')}
-            </p>
+  const renderDashboardPanel = (id: WidgetId, compact = false) => {
+    const meta = WIDGET_LIBRARY.find((widget) => widget.id === id);
+    if (!meta || !visibleWidgets.has(id)) return null;
+    const { content, action } = renderWidget(id);
+    const Icon = meta.icon;
+    if (compact && ['conversion', 'opportunities', 'inventory', 'sales'].includes(id)) {
+      const isAi = id === 'conversion' || id === 'opportunities';
+      return (
+        <article key={id} data-widget-id={id} className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-3">
+          <div className="mb-2 flex min-w-0 items-center gap-2">
+            <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${id === 'inventory' ? 'bg-red-50 text-red-600' : 'bg-[#f7faff] text-[#0a61d7]'}`}>
+              <Icon className="h-3.5 w-3.5" />
+            </span>
+            <p className="min-w-0 text-xs font-medium text-gray-500">{widgetName(id)}</p>
           </div>
-        )
-      : activeWidgets.map((id) => {
-          const meta = getWidgetMeta(id);
-          if (!meta) {
-            return null;
-          }
-          const { content, action } = renderWidget(id);
-          const Icon = meta.icon;
-          return (
-            <div
-              key={id}
-              data-widget-id={id}
-              draggable
-              onDragStart={(event) => handleDragStart(event, id)}
-              onDragEnter={() => handleDragEnter(id)}
-              onDragLeave={() => handleDragLeave(id)}
-              onDragEnd={handleDragEnd}
-              onDrop={(event) => handleDrop(event, id)}
-              onDragOver={(event) => event.preventDefault()}
-              aria-grabbed={draggingWidget === id}
-              className={`${UNIFORM_WIDGET_LAYOUT} min-w-0 rounded-lg transition-all ${
-                id === 'conversion' ? 'min-h-[420px]' : ''
-              } ${
-                hoverWidget === id ? 'ring-2 ring-[#0a61d7]/60' : ''
-              } ${draggingWidget === id ? 'opacity-75' : 'opacity-100'}`}
-            >
-              <article className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
-                <div className="flex min-w-0 items-center justify-between gap-3 border-b border-[#e6e6e6] px-4 py-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <button
-                      type="button"
-                      className="inline-flex shrink-0 items-center justify-center text-gray-400 hover:text-[#0a61d7] focus:outline-none"
-                      aria-label={tCommon('dragToReorder')}
-                    >
-                      <GripVertical className="h-4 w-4" />
-                    </button>
-                    <div className="flex min-w-0 items-center gap-2">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-semibold leading-none text-black">
-                          {widgetName(id)}
-                        </h2>
-                        {id === 'opportunities' || id === 'conversion' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#f7faff] px-2 py-0.5 text-[11px] font-semibold leading-none text-[#0a61d7]">
-                            <Sparkles className="h-3 w-3" />
-                            {widgetText(id, 'aiAnalysis')}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                  {action ? (
-                    <div className="flex shrink-0 items-center">{action}</div>
-                  ) : null}
-                </div>
-                <div className="min-w-0 overflow-hidden p-4">{content}</div>
-              </article>
-            </div>
-          );
-        });
+          {isAi ? content : <div className="min-w-0">{content}</div>}
+          {!isAi && id !== 'inventory' && action && <div className="mt-3">{action}</div>}
+        </article>
+      );
+    }
+    return (
+      <article key={id} data-widget-id={id} className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#e6e6e6] px-3 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {id !== 'inventory' && (
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
+                <Icon className="h-4 w-4" />
+              </span>
+            )}
+            <h2 className="text-sm font-semibold text-black">{widgetName(id)}</h2>
+
+          </div>
+          {!compact && action}
+        </div>
+        <div className={compact ? 'min-w-0 p-3' : 'min-w-0 flex-1 p-4'}>{content}</div>
+        {compact && action && <div className="border-t border-[#e6e6e6] px-3 py-2">{action}</div>}
+      </article>
+    );
+  };
 
   if (loading || !hasHydratedLayout) {
     return <SkeletonHomePage />;
@@ -1287,10 +1114,7 @@ const supplierInsights = useMemo(() => {
                 return (
                   <div
                     key={widget.id}
-                    draggable
-                    onDragStart={(event) => handleLibraryDragStart(event, widget.id)}
-                    onDragEnd={handleDragEnd}
-                    className={`group flex min-w-[22rem] max-w-[22rem] cursor-grab flex-col justify-between rounded-lg border border-[#e6e6e6] bg-white p-4 transition hover:border-[#0a61d7] active:cursor-grabbing ${
+                    className={`group flex min-w-[22rem] max-w-[22rem] flex-col justify-between rounded-lg border border-[#e6e6e6] bg-white p-4 transition hover:border-[#0a61d7] ${
                       isActive ? 'opacity-95' : ''
                     }`}
                   >
@@ -1309,7 +1133,7 @@ const supplierInsights = useMemo(() => {
                     </div>
                     <div className="mt-4 flex items-center justify-between">
                       <span className="text-[11px] uppercase tracking-wide text-gray-400">
-                        {isActive ? t('dragToReorder') : t('dragToAdd')}
+                        {isActive ? widgetName(widget.id) : widgetDescription(widget.id)}
                       </span>
                       <button
                         type="button"
@@ -1349,39 +1173,45 @@ const supplierInsights = useMemo(() => {
               className="inline-flex items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-semibold text-black transition hover:border-[#0a61d7]"
             >
               <Settings2 className="h-4 w-4 text-[#0a61d7]" />
-              {t('dragWidgets')}
+              {t('widgetLibrary')}
             </button>
           </header>
 
-          {statCards.length > 0 && (
-            <section className="grid grid-cols-1 gap-3 @3xl/main:grid-cols-2 @5xl/main:grid-cols-4">
-              {statCards.map((card) => (
-                <AnalyticsMetricCard
-                  key={card.id}
-                  title={card.title}
-                  value={card.value}
-                  change={card.change}
-                  currentValue={card.currentValue}
-                  previousValue={card.previousValue}
-                  icon={card.icon}
-                  color={card.color}
-                  comparisonLabel={tCommon('vsLastMonth')}
-                  naLabel={tCommon('notAvailable')}
-                  thisMonthLabel={tCommon('thisMonth')}
-                  lastMonthLabel={tCommon('vsLastMonth')}
-                  vsLabel={tCommon('monthComparisonVs')}
-                />
-              ))}
-            </section>
-          )}
-
-          <section
-            className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-2"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={handleDropToEnd}
-          >
-            {renderedWidgets}
-          </section>
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 @6xl/main:grid-cols-12">
+            <main className="min-w-0 space-y-3 @6xl/main:col-span-9">
+              {statCards.length > 0 && (
+                <section className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4" aria-label="Business overview">
+                  {statCards.map((card) => (
+                    <AnalyticsMetricCard
+                      key={card.id}
+                      title={card.title}
+                      value={card.value}
+                      change={card.change}
+                      currentValue={card.currentValue}
+                      previousValue={card.previousValue}
+                      icon={card.icon}
+                      color={card.color}
+                      comparisonLabel={tCommon('vsLastMonth')}
+                      naLabel={tCommon('notAvailable')}
+                      thisMonthLabel={tCommon('thisMonth')}
+                      lastMonthLabel={tCommon('vsLastMonth')}
+                      vsLabel={tCommon('monthComparisonVs')}
+                    />
+                  ))}
+                </section>
+              )}
+              <section className="grid min-w-0 grid-cols-1 items-stretch gap-3 @4xl/main:grid-cols-12">
+                {mainWidgetIds.map((id) => (
+                  <div key={id} className={`min-w-0 h-full ${id === 'orders' ? '@4xl/main:col-span-7' : id === 'products' ? '@4xl/main:col-span-5' : '@4xl/main:col-span-12'}`}>
+                    {renderDashboardPanel(id)}
+                  </div>
+                ))}
+              </section>
+            </main>
+            <aside className="min-w-0 space-y-3 @6xl/main:sticky @6xl/main:top-4 @6xl/main:col-span-3 @6xl/main:self-start @6xl/main:max-h-[calc(100dvh-2rem)] @6xl/main:overflow-y-auto @6xl/main:[scrollbar-width:none] @6xl/main:[-ms-overflow-style:none] @6xl/main:[&::-webkit-scrollbar]:hidden" aria-label="Business alerts and intelligence">
+              {sidebarWidgetIds.map((id) => renderDashboardPanel(id, true))}
+            </aside>
+          </div>
         </div>
       </div>
     </>

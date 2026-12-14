@@ -180,7 +180,7 @@
       "orderVolume": "Order Volume",
       "totalOrders": "Total Orders",
       "piecesSold": "Pieces Sold",
-      "averageOrderVolume": "Average Order Volume"
+      "averageOrderVolume": "Avg Order Vol"
     },
     "widgets": {
       "analytics": {

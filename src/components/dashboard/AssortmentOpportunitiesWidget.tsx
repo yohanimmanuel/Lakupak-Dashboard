@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 type AnalysisMetric = { label: string; value: string; hint: string };
@@ -13,21 +15,13 @@ type AnalysisCard = {
   metricLabel: string;
 };
 
-const MAX_POINTS = 2;
-
-function analysisKindClass(kind: string): string {
-  if (kind === 'coPurchase') return 'bg-violet-100 text-violet-700';
-  if (kind === 'segmentFit') return 'bg-emerald-100 text-emerald-700';
-  if (kind === 'purchasingActivity') return 'bg-amber-100 text-amber-700';
-  if (kind === 'priceSuitability') return 'bg-sky-100 text-sky-700';
-  return 'bg-blue-100 text-blue-700';
-}
-
 export default function AssortmentOpportunitiesWidget() {
   const t = useTranslations('dashboard.home.widgets.opportunities');
   const locale = useLocale();
+  const [phraseVariant, setPhraseVariant] = useState(0);
+  useEffect(() => { setPhraseVariant(Math.floor(Math.random() * 3)); }, []);
   const [metrics, setMetrics] = useState<AnalysisMetric[]>([]);
-  const [cards, setCards] = useState<AnalysisCard[]>([]);
+  const [topMatch, setTopMatch] = useState<{ productName: string; priorityScore: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,11 +41,18 @@ export default function AssortmentOpportunitiesWidget() {
         if (cancelled) return;
         // Keep only the opportunity-focused stats for the compact home widget.
         setMetrics((payload.metrics ?? []).slice(2, 4));
-        setCards(payload.cards ?? []);
+        const matches = await fetch('/api/products/opportunities?page=1&limit=20&group=family', { credentials: 'include' });
+        if (cancelled) return;
+        if (matches.ok) {
+          const listing = (await matches.json()) as { rows?: Array<{ productName: string; priorityScore: number }> };
+          if (cancelled) return;
+          const ranked = [...(listing.rows ?? [])].sort((a, b) => b.priorityScore - a.priorityScore);
+          setTopMatch(ranked[0] ?? null);
+        } else setTopMatch(null);
       } catch {
         if (cancelled) return;
         setMetrics([]);
-        setCards([]);
+        setTopMatch(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -71,62 +72,31 @@ export default function AssortmentOpportunitiesWidget() {
     );
   }
 
+  const count = metrics[0]?.value ?? '0';
+  const secondary = metrics[1]?.value;
+  const id = locale === 'id';
+  const leads = id
+    ? ['Ada ', 'Analisis kecocokan menemukan ', 'Saat ini terdapat ']
+    : ['There are ', 'Product matching identified ', 'Currently, '];
+  const endings = id
+    ? [' kecocokan produk-retailer terbuka', ' kecocokan untuk ditinjau', ' peluang kecocokan tersedia']
+    : [' open product-retailer matches', ' matches to review', ' available product-retailer matches'];
   return (
-    <div className="min-w-0">
-      <p className="mb-3 text-xs leading-5 text-gray-500">{t('summary')}</p>
-
-      {metrics.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3">
-          {metrics.map((metric) => (
-            <div key={metric.label} className="rounded-lg border border-[#e6e6e6] bg-[#fbfcfe] px-3 py-3">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">{metric.label}</p>
-              <p className="mt-1 text-2xl font-bold leading-none text-black">{metric.value}</p>
-              <p className="mt-1 text-[11px] text-gray-500">{metric.hint}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <h3 className="mt-4 text-sm font-semibold text-black">{t('signalTitle')}</h3>
-
-      {cards.length > 0 ? (
-        <div className="mt-3 flex snap-x gap-3 overflow-x-auto pb-2">
-          {cards.map((card) => {
-            const points = (card.points && card.points.length > 0
-              ? card.points
-              : (card.body ?? '').split(/(?<=\.)\s+/)
-            )
-              .filter(Boolean)
-              .slice(0, MAX_POINTS);
-            return (
-              <article
-                key={`${card.kind}-${card.title}`}
-                className="flex min-h-40 w-[17rem] shrink-0 snap-start flex-col rounded-lg border border-[#e6e6e6] bg-white p-3"
-              >
-                <h4 className="min-w-0 truncate text-sm font-semibold text-black">{card.title}</h4>
-                <div className="mt-1.5">
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${analysisKindClass(card.kind)}`}>
-                    {t.has(`kinds.${card.kind}` as 'kinds.categoryAffinity')
-                      ? t(`kinds.${card.kind}` as 'kinds.categoryAffinity')
-                      : card.kind}
-                  </span>
-                </div>
-                <p className="mt-2 text-xl font-bold leading-none text-black">{card.metricValue}</p>
-                <p className="mt-1 text-[11px] text-gray-500">{card.metricLabel}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-gray-600">
-                  {points.map((point) => (
-                    <li key={point}>{point.replace(/\.$/, '')}</li>
-                  ))}
-                </ul>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-3 rounded-lg border border-dashed border-gray-300 bg-[#fbfcfe] px-4 py-6 text-center">
-          <p className="text-sm font-semibold text-gray-600">{t('emptyTitle')}</p>
-          <p className="mt-1 text-xs text-gray-500">{t('emptyHint')}</p>
-        </div>
+    <div className="space-y-3">
+      <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
+        <p className="mb-2 flex items-center gap-2 text-xs font-semibold">
+          <Sparkles className="h-3.5 w-3.5" />{t('aiAnalysis')}
+        </p>
+        <p className="text-xs leading-5">
+          {leads[phraseVariant]}<strong className="text-base">{count}</strong>{endings[phraseVariant]}
+          {secondary !== undefined && <>{id ? ', dengan rata-rata skor ' : ', with an average match score of '}<strong className="text-base">{secondary}</strong></>}.
+        </p>
+      </div>
+      {topMatch && Number(count) > 0 && (
+        <Link href="/products/opportunities" className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]">
+          <span className="truncate">{topMatch.productName}</span>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+        </Link>
       )}
     </div>
   );

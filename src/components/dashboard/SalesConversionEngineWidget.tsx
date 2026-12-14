@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles, Target } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { Buyer } from '@/types/client';
 import type { Order } from '@/types/order';
 import { formatCompactCurrency } from '@/utils/currencyUtils';
@@ -51,6 +51,9 @@ export default function SalesConversionEngineWidget({
   embedded?: boolean;
 }) {
   const t = useTranslations('dashboard.home.widgets.conversion');
+  const locale = useLocale();
+  const [phraseVariant, setPhraseVariant] = useState(0);
+  useEffect(() => { setPhraseVariant(Math.floor(Math.random() * 3)); }, []);
   const tJobs = useTranslations('dashboard.sales.salesJobs');
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -117,6 +120,44 @@ export default function SalesConversionEngineWidget({
     if (opportunity.value > 0) return formatCompactCurrency(opportunity.value, currency);
     return null;
   };
+
+  // Home is an intelligence brief, not a duplicate of the full Sales workspace.
+  // Keep the detailed filters and cards on the non-embedded Sales view.
+  if (embedded) {
+    const count = insights.openOpportunities;
+    const high = insights.opportunities.filter(
+      (item) => getOpportunityUrgencyLevel(item.score) === 'high',
+    ).length;
+    const top = insights.opportunities[0];
+    const id = locale === 'id';
+    const leads = id
+      ? ['Ada ', 'Analisis penjualan menemukan ', 'Saat ini terdapat ']
+      : ['There are ', 'Sales analysis found ', 'Currently, '];
+    const endings = id
+      ? [' peluang penjualan yang perlu ditinjau', ' peluang konversi yang menunggu tindak lanjut', ' peluang penjualan terbuka']
+      : [' sales opportunities to review', ' conversion opportunities awaiting follow-up', ' open sales opportunities'];
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
+          <p className="mb-2 flex items-center gap-2 text-xs font-semibold">
+            <Sparkles className="h-3.5 w-3.5" />{t('aiAnalysis')}
+          </p>
+          <p className="text-xs leading-5">
+            {leads[phraseVariant]}<strong className="text-base">{count.toLocaleString()}</strong>
+            {endings[phraseVariant]}
+            {high > 0 && <>{id ? ', termasuk ' : ', including '}<strong className="text-base">{high.toLocaleString()}</strong>{id ? ' prioritas tinggi.' : ' high-priority cases.'}</>}
+            {high === 0 && '.'}
+          </p>
+        </div>
+        {top && (
+          <Link href={actionHref(top)} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]">
+            <span className="truncate">{top.title || t('salesTaskDetail')}</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+          </Link>
+        )}
+      </div>
+    );
+  }
 
   const body = (
     <>
