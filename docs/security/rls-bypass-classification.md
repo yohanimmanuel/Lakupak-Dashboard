@@ -6,7 +6,7 @@ Ordinary authenticated traffic must use `runAsAuthedDb` / `runWithDbSecurityCont
 
 | Class | Examples |
 |-------|----------|
-| **Pre-auth bootstrap** | Login, register, password reset, OTP, Google register proof, JWT user lookup before tenant GUC (`resolveDashboardUserId`) |
+| **Pre-auth bootstrap** | Login, register, password reset, OTP, Google register proof, JWT user lookup before tenant GUC (`resolveDashboardUserId`, `getAuthenticatedMarketplaceUserId` account/membership resolve after crypto verify) |
 | **Platform administration** | `/api/platform-admin/**` (cross-tenant) |
 | **Trusted system / ops** | `/api/health`, telemetry ingest when no tenant principal, cron-style jobs, `/api/user-activity/metrics` (cross-tenant aggregates) |
 | **Driver JWT flows** | Driver routes (no `driver` principal in RLS yet — treat as system until a driver policy set exists) |

@@ -124,47 +124,26 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
 
   if (!Number.isInteger(userId) || userId <= 0) return { ok: false, reason: 'invalid_token' };
 
-  const { runWithDbSecurityContext } = await import('@/lib/db');
-  const securityContext = {
-    userId,
-    principalType: 'marketplace' as const,
-    bypassRls: false,
-    skipRateLimit: true,
-    storefrontDistributorId:
-      typeof claimedDistributorId === 'number' && claimedDistributorId > 0
-        ? claimedDistributorId
-        : null,
-    ip: getClientIp(req),
-    userAgent: req.headers.get('user-agent') || undefined,
-  };
-
-  // Conventional buyer path: marketplace principal + own MarketplaceUser / Active LKB.
-  // Distributor User/Company SELECT is allowed by membership-scoped RLS (20261214140000).
+  // JWT already verified. Account + Active LKB membership lookup is pre-tenant bootstrap
+  // (same class as resolveDashboardUserId / login) — required under production laku_app
+  // where binding marketplace GUCs before the principal is established fails closed.
   try {
-    const u = await runWithDbSecurityContext(securityContext, () =>
-      prisma.marketplaceUser.findUnique({
+    const bootstrap = await runWithSystemBypassDb(async () => {
+      const u = await prisma.marketplaceUser.findUnique({
         where: { id: userId },
         select: { isSuspended: true, tokenVersion: true },
-      }),
-    );
-    if (!u) return { ok: false, reason: 'invalid_token' };
-    if (u.isSuspended) return { ok: false, reason: 'suspended' };
-    if (claimedTv !== (u.tokenVersion ?? 0)) return { ok: false, reason: 'invalid_token' };
+      });
+      if (!u) return { ok: false as const, reason: 'invalid_token' as const };
+      if (u.isSuspended) return { ok: false as const, reason: 'suspended' as const };
+      if (claimedTv !== (u.tokenVersion ?? 0)) {
+        return { ok: false as const, reason: 'invalid_token' as const };
+      }
+      const distributorId = await activeStorefrontDistributorId(userId, claimedDistributorId);
+      return { ok: true as const, userId, distributorId };
+    });
+    return bootstrap;
   } catch {
     return { ok: false, reason: 'invalid_token' };
   }
-
-  const distributorId = await runWithDbSecurityContext(securityContext, () =>
-    activeStorefrontDistributorId(userId, claimedDistributorId),
-  );
-
-  // Do not enterWith here — it can corrupt the caller's ALS on serverless.
-  // Callers (GraphQL route) bind storefrontDistributorId from this return value.
-
-  return {
-    ok: true,
-    userId,
-    distributorId,
-  };
 }
 
