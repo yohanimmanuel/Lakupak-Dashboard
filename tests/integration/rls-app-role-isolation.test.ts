@@ -574,4 +574,136 @@ describe('laku_app RLS isolation (staging proof)', () => {
       expect(rows.rows.map((r) => r.supplierId)).toEqual(['SUP-RLS-A']);
     });
   });
+
+  it('dashboard can update manual and Marketplace-linked Buyer rows without recursion', async () => {
+    const distributor = await prisma.user.create({
+      data: { email: 'rls-buyer-edit-dist@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const mpUser = await prisma.marketplaceUser.create({
+      data: {
+        username: 'rls_buyer_edit_mp',
+        phone: '+620000009905',
+        email: 'rls_buyer_edit_mp@example.com',
+        name: 'MP',
+        storeName: 'MP Store',
+        chosenAddress: 'Addr',
+      },
+      select: { id: true },
+    });
+    const manualId = `BUY-RLS-MANUAL-${distributor.id}`;
+    const linkedId = buildMobileBuyerId(mpUser.id, distributor.id);
+
+    await prisma.buyer.create({
+      data: {
+        buyerId: manualId,
+        owner: 'Manual Owner',
+        email: 'manual@example.com',
+        phone: '1',
+        storeName: 'Manual Store',
+        businessType: 'Retail',
+        address: 'Addr',
+        status: 'Active',
+        userId: distributor.id,
+      },
+    });
+    await prisma.buyer.create({
+      data: {
+        buyerId: linkedId,
+        owner: 'Linked Owner',
+        email: 'linked@example.com',
+        phone: '2',
+        storeName: 'Linked Store',
+        businessType: 'Retail',
+        address: 'Addr',
+        status: 'Active',
+        userId: distributor.id,
+      },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, distributor.id, 'dashboard');
+      const manual = await client.query(
+        `UPDATE "Buyer" SET "storeName" = 'Manual Updated' WHERE "buyerId" = $1 RETURNING "storeName"`,
+        [manualId],
+      );
+      expect(manual.rows[0]?.storeName).toBe('Manual Updated');
+      const linked = await client.query(
+        `UPDATE "Buyer" SET "storeName" = 'Linked Updated', "businessType" = 'Wholesale' WHERE "buyerId" = $1 RETURNING "storeName", "businessType"`,
+        [linkedId],
+      );
+      expect(linked.rows[0]?.storeName).toBe('Linked Updated');
+      expect(linked.rows[0]?.businessType).toBe('Wholesale');
+    });
+  });
+
+  it('marketplace can create Prospect and update Active profile but cannot self-approve', async () => {
+    const distributor = await prisma.user.create({
+      data: { email: 'rls-buyer-mp-write@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const otherDist = await prisma.user.create({
+      data: { email: 'rls-buyer-mp-other@example.com', password: 'x' },
+      select: { id: true },
+    });
+    const mpUser = await prisma.marketplaceUser.create({
+      data: {
+        username: 'rls_buyer_mp_write',
+        phone: '+620000009906',
+        email: 'rls_buyer_mp_write@example.com',
+        name: 'Writer',
+        storeName: 'W Store',
+        chosenAddress: 'Addr',
+      },
+      select: { id: true },
+    });
+    const prospectId = buildMobileBuyerId(mpUser.id, distributor.id);
+    const activeId = buildMobileBuyerId(mpUser.id, otherDist.id);
+
+    await prisma.buyer.create({
+      data: {
+        buyerId: activeId,
+        owner: 'Writer',
+        email: 'rls_buyer_mp_write@example.com',
+        phone: '+620000009906',
+        storeName: 'W Store',
+        businessType: 'Retail',
+        address: 'Addr',
+        status: 'Active',
+        userId: otherDist.id,
+      },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, mpUser.id, 'marketplace');
+
+      const created = await client.query(
+        `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId")
+         VALUES ($1, 'Writer', 'rls_buyer_mp_write@example.com', '+620000009906', 'W Store', '', 'Addr', 'Prospect', $2)
+         RETURNING status`,
+        [prospectId, distributor.id],
+      );
+      expect(created.rows[0]?.status).toBe('Prospect');
+
+      await expect(
+        client.query(`UPDATE "Buyer" SET status = 'Active' WHERE "buyerId" = $1`, [prospectId]),
+      ).rejects.toThrow(/row-level security|policy/i);
+
+      const profile = await client.query(
+        `UPDATE "Buyer" SET "storeName" = 'W Store 2' WHERE "buyerId" = $1 RETURNING "storeName", status`,
+        [activeId],
+      );
+      expect(profile.rows[0]?.storeName).toBe('W Store 2');
+      expect(profile.rows[0]?.status).toBe('Active');
+
+      // buyerId suffix claims distributor, userId points at a different tenant
+      await expect(
+        client.query(
+          `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId")
+           VALUES ($1, 'X', 'x@example.com', '9', 'X', '', 'A', 'Prospect', $2)`,
+          [buildMobileBuyerId(mpUser.id, distributor.id), otherDist.id],
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+  });
 });
