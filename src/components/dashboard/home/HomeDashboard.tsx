@@ -53,7 +53,6 @@ import {
   WIDGET_LIBRARY,
   DEFAULT_WIDGET_ORDER,
   WIDGET_ID_SET,
-  UNIFORM_WIDGET_LAYOUT,
   MAX_PIPELINE_ROWS,
   MAX_PRODUCT_PERFORMANCE_ROWS,
   getWidgetLayoutStorageKey,
@@ -1146,12 +1145,24 @@ const supplierInsights = useMemo(() => {
   const getWidgetMeta = (widgetId: WidgetId) =>
     WIDGET_LIBRARY.find((widget) => widget.id === widgetId);
 
+  // Keep widget IDs, order, drag/drop and persisted preferences unchanged.
+  // Wide intelligence modules and compact operational modules share a 12-column grid.
   const activeWidgets: WidgetId[] = widgetOrder;
+  const widgetColumnSpan = (id: WidgetId): string => {
+    switch (id) {
+      case 'conversion':
+      case 'opportunities':
+      case 'analytics':
+        return '@4xl/main:col-span-12 @6xl/main:col-span-8';
+      default:
+        return '@4xl/main:col-span-6 @6xl/main:col-span-4';
+    }
+  };
 
   const renderedWidgets: React.ReactNode =
     activeWidgets.length === 0
       ? (
-          <div className="col-span-1 @4xl/main:col-span-2 flex min-h-[320px] flex-col items-center justify-center rounded-lg bg-white text-center">
+          <div className="col-span-1 @4xl/main:col-span-12 flex min-h-[320px] flex-col items-center justify-center rounded-lg bg-white text-center">
             <Settings2 className="mb-3 h-8 w-8 text-[#0a61d7]" />
             <p className="text-sm font-semibold text-black">
               {t('noWidgetsSelected')}
@@ -1180,8 +1191,8 @@ const supplierInsights = useMemo(() => {
               onDrop={(event) => handleDrop(event, id)}
               onDragOver={(event) => event.preventDefault()}
               aria-grabbed={draggingWidget === id}
-              className={`${UNIFORM_WIDGET_LAYOUT} min-w-0 rounded-lg transition-all ${
-                id === 'conversion' ? 'min-h-[420px]' : ''
+              className={`${widgetColumnSpan(id)} min-w-0 rounded-lg transition-all ${
+                id === 'conversion' || id === 'opportunities' ? 'min-h-[320px]' : 'min-h-[260px]'
               } ${
                 hoverWidget === id ? 'ring-2 ring-[#0a61d7]/60' : ''
               } ${draggingWidget === id ? 'opacity-75' : 'opacity-100'}`}
@@ -1217,7 +1228,7 @@ const supplierInsights = useMemo(() => {
                     <div className="flex shrink-0 items-center">{action}</div>
                   ) : null}
                 </div>
-                <div className="min-w-0 overflow-hidden p-4">{content}</div>
+                <div className="min-w-0 flex-1 overflow-hidden p-3 @4xl/main:p-4">{content}</div>
               </article>
             </div>
           );
@@ -1376,7 +1387,7 @@ const supplierInsights = useMemo(() => {
           )}
 
           <section
-            className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-2"
+            className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-12"
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleDropToEnd}
           >
