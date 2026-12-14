@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 type AnalysisMetric = { label: string; value: string; hint: string };
@@ -19,6 +21,7 @@ export default function AssortmentOpportunitiesWidget() {
   const [phraseVariant, setPhraseVariant] = useState(0);
   useEffect(() => { setPhraseVariant(Math.floor(Math.random() * 3)); }, []);
   const [metrics, setMetrics] = useState<AnalysisMetric[]>([]);
+  const [topMatch, setTopMatch] = useState<{ productName: string; priorityScore: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -38,9 +41,18 @@ export default function AssortmentOpportunitiesWidget() {
         if (cancelled) return;
         // Keep only the opportunity-focused stats for the compact home widget.
         setMetrics((payload.metrics ?? []).slice(2, 4));
+        const matches = await fetch('/api/products/opportunities?page=1&limit=20&group=family', { credentials: 'include' });
+        if (cancelled) return;
+        if (matches.ok) {
+          const listing = (await matches.json()) as { rows?: Array<{ productName: string; priorityScore: number }> };
+          if (cancelled) return;
+          const ranked = [...(listing.rows ?? [])].sort((a, b) => b.priorityScore - a.priorityScore);
+          setTopMatch(ranked[0] ?? null);
+        } else setTopMatch(null);
       } catch {
         if (cancelled) return;
         setMetrics([]);
+        setTopMatch(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -63,24 +75,29 @@ export default function AssortmentOpportunitiesWidget() {
   const count = metrics[0]?.value ?? '0';
   const secondary = metrics[1]?.value;
   const id = locale === 'id';
-  const openings = id
-    ? ['Saat ini ada ', 'Analisis kecocokan menemukan ', 'Peluang produk-retailer: ']
-    : ['There are currently ', 'Product matching identified ', 'Retailer matching indicates '];
+  const leads = id
+    ? ['Ada ', 'Analisis kecocokan menemukan ', 'Saat ini terdapat ']
+    : ['There are ', 'Product matching identified ', 'Currently, '];
   const endings = id
-    ? [' kecocokan terbuka', ' kecocokan produk dan retailer', ' peluang kecocokan yang tersedia']
-    : [' open product-retailer matches', ' product-retailer matches', ' available product-retailer matches'];
+    ? [' kecocokan produk-retailer terbuka', ' kecocokan untuk ditinjau', ' peluang kecocokan tersedia']
+    : [' open product-retailer matches', ' matches to review', ' available product-retailer matches'];
   return (
-    <p className="text-xs leading-5 text-white">
-      {openings[phraseVariant]}
-      <span className="text-base font-semibold text-white">{count}</span>
-      {endings[phraseVariant]}
-      {secondary !== undefined ? (
-        <>
-          {id ? ', dengan rata-rata skor ' : ', with an average match score of '}
-          <span className="text-base font-semibold text-white">{secondary}</span>
-        </>
-      ) : null}
-      .{' '}{id ? 'Gunakan hasil kecocokan ini untuk meninjau produk yang relevan bagi retailer dan menentukan peluang penawaran berikutnya.' : 'Use these matching signals to review relevant products for retailers and identify the next potential sales introduction.'}
-    </p>
+    <div className="space-y-3">
+      <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
+        <p className="mb-2 flex items-center gap-2 text-xs font-semibold">
+          <Sparkles className="h-3.5 w-3.5" />{t('aiAnalysis')}
+        </p>
+        <p className="text-xs leading-5">
+          {leads[phraseVariant]}<strong className="text-base">{count}</strong>{endings[phraseVariant]}
+          {secondary !== undefined && <>{id ? ', dengan rata-rata skor ' : ', with an average match score of '}<strong className="text-base">{secondary}</strong></>}.
+        </p>
+      </div>
+      {topMatch && Number(count) > 0 && (
+        <Link href="/products/opportunities" className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]">
+          <span className="truncate">{topMatch.productName}</span>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+        </Link>
+      )}
+    </div>
   );
 }
