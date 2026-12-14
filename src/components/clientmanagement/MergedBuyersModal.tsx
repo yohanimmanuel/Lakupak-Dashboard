@@ -29,7 +29,7 @@ export default function MergedBuyersModal({ onClose, onUnmerged }: { onClose: ()
   }, [userId]);
   useEffect(() => { void load(); }, [load]);
   const unmerge = async (row: MergeRow) => {
-    if (!userId || busyId || !window.confirm('Unmerge these buyers and restore the original record and linked history?')) return;
+    if (!userId || busyId) return;
     setBusyId(row.id); setError('');
     try {
       await fetchGraphQL<{ undoClientMatch: boolean }>(
