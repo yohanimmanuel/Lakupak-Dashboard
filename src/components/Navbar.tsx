@@ -643,7 +643,7 @@ const Navbar = () => {
           aria-expanded={showReviewDropdown}
         >
           <ClipboardCheck className="w-5 h-5" />
-          {(glance?.clientMatches ?? 0) > 0 && (
+          {false && (
             <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f97316] px-0.5 text-[9px] font-semibold text-white">
               {(() => {
                 // AI sales jobs and draft automations are paused from this queue.
@@ -658,43 +658,9 @@ const Navbar = () => {
             <div className="font-semibold text-sm text-gray-800">{tNavbar('reviewQueue')}</div>
             <p className="mt-0.5 text-[11px] text-gray-500">{tNavbar('reviewQueueHint')}</p>
           </div>
-          {(
-            [
-              // {
-              //   key: 'jobs',
-              //   href: '/sales/jobs',
-              //   label: tNavbar('reviewSalesJobs'),
-              //   hint: tNavbar('reviewSalesJobsHint'),
-              //   count: glance?.salesJobs ?? 0,
-              // },
-              // {
-              //   key: 'drafts',
-              //   href: '/automation',
-              //   label: tNavbar('reviewDrafts'),
-              //   hint: tNavbar('reviewDraftsHint'),
-              //   count: glance?.draftAutomations ?? 0,
-              // },
-            ] as const
-          ).map((row) => (
-            <Link
-              key={row.key}
-              href={row.href}
-              onClick={() => setShowReviewDropdown(false)}
-              className="flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs font-medium text-gray-900">{row.label}</span>
-                <span className="block text-[11px] text-gray-500">{row.hint}</span>
-              </span>
-              <span
-                className={`inline-flex min-w-[1.5rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                  row.count > 0 ? 'bg-[#eef4fc] text-[#0a61d7]' : 'bg-gray-100 text-gray-500'
-                }`}
-              >
-                {row.count > 99 ? '99+' : row.count}
-              </span>
-            </Link>
-          ))}
+          <p className="px-3 py-4 text-xs text-gray-500">
+            Buyer matching is now available by selecting two buyers in Clients.
+          </p>
         </DropdownPortal>
 
         {/* Connected apps hidden
