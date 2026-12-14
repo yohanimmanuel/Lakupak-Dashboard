@@ -70,14 +70,14 @@ export default function AssortmentOpportunitiesWidget() {
     ? [' kecocokan terbuka', ' kecocokan produk dan retailer', ' peluang kecocokan yang tersedia']
     : [' open product-retailer matches', ' product-retailer matches', ' available product-retailer matches'];
   return (
-    <p className="text-sm leading-6 text-gray-700">
+    <p className="text-sm leading-6 text-white">
       {openings[phraseVariant]}
-      <span className="text-xl font-semibold text-[#0a61d7]">{count}</span>
+      <span className="text-xl font-semibold text-white">{count}</span>
       {endings[phraseVariant]}
       {secondary !== undefined ? (
         <>
           {id ? ', dengan rata-rata skor ' : ', with an average match score of '}
-          <span className="text-lg font-semibold text-[#0a61d7]">{secondary}</span>
+          <span className="text-lg font-semibold text-white">{secondary}</span>
         </>
       ) : null}
       .
