@@ -1021,7 +1021,7 @@ const supplierInsights = useMemo(() => {
         <article key={id} data-widget-id={id} className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-3">
           <p className="mb-2 text-xs font-medium text-gray-500">{widgetName(id)}</p>
           {isAi ? content : <div className="min-w-0">{content}</div>}
-          {!isAi && action && <div className="mt-3">{action}</div>}
+          {!isAi && id !== 'inventory' && action && <div className="mt-3">{action}</div>}
         </article>
       );
     }
