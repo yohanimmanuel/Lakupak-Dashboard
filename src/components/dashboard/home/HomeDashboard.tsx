@@ -4,6 +4,7 @@ import { SkeletonHomePage } from '@/components/skeleton/SkeletonHomePage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
 import {
   DollarSign,
   ShoppingCart,
@@ -91,6 +92,12 @@ export default function HomeDashboard() {
     translateOrderStatus,
   } = useHomeTranslations();
   const { user, isHydrated } = useUserStore();
+  const locale = useLocale();
+  const compactMoney = (value: number) => {
+    const formatted = formatCompactCurrency(value, user?.currency || getDefaultCurrency());
+    if (locale !== 'id') return formatted;
+    return formatted.replace(/(\d)\.(\d)/g, '$1,$2').replace(/([BMk])$/, (_match, suffix: string) => ({ B: 'M', M: 'jt', k: 'rb' })[suffix] || suffix);
+  };
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
@@ -807,7 +814,7 @@ const supplierInsights = useMemo(() => {
       {
         id: 'orderVolume',
         title: t('stats.orderVolume'),
-        value: formatCompactCurrency(orderVolume, userCurrency),
+        value: compactMoney(orderVolume),
         change: orderGrowth.orderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.orderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.orderVolumePrevious, userCurrency),
@@ -837,7 +844,7 @@ const supplierInsights = useMemo(() => {
       {
         id: 'averageOrderVolume',
         title: t('stats.averageOrderVolume'),
-        value: formatCompactCurrency(averageOrderVolume, userCurrency),
+        value: compactMoney(averageOrderVolume),
         change: orderGrowth.averageOrderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.averageOrderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.averageOrderVolumePrevious, userCurrency),
@@ -854,6 +861,7 @@ const supplierInsights = useMemo(() => {
     orders.length,
     orderGrowth,
     t,
+    locale,
   ]);
 
   const handleWidgetToggle = (id: WidgetId) => {
