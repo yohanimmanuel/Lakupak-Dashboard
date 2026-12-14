@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 
 export type SalesTeamSummary = {
   id: string;
@@ -20,19 +20,27 @@ type SalesWidgetProps = {
 
 export default function SalesWidget({ salesSummary }: SalesWidgetProps) {
   const t = useTranslations('dashboard.home.widgets.sales');
-  const locale = useLocale();
 
   const summary = salesSummary ?? { teams: [], totalAgents: 0, activeAgents: 0 };
   const hasTeams = summary.teams.length > 0 || summary.totalAgents > 0;
 
   return (
-    <p className="text-xs leading-5 text-gray-600">
-      {hasTeams ? (
-        <>
-          <span className="text-base font-semibold text-black">{summary.activeAgents.toLocaleString()}</span> / {summary.totalAgents.toLocaleString()} {t('agents').toLowerCase()} · {summary.teams.length.toLocaleString()} {t('teams').toLowerCase()}.
-          {' '}{summary.teams[0] ? (locale === 'id' ? `Tim ${summary.teams[0].name} memiliki ${summary.teams[0].memberCount.toLocaleString()} anggota dalam ringkasan penjualan saat ini.` : `${summary.teams[0].name} has ${summary.teams[0].memberCount.toLocaleString()} members in the current sales team overview.`) : t('teamsAndPeople')}
-        </>
-      ) : t('noTeamsHint')}
-    </p>
+    <div className="min-w-0 space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-2xl font-semibold text-black">{summary.activeAgents.toLocaleString()}</p>
+          <p className="text-xs text-gray-500">{t('agents')}</p>
+        </div>
+        <div>
+          <p className="text-2xl font-semibold text-black">{summary.teams.length.toLocaleString()}</p>
+          <p className="text-xs text-gray-500">{t('teams')}</p>
+        </div>
+      </div>
+      <div className="border-t border-[#e6e6e6] pt-2">
+        <p className="text-xs text-gray-500">{t('agents')}: <span className="font-semibold text-black">{summary.activeAgents.toLocaleString()} / {summary.totalAgents.toLocaleString()}</span></p>
+        {summary.teams[0] && <p className="mt-1 truncate text-xs text-gray-600">{summary.teams[0].name} · {summary.teams[0].memberCount.toLocaleString()} {t('members')}</p>}
+        {!hasTeams && <p className="mt-1 text-xs text-gray-500">{t('noTeamsHint')}</p>}
+      </div>
+    </div>
   );
 }
