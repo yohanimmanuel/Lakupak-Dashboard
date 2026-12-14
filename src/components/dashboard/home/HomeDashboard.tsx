@@ -1018,20 +1018,30 @@ const supplierInsights = useMemo(() => {
     const Icon = meta.icon;
     if (id === 'conversion' || id === 'opportunities') {
       return (
-        <section key={id} data-widget-id={id} className="min-w-0 px-2 py-3">
+        <article key={id} data-widget-id={id} className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-3">
           <p className="mb-2 text-xs font-medium text-gray-500">{widgetName(id)}</p>
-          {content}
-          <div className="mt-2">{action}</div>
-        </section>
+          <div className="rounded-lg bg-[#6754f5] p-3 text-white">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/50">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              {widgetText(id, 'aiAnalysis')}
+            </div>
+            {content}
+          </div>
+          {action && <div className="mt-3">{action}</div>}
+        </article>
       );
     }
     return (
       <article key={id} data-widget-id={id} className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#e6e6e6] px-3 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${id === 'inventory' ? 'bg-red-50 text-red-600' : 'bg-[#f7faff] text-[#0a61d7]'}`}>
-              <Icon className="h-4 w-4" />
-            </span>
+            {id !== 'inventory' && (
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#f7faff] text-[#0a61d7]">
+                <Icon className="h-4 w-4" />
+              </span>
+            )}
             <h2 className="text-sm font-semibold text-black">{widgetName(id)}</h2>
 
           </div>
