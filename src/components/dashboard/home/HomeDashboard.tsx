@@ -1019,7 +1019,12 @@ const supplierInsights = useMemo(() => {
       const isAi = id === 'conversion' || id === 'opportunities';
       return (
         <article key={id} data-widget-id={id} className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-3">
-          <p className="mb-2 text-xs font-medium text-gray-500">{widgetName(id)}</p>
+          <div className="mb-2 flex min-w-0 items-center gap-2">
+            <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${id === 'inventory' ? 'bg-red-50 text-red-600' : 'bg-[#f7faff] text-[#0a61d7]'}`}>
+              <Icon className="h-3.5 w-3.5" />
+            </span>
+            <p className="min-w-0 text-xs font-medium text-gray-500">{widgetName(id)}</p>
+          </div>
           {isAi ? content : <div className="min-w-0">{content}</div>}
           {!isAi && id !== 'inventory' && action && <div className="mt-3">{action}</div>}
         </article>
