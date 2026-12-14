@@ -16,8 +16,9 @@ type AnalysisCard = {
 export default function AssortmentOpportunitiesWidget() {
   const t = useTranslations('dashboard.home.widgets.opportunities');
   const locale = useLocale();
+  const [phraseVariant, setPhraseVariant] = useState(0);
+  useEffect(() => { setPhraseVariant(Math.floor(Math.random() * 3)); }, []);
   const [metrics, setMetrics] = useState<AnalysisMetric[]>([]);
-  const [cards, setCards] = useState<AnalysisCard[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -37,11 +38,9 @@ export default function AssortmentOpportunitiesWidget() {
         if (cancelled) return;
         // Keep only the opportunity-focused stats for the compact home widget.
         setMetrics((payload.metrics ?? []).slice(2, 4));
-        setCards(payload.cards ?? []);
       } catch {
         if (cancelled) return;
         setMetrics([]);
-        setCards([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -61,21 +60,27 @@ export default function AssortmentOpportunitiesWidget() {
     );
   }
 
+  const count = metrics[0]?.value ?? '0';
+  const secondary = metrics[1]?.value;
+  const id = locale === 'id';
+  const openings = id
+    ? ['Saat ini ada ', 'Analisis kecocokan menemukan ', 'Peluang produk-retailer: ']
+    : ['There are currently ', 'Product matching identified ', 'Retailer matching indicates '];
+  const endings = id
+    ? [' kecocokan terbuka', ' kecocokan produk dan retailer', ' peluang kecocokan yang tersedia']
+    : [' open product-retailer matches', ' product-retailer matches', ' available product-retailer matches'];
   return (
     <p className="text-sm leading-6 text-gray-700">
-      {metrics.length > 0 ? (
+      {openings[phraseVariant]}
+      <span className="text-xl font-semibold text-[#0a61d7]">{count}</span>
+      {endings[phraseVariant]}
+      {secondary !== undefined ? (
         <>
-          <span className="text-xl font-semibold text-[#0a61d7]">{metrics[0].value}</span>{' '}
-          {metrics[0].label.toLowerCase()}
-          {metrics[1] ? (
-            <>
-              {' · '}
-              <span className="text-lg font-semibold text-[#0a61d7]">{metrics[1].value}</span>{' '}
-              {metrics[1].label.toLowerCase()}
-            </>
-          ) : null}
+          {id ? ', dengan rata-rata skor ' : ', with an average match score of '}
+          <span className="text-lg font-semibold text-[#0a61d7]">{secondary}</span>
         </>
-      ) : <span className="text-gray-500">{t('emptyHint')}</span>}
+      ) : null}
+      .
     </p>
   );
 }
