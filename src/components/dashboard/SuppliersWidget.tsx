@@ -55,25 +55,25 @@ export default function SuppliersWidget({
       </div>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t('prioritySuppliers')}</h3>
       {topSuppliers.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-xs">
-            <thead className="border-b border-[#e6e6e6] text-gray-500">
+        <div className="overflow-x-auto rounded-lg border border-[#e6e6e6]">
+          <table className="min-w-full text-left text-xs">
+            <thead className="bg-gray-100 text-gray-500">
               <tr>
-                <th className="py-2 pr-4 font-medium">#</th>
-                <th className="py-2 pr-4 font-medium">{t('totalSuppliers')}</th>
-                <th className="py-2 pr-4 font-medium">{tCommon('active')}</th>
-                <th className="py-2 pr-4 font-medium">{t('fulfillmentValue')}</th>
-                <th className="py-2 font-medium">{t('topSupplierValue')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">#</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{t('totalSuppliers')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{tCommon('active')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{t('fulfillmentValue')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{t('topSupplierValue')}</th>
               </tr>
             </thead>
             <tbody>
               {topSuppliers.map((supplier, index) => (
-                <tr key={supplier.supplierId} className="border-b border-[#e6e6e6] last:border-0">
-                  <td className="py-3 pr-4 text-gray-500">{index + 1}</td>
-                  <td className="py-3 pr-4 font-semibold text-black">{supplier.name}</td>
-                  <td className="py-3 pr-4 text-gray-600">{translateRecordStatus(supplier.status)}</td>
-                  <td className="py-3 pr-4 font-semibold text-black">{formatCurrency(supplier.value, userCurrency)}</td>
-                  <td className="w-32 py-3">
+                <tr key={supplier.supplierId} className="border-b border-[#e6e6e6] last:border-b-0">
+                  <td className="whitespace-nowrap px-3 py-2 text-gray-500">{index + 1}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-black">{supplier.name}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-gray-600">{translateRecordStatus(supplier.status)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-black">{formatCurrency(supplier.value, userCurrency)}</td>
+                  <td className="w-32 min-w-28 px-3 py-2">
                     <div className="h-2 overflow-hidden rounded-full bg-gray-100">
                       <div className="h-full rounded-full bg-[#0a61d7]" style={{ width: `${Math.max(0, Math.min(100, supplier.value / highestValue * 100))}%` }} />
                     </div>
