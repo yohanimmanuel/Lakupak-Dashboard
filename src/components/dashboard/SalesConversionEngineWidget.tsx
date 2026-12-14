@@ -136,12 +136,12 @@ export default function SalesConversionEngineWidget({
       ? [' peluang penjualan terbuka', ' peluang yang dapat ditindaklanjuti', ' peluang konversi yang menunggu tindak lanjut'][phraseVariant]
       : [' open sales opportunities', ' opportunities worth following up', ' sales conversion opportunities awaiting attention'][phraseVariant];
     return (
-      <p className="text-sm leading-6 text-gray-700">
-        {lead}<span className="text-xl font-semibold text-[#0a61d7]">{count.toLocaleString()}</span>{ending}
+      <p className="text-sm leading-6 text-white">
+        {lead}<span className="text-xl font-semibold text-white">{count.toLocaleString()}</span>{ending}
         {high > 0 && (
           <>
             {id ? ', termasuk ' : ', including '}
-            <span className="text-lg font-semibold text-[#0a61d7]">{high.toLocaleString()}</span>
+            <span className="text-lg font-semibold text-white">{high.toLocaleString()}</span>
             {id ? ' prioritas tinggi.' : ' high-priority cases.'}
           </>
         )}
