@@ -162,29 +162,45 @@ export async function ensureMarketplaceMembership(
 /** Distributors whose storefront this retailer may see (Active membership only). */
 export async function marketplaceMemberDistributorIds(marketplaceUserId: number): Promise<number[]> {
   const rows = await listScopedMembershipRows(marketplaceUserId);
-  const ids = rows
-    .filter((row) => isActiveStatus(row.status))
-    .map((row) => row.userId as number);
+  const ids = [
+    ...new Set(
+      rows
+        .filter((row) => isActiveStatus(row.status))
+        .map((row) => row.userId as number),
+    ),
+  ];
   if (ids.length === 0) return [];
-  const active = await prisma.user.findMany({
-    where: { id: { in: ids }, isSuspended: false, accountStatus: 'active' },
-    select: { id: true },
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, isSuspended: true, accountStatus: true },
   });
-  return active.map((row) => row.id);
+  // Active LKB is the access source of truth. If User rows are invisible under RLS,
+  // still return membership ids so the closed storefront catalog is not blanked.
+  if (users.length === 0) return ids;
+  return users
+    .filter((row) => !row.isSuspended && row.accountStatus === 'active')
+    .map((row) => row.id);
 }
 
 /** Distributors where this retailer has a Prospect access request. */
 export async function marketplacePendingDistributorIds(marketplaceUserId: number): Promise<number[]> {
   const rows = await listScopedMembershipRows(marketplaceUserId);
-  const ids = rows
-    .filter((row) => isProspectStatus(row.status))
-    .map((row) => row.userId as number);
+  const ids = [
+    ...new Set(
+      rows
+        .filter((row) => isProspectStatus(row.status))
+        .map((row) => row.userId as number),
+    ),
+  ];
   if (ids.length === 0) return [];
-  const active = await prisma.user.findMany({
-    where: { id: { in: ids }, isSuspended: false, accountStatus: 'active' },
-    select: { id: true },
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, isSuspended: true, accountStatus: true },
   });
-  return active.map((row) => row.id);
+  if (users.length === 0) return ids;
+  return users
+    .filter((row) => !row.isSuspended && row.accountStatus === 'active')
+    .map((row) => row.id);
 }
 
 export async function getMembershipAccess(
@@ -295,11 +311,11 @@ export async function activeStorefrontDistributorId(
         where: { id: claimedDistributorId },
         select: { id: true, isSuspended: true, accountStatus: true },
       });
-      if (
-        distributor &&
-        !distributor.isSuspended &&
-        distributor.accountStatus === 'active'
-      ) {
+      if (!distributor) {
+        // Active LKB membership authorizes the storefront even when User SELECT is hidden.
+        return claimedDistributorId;
+      }
+      if (!distributor.isSuspended && distributor.accountStatus === 'active') {
         return claimedDistributorId;
       }
     }

@@ -38,8 +38,11 @@ export function getGraphqlPreAuthUser(): GraphQLAuthContext['user'] | undefined 
 
 export function getContextUser(ctx: unknown): GraphQLAuthContext['user'] {
   const user = (ctx as GraphQLAuthContext | null | undefined)?.user;
-  if (!user || typeof user.id !== 'number' || user.id <= 0) return null;
-  return user;
+  if (user && typeof user.id === 'number' && user.id > 0) return user;
+  // Apollo context can lose ALS on some runtimes; fall back to route pre-auth.
+  const preAuth = getGraphqlPreAuthUser();
+  if (preAuth && typeof preAuth.id === 'number' && preAuth.id > 0) return preAuth;
+  return null;
 }
 
 export function requireDashboardUser(ctx: unknown, argsUserId?: number): number {

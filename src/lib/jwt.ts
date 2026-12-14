@@ -70,9 +70,15 @@ export function verifyAccessToken(token: string): AppJwtPayload {
   const iss = typeof decoded.iss === 'string' ? decoded.iss : undefined
   const aud = decoded.aud as string | string[] | undefined
   const rawDistributorId = (decoded as { distributorId?: unknown }).distributorId
-  const distributorId =
-    typeof rawDistributorId === 'number' && Number.isInteger(rawDistributorId) && rawDistributorId > 0
+  const parsedDistributorId =
+    typeof rawDistributorId === 'number'
       ? rawDistributorId
+      : typeof rawDistributorId === 'string' && /^\d+$/.test(rawDistributorId.trim())
+        ? Number(rawDistributorId.trim())
+        : NaN
+  const distributorId =
+    Number.isInteger(parsedDistributorId) && parsedDistributorId > 0
+      ? parsedDistributorId
       : undefined
   const rawBuyerId = (decoded as { buyerId?: unknown }).buyerId
   const buyerId = typeof rawBuyerId === 'string' && rawBuyerId.trim().length > 0 && rawBuyerId.length <= 80

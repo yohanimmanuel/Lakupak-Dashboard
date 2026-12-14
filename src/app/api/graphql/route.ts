@@ -115,8 +115,10 @@ const server = new ApolloServer({
 const apolloHandler = startServerAndCreateNextHandler<NextRequest>(server, {
   context: async (req: NextRequest): Promise<GraphQLAuthContext> => {
     // Prefer principal already validated in the route wrapper (buyer/sales RLS-safe).
+    // Only trust a real principal here — `null` must fall through to Bearer resolve
+    // (ALS can be unset/null when the wrapper and Apollo context disagree).
     const preAuth = getGraphqlPreAuthUser();
-    if (preAuth !== undefined) {
+    if (preAuth) {
       return { user: preAuth };
     }
 
