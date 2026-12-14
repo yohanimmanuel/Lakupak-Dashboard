@@ -73,7 +73,7 @@ export default function AssortmentOpportunitiesWidget() {
   // Home surfaces only the top signal and the existing API's summary metrics.
   const top = cards[0];
   const points = top
-    ? (top.points?.length ? top.points : (top.body ?? '').split(/(?<=\\.)\\s+/)).filter(Boolean)
+    ? (top.points?.length ? top.points : (top.body ?? '').split(/(?<=\.)\s+/)).filter(Boolean)
     : [];
   return (
     <div className="min-w-0 space-y-3">
