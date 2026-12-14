@@ -1033,11 +1033,7 @@ const supplierInsights = useMemo(() => {
               <Icon className="h-4 w-4" />
             </span>
             <h2 className="text-sm font-semibold text-black">{widgetName(id)}</h2>
-            {(id === 'conversion' || id === 'opportunities') && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#f7faff] px-2 py-0.5 text-[11px] font-semibold text-[#0a61d7]">
-                <Sparkles className="h-3 w-3" />{widgetText(id, 'aiAnalysis')}
-              </span>
-            )}
+
           </div>
           {!compact && action}
         </div>
