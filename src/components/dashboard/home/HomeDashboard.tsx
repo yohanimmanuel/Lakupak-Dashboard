@@ -12,7 +12,6 @@ import {
   ArrowRight,
   Settings2,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { useUserStore } from '@/store/userStore';
 import {
