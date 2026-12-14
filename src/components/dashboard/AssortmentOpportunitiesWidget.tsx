@@ -70,17 +70,17 @@ export default function AssortmentOpportunitiesWidget() {
     ? [' kecocokan terbuka', ' kecocokan produk dan retailer', ' peluang kecocokan yang tersedia']
     : [' open product-retailer matches', ' product-retailer matches', ' available product-retailer matches'];
   return (
-    <p className="text-sm leading-6 text-white">
+    <p className="text-xs leading-5 text-white">
       {openings[phraseVariant]}
-      <span className="text-xl font-semibold text-white">{count}</span>
+      <span className="text-base font-semibold text-white">{count}</span>
       {endings[phraseVariant]}
       {secondary !== undefined ? (
         <>
           {id ? ', dengan rata-rata skor ' : ', with an average match score of '}
-          <span className="text-lg font-semibold text-white">{secondary}</span>
+          <span className="text-base font-semibold text-white">{secondary}</span>
         </>
       ) : null}
-      .
+      .{' '}{id ? 'Gunakan hasil kecocokan ini untuk meninjau produk yang relevan bagi retailer dan menentukan peluang penawaran berikutnya.' : 'Use these matching signals to review relevant products for retailers and identify the next potential sales introduction.'}
     </p>
   );
 }
