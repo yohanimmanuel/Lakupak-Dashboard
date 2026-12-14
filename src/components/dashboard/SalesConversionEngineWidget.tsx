@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles, Target } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { Buyer } from '@/types/client';
 import type { Order } from '@/types/order';
 import { formatCompactCurrency } from '@/utils/currencyUtils';
@@ -51,6 +51,9 @@ export default function SalesConversionEngineWidget({
   embedded?: boolean;
 }) {
   const t = useTranslations('dashboard.home.widgets.conversion');
+  const locale = useLocale();
+  const [phraseVariant, setPhraseVariant] = useState(0);
+  useEffect(() => { setPhraseVariant(Math.floor(Math.random() * 3)); }, []);
   const tJobs = useTranslations('dashboard.sales.salesJobs');
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -121,20 +124,28 @@ export default function SalesConversionEngineWidget({
   // Home is an intelligence brief, not a duplicate of the full Sales workspace.
   // Keep the detailed filters and cards on the non-embedded Sales view.
   if (embedded) {
-    const highPriority = insights.opportunities.filter(
+    const count = insights.openOpportunities;
+    const high = insights.opportunities.filter(
       (item) => getOpportunityUrgencyLevel(item.score) === 'high',
     ).length;
+    const id = locale === 'id';
+    const lead = id
+      ? ['Saat ini terdapat ', 'Analisis penjualan menemukan ', 'Perlu perhatian: ada '][phraseVariant]
+      : ['There are currently ', 'Sales analysis identified ', 'Worth reviewing: '][phraseVariant];
+    const ending = id
+      ? [' peluang penjualan terbuka', ' peluang yang dapat ditindaklanjuti', ' peluang konversi yang menunggu tindak lanjut'][phraseVariant]
+      : [' open sales opportunities', ' opportunities worth following up', ' sales conversion opportunities awaiting attention'][phraseVariant];
     return (
       <p className="text-sm leading-6 text-gray-700">
-        <span className="text-xl font-semibold text-[#0a61d7]">{insights.openOpportunities.toLocaleString()}</span>{' '}
-        {t('openOpportunities').toLowerCase()}
-        {highPriority > 0 ? (
+        {lead}<span className="text-xl font-semibold text-[#0a61d7]">{count.toLocaleString()}</span>{ending}
+        {high > 0 && (
           <>
-            {' · '}
-            <span className="text-lg font-semibold text-[#0a61d7]">{highPriority.toLocaleString()}</span>{' '}
-            {t('urgency.high').toLowerCase()}
+            {id ? ', termasuk ' : ', including '}
+            <span className="text-lg font-semibold text-[#0a61d7]">{high.toLocaleString()}</span>
+            {id ? ' prioritas tinggi.' : ' high-priority cases.'}
           </>
-        ) : null}
+        )}
+        {high === 0 ? '.' : ''}
       </p>
     );
   }
