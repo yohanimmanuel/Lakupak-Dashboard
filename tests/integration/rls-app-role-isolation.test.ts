@@ -678,8 +678,8 @@ describe('laku_app RLS isolation (staging proof)', () => {
       await setAppGuc(client, mpUser.id, 'marketplace');
 
       const created = await client.query(
-        `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId")
-         VALUES ($1, 'Writer', 'rls_buyer_mp_write@example.com', '+620000009906', 'W Store', '', 'Addr', 'Prospect', $2)
+        `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId", "updatedAt")
+         VALUES ($1, 'Writer', 'rls_buyer_mp_write@example.com', '+620000009906', 'W Store', '', 'Addr', 'Prospect', $2, NOW())
          RETURNING status`,
         [prospectId, distributor.id],
       );
@@ -699,8 +699,8 @@ describe('laku_app RLS isolation (staging proof)', () => {
       // buyerId suffix claims distributor, userId points at a different tenant
       await expect(
         client.query(
-          `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId")
-           VALUES ($1, 'X', 'x@example.com', '9', 'X', '', 'A', 'Prospect', $2)`,
+          `INSERT INTO "Buyer" ("buyerId", owner, email, phone, "storeName", "businessType", address, status, "userId", "updatedAt")
+           VALUES ($1, 'X', 'x@example.com', '9', 'X', '', 'A', 'Prospect', $2, NOW())`,
           [buildMobileBuyerId(mpUser.id, distributor.id), otherDist.id],
         ),
       ).rejects.toThrow(/row-level security|policy/i);
