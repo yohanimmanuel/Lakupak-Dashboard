@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from 'react';
 import { createPortal } from 'react-dom';
 import AutomationCopilot from '@/components/automations/AutomationCopilot';
@@ -179,6 +180,45 @@ export function LakuAiStickyPanel() {
     prospectBridge, productBridge, offerBridge,
   } = useLakuAiPanel();
   const [mounted, setMounted] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(460);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const clampWidth = useCallback((value: number) => {
+    if (typeof window === 'undefined') return Math.min(900, Math.max(320, value));
+    const max = Math.min(900, window.innerWidth - 32);
+    return Math.min(max, Math.max(Math.min(320, max), value));
+  }, []);
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem('laku-ai-floating-width'));
+    if (Number.isFinite(saved) && saved > 0) setPanelWidth(clampWidth(saved));
+    const resize = () => setPanelWidth(current => clampWidth(current));
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [clampWidth]);
+  const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    dragRef.current = { startX: event.clientX, startWidth: panelWidth };
+    const move = (e: PointerEvent) => {
+      if (!dragRef.current) return;
+      setPanelWidth(clampWidth(dragRef.current.startWidth + dragRef.current.startX - e.clientX));
+    };
+    const end = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (drag) {
+        const next = clampWidth(drag.startWidth + drag.startX - e.clientX);
+        setPanelWidth(next);
+        window.localStorage.setItem('laku-ai-floating-width', String(next));
+      }
+      dragRef.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+  };
   const onCanvas = Boolean(workflowBridge);
 
   useEffect(() => setMounted(true), []);
@@ -215,8 +255,11 @@ export function LakuAiStickyPanel() {
         aria-label="Laku AI Assistant"
         aria-hidden={!open}
         inert={!open}
-        className={`pointer-events-auto absolute bottom-4 right-4 top-4 flex w-[calc(100vw-2rem)] max-w-[460px] flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-2xl transition-[transform,opacity] duration-300 ease-in-out sm:bottom-6 sm:right-6 sm:top-6 sm:w-[min(460px,calc(100vw-3rem))] ${open ? 'translate-x-0 opacity-100' : 'translate-x-[calc(100%+3rem)] opacity-0'}`}
+        style={{ width: `min(${panelWidth}px, calc(100vw - 2rem))` }}
+        className={`pointer-events-auto absolute bottom-4 right-4 top-4 flex flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-2xl transition-[transform,opacity] duration-300 ease-in-out sm:bottom-6 sm:right-6 sm:top-6 ${open ? 'translate-x-0 opacity-100' : 'translate-x-[calc(100%+3rem)] opacity-0'}`}
       >
+        {open && <button type="button" onPointerDown={startResize} aria-label="Resize AI assistant" title="Drag to resize"
+          className="absolute inset-y-0 left-0 z-30 w-3 cursor-col-resize border-l-2 border-transparent hover:border-[#0a61d7] focus:border-[#0a61d7]" />}
         <div className="flex h-full min-h-0 w-full flex-col">
           <AutomationCopilot
             surface="dock"

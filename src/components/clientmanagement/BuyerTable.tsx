@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useRef, useLayoutEffect, useCallback, useMemo, useEffect } from "react";
 import { useRouter } from 'next/navigation';
-import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, AlertCircle, Loader2, Users, User, GitCompare } from "lucide-react";
+import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, AlertCircle, Loader2, Users, User, GitCompare, History } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { useUserStore } from '@/store/userStore';
 import { format } from 'date-fns';
@@ -14,6 +14,7 @@ import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination'
 import { readBuyerLogistics } from '@/utils/buyerLogistics';
 import type { AssignedSalesAgent } from '@/hooks/useBuyerAssignedSales';
 import BuyerMatchModal from './BuyerMatchModal';
+import MergedBuyersModal from './MergedBuyersModal';
 
 const statusTabs = [
   { label: "All" },
@@ -140,6 +141,7 @@ export default function BuyerTable({
   const [isBulkDelete, setIsBulkDelete] = useState(false);
   const [selectedBuyers, setSelectedBuyers] = useState<string[]>([]);
   const [showMatchModal, setShowMatchModal] = useState(false);
+  const [showMergedBuyers, setShowMergedBuyers] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
@@ -611,8 +613,8 @@ export default function BuyerTable({
   return (
     <div className="mx-auto mt-3 w-full min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-4">
       {/* Status Tabs - compact to label width; scroll horizontally when AI panel narrows the card */}
-      <div className="mb-4 w-full min-w-0">
-        <div className="w-full overflow-x-auto">
+      <div className="mb-4 flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 max-w-full overflow-x-auto">
           <div className="relative inline-flex w-max overflow-hidden rounded-lg bg-gray-100">
             {/* Sliding Indicator */}
             <div
@@ -646,6 +648,10 @@ export default function BuyerTable({
             ))}
           </div>
         </div>
+        {!pickerMode && <button type="button" onClick={() => setShowMergedBuyers(true)}
+          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50">
+          <History className="h-4 w-4" /> Merged Buyers
+        </button>}
       </div>
 
       {/* Search full width; filters stack below */}
@@ -1292,6 +1298,8 @@ return (
       {/* Hidden export trigger for parent */}
       {onExportXLSX && <span style={{ display: 'none' }} id="buyer-table-export-xlsx-trigger" onClick={handleExportXLSX}></span>}
       
+      {showMergedBuyers && <MergedBuyersModal onClose={() => setShowMergedBuyers(false)}
+        onUnmerged={() => { onRefresh?.(); setSelectedBuyers([]); }} />}
       {showMatchModal && selectedBuyers.length === 2 && (
         <BuyerMatchModal
           buyerIds={selectedBuyers.map((id) => buyers.find((buyer) => String(buyer.id) === id)?.buyerId ?? '')}

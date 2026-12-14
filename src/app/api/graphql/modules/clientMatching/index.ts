@@ -334,6 +334,14 @@ export const clientMatchingResolvers = {
         );
         return [...mapped, ...withoutKnownPairs(rows, possible)];
       }
+      if (queue === 'merged') {
+        const rows = await prisma.clientMatchCandidate.findMany({
+          where: { distributorId: args.userId, status: 'merged', undoneAt: null },
+          include,
+          orderBy: { createdAt: 'desc' },
+        });
+        return mapCandidatesWithProvisional(args.userId, rows, true);
+      }
       if (queue === 'auto') {
         const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const rows = await prisma.clientMatchCandidate.findMany({
