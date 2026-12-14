@@ -53,8 +53,8 @@ export default function OrdersWidget({
   const t = useTranslations('dashboard.home.widgets.orders');
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+    <div className="space-y-3">
+      <div className="rounded-lg border border-[#e6e6e6] bg-white p-3">
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-semibold text-black">{t('activeShipmentsMap')}</p>
           <span className="text-xs text-gray-500">
@@ -63,7 +63,7 @@ export default function OrdersWidget({
           </span>
         </div>
         {isLogisticsGeocoding && logisticsMapMarkers.length === 0 ? (
-          <div className="flex h-72 flex-col items-center justify-center rounded-lg bg-gray-100">
+          <div className="flex h-52 flex-col items-center justify-center rounded-lg bg-gray-100">
             <Loader2 className="mb-3 h-8 w-8 animate-spin text-gray-400" />
             <p className="text-sm font-semibold text-gray-600">{t('loadingLocations')}</p>
             <p className="text-xs text-gray-500">{t('geocoding')}</p>
@@ -73,7 +73,7 @@ export default function OrdersWidget({
             accessToken={mapboxToken}
             markers={logisticsMapMarkers}
             center={logisticsMapCenter}
-            height="250px"
+            height="220px"
             showControls
             onMarkerClick={onMarkerClick}
           />
@@ -104,7 +104,7 @@ export default function OrdersWidget({
               </tr>
             </thead>
             <tbody>
-              {recentOrders.map((order) => {
+              {recentOrders.slice(0, 4).map((order) => {
                 const statusClass =
                   statusStyles[order.orderStatus] ??
                   'bg-gray-100 text-gray-600 border-gray-200';
