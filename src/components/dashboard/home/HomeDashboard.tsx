@@ -1016,17 +1016,18 @@ const supplierInsights = useMemo(() => {
     if (!meta || !visibleWidgets.has(id)) return null;
     const { content, action } = renderWidget(id);
     const Icon = meta.icon;
-    if (id === 'conversion' || id === 'opportunities') {
+    if (compact && ['conversion', 'opportunities', 'inventory', 'sales'].includes(id)) {
+      const isAi = id === 'conversion' || id === 'opportunities';
       return (
         <article key={id} data-widget-id={id} className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-3">
           <p className="mb-2 text-xs font-medium text-gray-500">{widgetName(id)}</p>
-          <div className="rounded-lg bg-[#6754f5] p-3 text-white">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/50">
+          <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
+            {isAi && (
+              <div className="mb-2 flex items-center gap-2 text-xs font-semibold">
                 <Sparkles className="h-3.5 w-3.5" />
-              </span>
-              {widgetText(id, 'aiAnalysis')}
-            </div>
+                {widgetText(id, 'aiAnalysis')}
+              </div>
+            )}
             {content}
           </div>
           {action && <div className="mt-3">{action}</div>}
