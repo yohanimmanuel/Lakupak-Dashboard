@@ -65,11 +65,29 @@ export function getRlsTxOptions(overrides?: RlsTxOptions): {
  * Prefer explicit DB_APPLY_RLS_GUC=true; also auto-enable for laku_app URLs so
  * a partial Vercel cutover (role switched, flag forgotten) does not blank reads.
  */
+function isRestrictedRuntimeRole(url: string): boolean {
+  if (!url) return false;
+  try {
+    return decodeURIComponent(new URL(url).username) === 'laku_app';
+  } catch {
+    return false;
+  }
+}
+
 export function isRlsGucEnabled(): boolean {
-  if (process.env.DB_APPLY_RLS_GUC === 'true') return true;
-  if (process.env.DB_APPLY_RLS_GUC === 'false') return false;
-  const url = process.env.DATABASE_URL || '';
-  return /\/\/([^:@/]*laku_app[^:@/]*)[:@]/i.test(url);
+  const restrictedRole = isRestrictedRuntimeRole(process.env.DATABASE_URL || '');
+  const setting = process.env.DB_APPLY_RLS_GUC;
+  if (setting === 'true') return true;
+  if (setting === 'false') {
+    if (restrictedRole) {
+      throw new Error('Restricted laku_app role requires DB_APPLY_RLS_GUC=true');
+    }
+    return false;
+  }
+  if (setting && setting.trim() !== '') {
+    throw new Error('DB_APPLY_RLS_GUC must be true or false');
+  }
+  return restrictedRole;
 }
 
 export function shouldBindRlsGuc(context: DbSecurityContext | undefined): boolean {
@@ -86,6 +104,9 @@ export async function applyDbRlsGuc(
       ? String(context.userId)
       : '';
   const principalType = context?.principalType ?? '';
+  if (!context?.bypassRls && (!userId || !principalType)) {
+    throw new Error('Tenant database security context requires an authenticated principal');
+  }
   const bypass = context?.bypassRls ? 'on' : '';
   await client.$executeRaw`
     SELECT
@@ -177,12 +198,13 @@ export async function runWithOptionalRlsTransaction<T>(
     return query(args);
   }
 
-  // Prod: unscoped queries under FORCE RLS look like "no data" / create failures.
+  // Never execute an unscoped query when RLS GUC mode is active.
+  // Pre-authentication and trusted jobs must explicitly establish a bootstrap/system context.
   if (!context) {
     console.error(
-      `[RLS] ${model || 'unknown'}.${operation} ran without DbSecurityContext under RLS GUC mode`,
+      `[RLS] ${model || 'unknown'}.${operation} blocked: DbSecurityContext missing`,
     );
-    return query(args);
+    throw new Error('Database security context missing');
   }
 
   const existingTx = rlsTxClient.getStore();

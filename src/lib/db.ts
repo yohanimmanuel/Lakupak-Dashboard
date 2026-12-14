@@ -139,6 +139,9 @@ function loadSupabaseCa(): string | undefined {
 
 const supabaseCa = isSupabaseDb ? loadSupabaseCa() : undefined;
 const wantStrictTls = process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true';
+if (isSupabaseDb && wantStrictTls && !supabaseCa) {
+  throw new Error('Strict Supabase TLS requested but no trusted CA was loaded (DB_SSL_CA or DB_SSL_CA_PATH).');
+}
 const supabaseSsl = isSupabaseDb
   ? supabaseCa
     ? { rejectUnauthorized: true as const, ca: supabaseCa }

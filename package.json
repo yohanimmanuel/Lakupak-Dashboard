@@ -29,7 +29,8 @@
     "marketplace:search:report": "tsx src/scripts/marketplaceSearchReport.ts",
     "analytics:demo:seed": "tsx src/scripts/analyticsDemoOrders.ts seed",
     "analytics:demo:cleanup": "tsx src/scripts/analyticsDemoOrders.ts cleanup",
-    "docs:index": "tsx src/scripts/meiliIndexDocs.ts"
+    "docs:index": "tsx src/scripts/meiliIndexDocs.ts",
+    "audit:db-rls": "node scripts/audit-db-rls.mjs"
   },
   "dependencies": {
     "@apollo/server": "^5.2.0",

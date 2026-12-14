@@ -247,6 +247,64 @@ describe('laku_app RLS isolation (staging proof)', () => {
     });
   });
 
+  it('restricts MarketplaceUser profile reads and updates to the marketplace principal', async () => {
+    const own = await prisma.marketplaceUser.create({
+      data: { username: 'rls-profile-own', name: 'Own profile' },
+      select: { id: true },
+    });
+    const other = await prisma.marketplaceUser.create({
+      data: { username: 'rls-profile-other', name: 'Other profile' },
+      select: { id: true },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, own.id, 'marketplace');
+      const visible = await client.query<{ id: number }>(
+        'SELECT id FROM "MarketplaceUser" WHERE id = ANY($1::int[]) ORDER BY id',
+        [[own.id, other.id]],
+      );
+      expect(visible.rows.map((row) => row.id)).toEqual([own.id]);
+
+      const foreignUpdate = await client.query(
+        'UPDATE "MarketplaceUser" SET name = $1 WHERE id = $2',
+        ['Not permitted', other.id],
+      );
+      expect(foreignUpdate.rowCount).toBe(0);
+    });
+  });
+
+  it('restricts Address reads and updates to the marketplace principal', async () => {
+    const own = await prisma.marketplaceUser.create({
+      data: { username: 'rls-address-own' }, select: { id: true },
+    });
+    const other = await prisma.marketplaceUser.create({
+      data: { username: 'rls-address-other' }, select: { id: true },
+    });
+    const ownAddress = await prisma.address.create({
+      data: { userId: own.id, fullName: 'Own', phone: '1', address: 'A', label: 'Home' },
+      select: { id: true },
+    });
+    const otherAddress = await prisma.address.create({
+      data: { userId: other.id, fullName: 'Other', phone: '2', address: 'B', label: 'Home' },
+      select: { id: true },
+    });
+
+    await withLakuAppRole(async (client) => {
+      await setAppGuc(client, own.id, 'marketplace');
+      const visible = await client.query<{ id: number }>(
+        'SELECT id FROM "Address" WHERE id = ANY($1::int[])',
+        [[ownAddress.id, otherAddress.id]],
+      );
+      expect(visible.rows.map((row) => row.id)).toEqual([ownAddress.id]);
+
+      const foreignUpdate = await client.query(
+        'UPDATE "Address" SET "fullName" = $1 WHERE id = $2',
+        ['Not permitted', otherAddress.id],
+      );
+      expect(foreignUpdate.rowCount).toBe(0);
+    });
+  });
+
   it('returns no tenant rows when app.user_id GUC is unset', async () => {
     const dist = await prisma.user.create({
       data: { email: 'rls-empty@example.com', password: 'x' },
