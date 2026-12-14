@@ -43,15 +43,15 @@ export default function ProductsWidget({
   }
 
   return (
-    <div className="space-y-3">
-      <ul className="divide-y divide-[#e6e6e6]">
+    <div className="flex h-full min-w-0 flex-col">
+      <ul className="flex flex-1 flex-col divide-y divide-[#e6e6e6]">
         {products.map((product) => {
           const progress =
             maxOrderVolume > 0 ? Math.round((product.orderVolume / maxOrderVolume) * 100) : 0;
           return (
             <li
               key={product.productId}
-              className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
+              className="flex flex-1 flex-col justify-center gap-2 py-3 first:pt-0 last:pb-0"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <div className="w-6 shrink-0 text-xs font-semibold text-gray-500">{product.rank}.</div>
