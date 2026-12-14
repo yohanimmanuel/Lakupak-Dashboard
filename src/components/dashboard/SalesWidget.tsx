@@ -25,18 +25,13 @@ export default function SalesWidget({ salesSummary }: SalesWidgetProps) {
   const hasTeams = summary.teams.length > 0 || summary.totalAgents > 0;
 
   return (
-    <div className="min-w-0 space-y-2">
+    <p className="text-xs leading-5 text-white">
       {hasTeams ? (
         <>
-          <p className="text-2xl font-semibold text-black">{summary.activeAgents.toLocaleString()} <span className="text-sm font-normal text-gray-500">/ {summary.totalAgents.toLocaleString()} {t('agents')}</span></p>
-          <p className="text-xs text-gray-500">{t('teamsAndPeople')} · {summary.teams.length.toLocaleString()} {t('teams')}</p>
-          {summary.teams[0] && (
-            <p className="truncate border-t border-[#e6e6e6] pt-2 text-xs text-gray-600">{summary.teams[0].name} · {summary.teams[0].memberCount.toLocaleString()} {t('members')}</p>
-          )}
+          <span className="text-base font-semibold">{summary.activeAgents.toLocaleString()}</span> / {summary.totalAgents.toLocaleString()} {t('agents').toLowerCase()} · {summary.teams.length.toLocaleString()} {t('teams').toLowerCase()}.
+          {' '}{summary.teams[0] ? `${summary.teams[0].name} has ${summary.teams[0].memberCount.toLocaleString()} ${t('members').toLowerCase()} in the current sales team overview.` : t('teamsAndPeople')}
         </>
-      ) : (
-        <p className="text-xs text-gray-500">{t('noTeamsHint')}</p>
-      )}
-    </div>
+      ) : t('noTeamsHint')}
+    </p>
   );
 }
