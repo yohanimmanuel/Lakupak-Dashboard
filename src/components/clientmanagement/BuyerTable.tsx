@@ -797,6 +797,12 @@ export default function BuyerTable({
                 </div>
               )}
             </div>
+            {!pickerMode && selectedBuyers.length === 2 && (
+              <button type="button" onClick={() => setShowMatchModal(true)}
+                className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-50">
+                <GitCompare className="h-4 w-4" /> Match Buyers
+              </button>
+            )}
             {pickerMode ? (
               <button
                 type="button"
@@ -1064,12 +1070,6 @@ return (
                 </td>
                 <td className="py-3 px-4 text-center">
                   <div className="flex items-center justify-center gap-2">
-                    {!pickerMode && selectedBuyers.length === 2 && (
-                <button type="button" onClick={() => setShowMatchModal(true)}
-                  className="mb-2 md:mb-0 inline-flex w-full md:w-auto items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-50">
-                  <GitCompare className="h-4 w-4" /> Match Buyers
-                </button>
-              )}
               {pickerMode ? (
                       <span className="text-[11px] text-gray-400">—</span>
                     ) : (
