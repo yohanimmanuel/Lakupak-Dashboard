@@ -107,25 +107,19 @@ export const marketplaceResolvers = {
           segmentBusinessType,
         });
       }
-      // Closed storefront requires a distributor scope. Fall back to RLS ALS stash /
+      // Closed storefront requires a distributor scope. Fall back to ALS stash /
       // membership re-resolve when Apollo context missed distributorId.
       let distributorIds = user.distributorId ? [user.distributorId] : [];
       if (distributorIds.length === 0) {
-        const { getDbSecurityContext, setDbSecurityContext, runWithDbSecurityContext } =
+        const { getDbSecurityContext, setDbSecurityContext, runWithSystemBypassDb } =
           await import('@/lib/db');
         const stashed = getDbSecurityContext()?.storefrontDistributorId;
         if (typeof stashed === 'number' && stashed > 0) {
           distributorIds = [stashed];
         } else {
           const { activeStorefrontDistributorId } = await import('@/lib/marketplace/access');
-          const resolved = await runWithDbSecurityContext(
-            {
-              userId: user.id,
-              principalType: 'marketplace',
-              bypassRls: false,
-              skipRateLimit: true,
-            },
-            () => activeStorefrontDistributorId(user.id),
+          const resolved = await runWithSystemBypassDb(() =>
+            activeStorefrontDistributorId(user.id),
           );
           if (resolved) {
             distributorIds = [resolved];
@@ -133,11 +127,17 @@ export const marketplaceResolvers = {
               ...(getDbSecurityContext() ?? {}),
               userId: user.id,
               principalType: 'marketplace',
+              bypassRls: false,
               storefrontDistributorId: resolved,
               skipRateLimit: true,
             });
           }
         }
+      }
+      if (distributorIds.length === 0) {
+        throw new GraphQLError('Sign in with your distributor referral code to view products', {
+          extensions: { code: 'UNAUTHENTICATED' },
+        });
       }
       return fetchMarketplaceProducts({
         ...args,
