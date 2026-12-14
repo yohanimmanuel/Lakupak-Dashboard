@@ -843,13 +843,11 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
     const errors: Record<string, string> = {};
 
     const storeNameResult = validateRequiredField(form.storeName, tBuyersModal('storeName'));
-    const ownerResult = validateRequiredField(form.owner, tBuyersModal('ownerName'));
     const phoneResult = validateRequiredPhone(form.phone);
     const emailResult = validateOptionalEmail(form.email);
     const addressResult = validateRequiredField(form.address, tBuyersModal('address'));
 
     if (!storeNameResult.valid && storeNameResult.error) errors.storeName = storeNameResult.error;
-    if (!ownerResult.valid && ownerResult.error) errors.owner = ownerResult.error;
     if (!phoneResult.valid && phoneResult.error) errors.phone = phoneResult.error;
     if (!emailResult.valid && emailResult.error) errors.email = emailResult.error;
     if (!addressResult.valid && addressResult.error) errors.address = addressResult.error;
@@ -1576,10 +1574,8 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
                 setForm((f) => ({ ...f, owner }));
                 setValidationErrors((prev) => clearValidationField(prev, 'owner'));
               }}
-              validator={(value) => validateRequiredField(value, tBuyersModal('ownerName'))}
               submitAttempted={submitAttempted}
               externalError={validationErrors.owner}
-              required
             />
           </div>
           
