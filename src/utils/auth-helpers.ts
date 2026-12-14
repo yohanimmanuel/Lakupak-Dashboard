@@ -124,7 +124,7 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
 
   if (!Number.isInteger(userId) || userId <= 0) return { ok: false, reason: 'invalid_token' };
 
-  const { runWithDbSecurityContext, setDbSecurityContext } = await import('@/lib/db');
+  const { runWithDbSecurityContext } = await import('@/lib/db');
   const securityContext = {
     userId,
     principalType: 'marketplace' as const,
@@ -158,10 +158,8 @@ export async function getAuthenticatedMarketplaceUserId(req: NextRequest): Promi
     activeStorefrontDistributorId(userId, claimedDistributorId),
   );
 
-  setDbSecurityContext({
-    ...securityContext,
-    storefrontDistributorId: distributorId,
-  });
+  // Do not enterWith here — it can corrupt the caller's ALS on serverless.
+  // Callers (GraphQL route) bind storefrontDistributorId from this return value.
 
   return {
     ok: true,

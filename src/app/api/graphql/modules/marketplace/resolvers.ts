@@ -101,18 +101,29 @@ export const marketplaceResolvers = {
           segmentBusinessType = assigned.businessType || null;
         }
         const { buyerId: _ignoredBuyerId, ...catalogArgs } = args;
-        return fetchMarketplaceProducts({
-          ...catalogArgs,
-          distributorIds: [salesDistributorId],
-          segmentBusinessType,
-        });
+        const { runWithDbSecurityContext } = await import('@/lib/db');
+        // Re-bind GUCs in this resolver: Vercel/serverless can drop outer ALS mid-Apollo.
+        return runWithDbSecurityContext(
+          {
+            userId: salesDistributorId,
+            principalType: 'sales',
+            bypassRls: false,
+            skipRateLimit: true,
+            storefrontDistributorId: salesDistributorId,
+          },
+          () =>
+            fetchMarketplaceProducts({
+              ...catalogArgs,
+              distributorIds: [salesDistributorId],
+              segmentBusinessType,
+            }),
+        );
       }
       // Closed storefront requires a distributor scope. Fall back to ALS stash /
       // membership re-resolve when Apollo context missed distributorId.
+      const { getDbSecurityContext, runWithDbSecurityContext } = await import('@/lib/db');
       let distributorIds = user.distributorId ? [user.distributorId] : [];
       if (distributorIds.length === 0) {
-        const { getDbSecurityContext, setDbSecurityContext, runWithDbSecurityContext } =
-          await import('@/lib/db');
         const stashed = getDbSecurityContext()?.storefrontDistributorId;
         if (typeof stashed === 'number' && stashed > 0) {
           distributorIds = [stashed];
@@ -125,18 +136,10 @@ export const marketplaceResolvers = {
               bypassRls: false,
               skipRateLimit: true,
             },
-            () => activeStorefrontDistributorId(user.id),
+            () => activeStorefrontDistributorId(user.id, user.distributorId),
           );
           if (resolved) {
             distributorIds = [resolved];
-            setDbSecurityContext({
-              ...(getDbSecurityContext() ?? {}),
-              userId: user.id,
-              principalType: 'marketplace',
-              bypassRls: false,
-              storefrontDistributorId: resolved,
-              skipRateLimit: true,
-            });
           }
         }
       }
@@ -145,11 +148,22 @@ export const marketplaceResolvers = {
           extensions: { code: 'UNAUTHENTICATED' },
         });
       }
-      return fetchMarketplaceProducts({
-        ...args,
-        marketplaceUserId: user.id,
-        distributorIds,
-      });
+      // Explicit GUC bind for production laku_app (ALS from the route wrapper is not enough).
+      return runWithDbSecurityContext(
+        {
+          userId: user.id,
+          principalType: 'marketplace',
+          bypassRls: false,
+          skipRateLimit: true,
+          storefrontDistributorId: distributorIds[0],
+        },
+        () =>
+          fetchMarketplaceProducts({
+            ...args,
+            marketplaceUserId: user.id,
+            distributorIds,
+          }),
+      );
     },
     mobileCart: async (_: unknown, args: { userId: number }, ctx: unknown) => {
       const owner = cartOwner(ctx, args.userId);

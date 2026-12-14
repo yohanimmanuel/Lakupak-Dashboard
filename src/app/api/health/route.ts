@@ -20,11 +20,16 @@ export async function GET(request: NextRequest) {
   return runWithSystemBypassDb(async () => {
     const tls = getDbTlsStatus();
     const wantDiag = diagnosticsAuthorized(request);
+    const commitSha = process.env.VERCEL_GIT_COMMIT_SHA?.trim();
     const payload: {
       ok: boolean;
       db: 'up' | 'down';
       ts: string;
       dbTlsPeerVerify?: boolean;
+      /** Safe prod diagnostics (no role secrets). */
+      rlsGucEnabled?: boolean;
+      urlLooksLikeLakuApp?: boolean;
+      commit?: string;
       dbRole?: {
         currentUser: string;
         sessionUser: string;
@@ -37,6 +42,9 @@ export async function GET(request: NextRequest) {
       ok: false,
       db: 'down',
       ts: new Date().toISOString(),
+      rlsGucEnabled: isRlsGucEnabled(),
+      urlLooksLikeLakuApp: isLakuAppDatabaseUrl(),
+      ...(commitSha ? { commit: commitSha.slice(0, 7) } : {}),
       ...(tls.supabase ? { dbTlsPeerVerify: tls.peerVerify } : {}),
     };
 

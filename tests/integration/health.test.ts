@@ -9,11 +9,15 @@ describe('GET /api/health', () => {
       ok: boolean;
       db: string;
       dbRole?: unknown;
+      rlsGucEnabled?: boolean;
+      urlLooksLikeLakuApp?: boolean;
     };
 
     expect(response.status).toBe(200);
     expect(body.ok).toBe(true);
     expect(body.db).toBe('up');
     expect(body.dbRole).toBeUndefined();
+    expect(typeof body.rlsGucEnabled).toBe('boolean');
+    expect(typeof body.urlLooksLikeLakuApp).toBe('boolean');
   });
 });
