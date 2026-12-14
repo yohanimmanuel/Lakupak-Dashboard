@@ -13,8 +13,6 @@ type AnalysisCard = {
   metricLabel: string;
 };
 
-const MAX_POINTS = 2;
-
 function analysisKindClass(kind: string): string {
   if (kind === 'coPurchase') return 'bg-violet-100 text-violet-700';
   if (kind === 'segmentFit') return 'bg-emerald-100 text-emerald-700';
@@ -71,62 +69,41 @@ export default function AssortmentOpportunitiesWidget() {
     );
   }
 
+  // The full opportunities page owns the detailed matching analysis.
+  // Home surfaces only the top signal and the existing API's summary metrics.
+  const top = cards[0];
+  const points = top
+    ? (top.points?.length ? top.points : (top.body ?? '').split(/(?<=\\.)\\s+/)).filter(Boolean)
+    : [];
   return (
-    <div className="min-w-0">
-      <p className="mb-3 text-xs leading-5 text-gray-500">{t('summary')}</p>
-
-      {metrics.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3">
+    <div className="min-w-0 space-y-3">
+      <p className="text-xs leading-5 text-gray-500">{t('summary')}</p>
+      {metrics.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {metrics.map((metric) => (
-            <div key={metric.label} className="rounded-lg border border-[#e6e6e6] bg-[#fbfcfe] px-3 py-3">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">{metric.label}</p>
-              <p className="mt-1 text-2xl font-bold leading-none text-black">{metric.value}</p>
-              <p className="mt-1 text-[11px] text-gray-500">{metric.hint}</p>
+            <div key={metric.label} className="min-w-0">
+              <p className="text-2xl font-bold leading-none text-black">{metric.value}</p>
+              <p className="mt-1 text-xs text-gray-500">{metric.label}</p>
             </div>
           ))}
         </div>
-      ) : null}
-
-      <h3 className="mt-4 text-sm font-semibold text-black">{t('signalTitle')}</h3>
-
-      {cards.length > 0 ? (
-        <div className="mt-3 flex snap-x gap-3 overflow-x-auto pb-2">
-          {cards.map((card) => {
-            const points = (card.points && card.points.length > 0
-              ? card.points
-              : (card.body ?? '').split(/(?<=\.)\s+/)
-            )
-              .filter(Boolean)
-              .slice(0, MAX_POINTS);
-            return (
-              <article
-                key={`${card.kind}-${card.title}`}
-                className="flex min-h-40 w-[17rem] shrink-0 snap-start flex-col rounded-lg border border-[#e6e6e6] bg-white p-3"
-              >
-                <h4 className="min-w-0 truncate text-sm font-semibold text-black">{card.title}</h4>
-                <div className="mt-1.5">
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${analysisKindClass(card.kind)}`}>
-                    {t.has(`kinds.${card.kind}` as 'kinds.categoryAffinity')
-                      ? t(`kinds.${card.kind}` as 'kinds.categoryAffinity')
-                      : card.kind}
-                  </span>
-                </div>
-                <p className="mt-2 text-xl font-bold leading-none text-black">{card.metricValue}</p>
-                <p className="mt-1 text-[11px] text-gray-500">{card.metricLabel}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-gray-600">
-                  {points.map((point) => (
-                    <li key={point}>{point.replace(/\.$/, '')}</li>
-                  ))}
-                </ul>
-              </article>
-            );
-          })}
+      )}
+      {top ? (
+        <div className="min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-3">
+          <p className="text-[11px] font-semibold text-gray-500">{t('signalTitle')}</p>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 truncate text-sm font-semibold text-black">{top.title}</p>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${analysisKindClass(top.kind)}`}>
+              {t.has(`kinds.${top.kind}` as 'kinds.categoryAffinity')
+                ? t(`kinds.${top.kind}` as 'kinds.categoryAffinity')
+                : top.kind}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-gray-600 line-clamp-2">{points[0] || top.body}</p>
+          <p className="mt-1 text-xs font-semibold text-[#0a61d7]">{top.metricValue} {top.metricLabel}</p>
         </div>
       ) : (
-        <div className="mt-3 rounded-lg border border-dashed border-gray-300 bg-[#fbfcfe] px-4 py-6 text-center">
-          <p className="text-sm font-semibold text-gray-600">{t('emptyTitle')}</p>
-          <p className="mt-1 text-xs text-gray-500">{t('emptyHint')}</p>
-        </div>
+        <p className="text-xs text-gray-500">{t('emptyHint')}</p>
       )}
     </div>
   );
