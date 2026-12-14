@@ -65,30 +65,30 @@ export default function BuyersWidget({
       </div>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t('topBuyers')}</h3>
       {topBuyers.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-xs">
-            <thead className="border-b border-[#e6e6e6] text-gray-500">
+        <div className="overflow-x-auto rounded-lg border border-[#e6e6e6]">
+          <table className="min-w-full text-left text-xs">
+            <thead className="bg-gray-100 text-gray-500">
               <tr>
-                <th className="py-2 pr-4 font-medium">#</th>
-                <th className="py-2 pr-4 font-medium">{t('totalBuyers')}</th>
-                <th className="py-2 pr-4 font-medium">{tCommon('orders')}</th>
-                <th className="py-2 pr-4 font-medium">{tCommon('revenue')}</th>
-                <th className="py-2 pr-4 font-medium">{tCommon('pieces')}</th>
-                <th className="py-2 font-medium">{t('topBuyers')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">#</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{t('totalBuyers')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{tCommon('orders')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{tCommon('revenue')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{tCommon('pieces')}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium uppercase">{t('topBuyers')}</th>
               </tr>
             </thead>
             <tbody>
               {topBuyers.map((buyer, index) => (
-                <tr key={buyer.buyerId} className="border-b border-[#e6e6e6] last:border-0">
-                  <td className="py-3 pr-4 text-gray-500">{index + 1}</td>
-                  <td className="py-3 pr-4">
+                <tr key={buyer.buyerId} className="border-b border-[#e6e6e6] last:border-b-0">
+                  <td className="whitespace-nowrap px-3 py-2 text-gray-500">{index + 1}</td>
+                  <td className="whitespace-nowrap px-3 py-2">
                     <p className="font-semibold text-black">{buyer.name}</p>
                     <p className="text-gray-500">{translateRecordStatus(buyer.status)}</p>
                   </td>
                   <td className="py-3 pr-4">{buyer.orders.toLocaleString()}</td>
-                  <td className="py-3 pr-4 font-semibold text-black">{formatCurrency(buyer.revenue, userCurrency)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-black">{formatCurrency(buyer.revenue, userCurrency)}</td>
                   <td className="py-3 pr-4">{buyer.pieces.toLocaleString()}</td>
-                  <td className="w-32 py-3">
+                  <td className="w-32 min-w-28 px-3 py-2">
                     <div className="h-2 overflow-hidden rounded-full bg-gray-100">
                       <div className="h-full rounded-full bg-[#0a61d7]" style={{ width: `${Math.max(0, Math.min(100, buyer.revenue / maxRevenue * 100))}%` }} />
                     </div>
