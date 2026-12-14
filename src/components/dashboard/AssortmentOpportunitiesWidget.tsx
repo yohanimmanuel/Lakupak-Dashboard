@@ -61,23 +61,21 @@ export default function AssortmentOpportunitiesWidget() {
     );
   }
 
-  const top = cards[0];
   return (
-    <div className="min-w-0 space-y-2">
+    <p className="text-sm leading-6 text-gray-700">
       {metrics.length > 0 ? (
-        <p className="text-sm leading-5 text-gray-700">
-          <strong className="text-xl text-black">{metrics[0].value}</strong>{' '}
+        <>
+          <span className="text-xl font-semibold text-[#0a61d7]">{metrics[0].value}</span>{' '}
           {metrics[0].label.toLowerCase()}
-          {metrics[1] && <span className="text-gray-500"> · {metrics[1].value} {metrics[1].label.toLowerCase()}</span>}
-        </p>
-      ) : <p className="text-xs text-gray-500">{t('emptyHint')}</p>}
-      {top && (
-        <div className="border-t border-[#e6e6e6] pt-2">
-          <p className="text-xs text-gray-500">{t('signalTitle')}</p>
-          <p className="mt-1 text-sm font-semibold text-black">{top.title}</p>
-          <p className="mt-1 line-clamp-2 text-xs text-gray-600">{top.points?.[0] || top.body}</p>
-        </div>
-      )}
-    </div>
+          {metrics[1] ? (
+            <>
+              {' · '}
+              <span className="text-lg font-semibold text-[#0a61d7]">{metrics[1].value}</span>{' '}
+              {metrics[1].label.toLowerCase()}
+            </>
+          ) : null}
+        </>
+      ) : <span className="text-gray-500">{t('emptyHint')}</span>}
+    </p>
   );
 }
