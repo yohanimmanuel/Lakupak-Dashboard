@@ -43,15 +43,15 @@ export default function ProductsWidget({
   }
 
   return (
-    <div className="space-y-4">
-      <ul className="space-y-3">
+    <div className="space-y-3">
+      <ul className="divide-y divide-[#e6e6e6]">
         {products.map((product) => {
           const progress =
             maxOrderVolume > 0 ? Math.round((product.orderVolume / maxOrderVolume) * 100) : 0;
           return (
             <li
               key={product.productId}
-              className="flex flex-col gap-3 rounded-lg border border-[#e6e6e6] bg-white p-4"
+              className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <div className="w-6 shrink-0 text-xs font-semibold text-gray-500">{product.rank}.</div>
@@ -74,7 +74,7 @@ export default function ProductsWidget({
                     <p className="text-xs text-gray-500">{product.productType}</p>
                   </div>
                 </div>
-                <div className="ml-auto flex flex-wrap items-center gap-4 text-sm @sm:gap-6">
+                <div className="ml-auto flex flex-wrap items-center gap-3 text-sm @sm:gap-5">
                   <div className="text-right">
                     <p className="text-xs text-gray-500">{t('orderVolume')}</p>
                     <p className="text-sm font-semibold text-black">
