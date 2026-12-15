@@ -21,7 +21,17 @@ type Props = {
 };
 
 function matchesBuyerSearch(value: string, query: string): boolean {
-  return value.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(query));
+  const words = (text: string) =>
+    text.toLocaleLowerCase().trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const queryWords = words(query);
+  if (!queryWords.length) return true;
+  const valueWords = words(value);
+  // Match consecutive words by prefix, including queries containing spaces.
+  return valueWords.some((_, start) =>
+    queryWords.every((queryWord, index) =>
+      valueWords[start + index]?.startsWith(queryWord),
+    ),
+  );
 }
 
 export default function OfferClientTab({
