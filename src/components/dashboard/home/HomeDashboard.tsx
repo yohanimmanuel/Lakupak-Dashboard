@@ -20,7 +20,7 @@ import {
   calculateTopProducts,
 } from '@/components/analyticsperformance/FinancialAnalytics';
 import { calculateSalesMetrics } from '@/components/analyticsperformance/CustomerSalesAnalytics';
-import { getDefaultCurrency, formatCompactCurrency } from '@/utils/currencyUtils';
+import { getDefaultCurrency, formatCompactCurrency, formatCurrency } from '@/utils/currencyUtils';
 import { computeOrdersListGrowth } from '@/utils/monthOverMonthGrowth';
 import { sumOrderVolume } from '@/utils/orderCalculations';
 import type { Order } from '@/types/order';
@@ -815,6 +815,7 @@ const supplierInsights = useMemo(() => {
         id: 'orderVolume',
         title: t('stats.orderVolume'),
         value: compactMoney(orderVolume),
+        exactValue: formatCurrency(orderVolume, userCurrency),
         change: orderGrowth.orderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.orderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.orderVolumePrevious, userCurrency),
@@ -825,6 +826,7 @@ const supplierInsights = useMemo(() => {
         id: 'totalOrders',
         title: t('stats.totalOrders'),
         value: totalOrderCount.toLocaleString(),
+        exactValue: totalOrderCount.toLocaleString(locale),
         change: orderGrowth.ordersGrowth,
         currentValue: orderGrowth.ordersCurrent.toLocaleString(),
         previousValue: orderGrowth.ordersPrevious.toLocaleString(),
@@ -835,6 +837,7 @@ const supplierInsights = useMemo(() => {
         id: 'piecesSold',
         title: t('stats.piecesSold'),
         value: safeSalesMetrics.totalUnitsSold.toLocaleString(),
+        exactValue: safeSalesMetrics.totalUnitsSold.toLocaleString(locale),
         change: orderGrowth.piecesGrowth,
         currentValue: orderGrowth.piecesCurrent.toLocaleString(),
         previousValue: orderGrowth.piecesPrevious.toLocaleString(),
@@ -845,6 +848,7 @@ const supplierInsights = useMemo(() => {
         id: 'averageOrderVolume',
         title: t('stats.averageOrderVolume'),
         value: compactMoney(averageOrderVolume),
+        exactValue: formatCurrency(averageOrderVolume, userCurrency),
         change: orderGrowth.averageOrderVolumeGrowth,
         currentValue: formatCompactCurrency(orderGrowth.averageOrderVolumeCurrent, userCurrency),
         previousValue: formatCompactCurrency(orderGrowth.averageOrderVolumePrevious, userCurrency),
@@ -1024,6 +1028,11 @@ const supplierInsights = useMemo(() => {
               <Icon className="h-3.5 w-3.5" />
             </span>
             <p className="min-w-0 text-xs font-medium text-gray-500">{widgetName(id)}</p>
+            {id === 'inventory' && (
+              <Link href="/products/list" className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#0a61d7] hover:text-[#084ba6]">
+                More <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
           {isAi ? content : <div className="min-w-0">{content}</div>}
           {!isAi && id !== 'inventory' && action && <div className="mt-3">{action}</div>}
@@ -1182,8 +1191,8 @@ const supplierInsights = useMemo(() => {
               {statCards.length > 0 && (
                 <section className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4" aria-label="Business overview">
                   {statCards.map((card) => (
+                    <div key={card.id} className="group relative min-w-0">
                     <AnalyticsMetricCard
-                      key={card.id}
                       title={card.title}
                       value={card.value}
                       change={card.change}
@@ -1197,6 +1206,11 @@ const supplierInsights = useMemo(() => {
                       lastMonthLabel={tCommon('vsLastMonth')}
                       vsLabel={tCommon('monthComparisonVs')}
                     />
+                    <div role="tooltip" className="pointer-events-none absolute left-1/2 top-1/2 z-30 hidden w-max max-w-[calc(100%+5rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs text-gray-700 shadow-lg group-hover:block group-focus-within:block">
+                      <p className="font-medium text-gray-500">{card.title}</p>
+                      <p className="mt-1 font-semibold text-black">{card.exactValue}</p>
+                    </div>
+                    </div>
                   ))}
                 </section>
               )}

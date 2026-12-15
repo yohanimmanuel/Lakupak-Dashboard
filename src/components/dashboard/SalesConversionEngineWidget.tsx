@@ -128,7 +128,7 @@ export default function SalesConversionEngineWidget({
     const high = insights.opportunities.filter(
       (item) => getOpportunityUrgencyLevel(item.score) === 'high',
     ).length;
-    const top = insights.opportunities[0];
+    const topActions = insights.opportunities.slice(0, 5);
     const id = locale === 'id';
     const leads = id
       ? ['Ada ', 'Analisis penjualan menemukan ', 'Saat ini terdapat ']
@@ -149,11 +149,20 @@ export default function SalesConversionEngineWidget({
             {high === 0 && '.'}
           </p>
         </div>
-        {top && (
-          <Link href={actionHref(top)} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]">
-            <span className="truncate">{top.title || t('salesTaskDetail')}</span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-          </Link>
+        {topActions.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {topActions.map((opportunity, index) => (
+              <Link
+                key={`${opportunity.kind}-${opportunity.buyerId ?? opportunity.orderId ?? index}-${index}`}
+                href={actionHref(opportunity)}
+                title={`${t(`actions.${opportunity.kind}`)}: ${opportunity.title}`}
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]"
+              >
+                <span className="truncate">{t(`actions.${opportunity.kind}`)} {opportunity.title}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </Link>
+            ))}
+          </div>
         )}
       </div>
     );
