@@ -1382,7 +1382,7 @@ export default function LandingPage() {
 
           <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-14 sm:mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
             {/* The browser frame keeps its clipping, while the previews float outside it. */}
-            <div className="relative mx-auto max-w-6xl">
+            <div className="relative mx-auto max-w-5xl">
               <div className="relative overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white/[0.01] p-2 shadow-[0_28px_85px_-40px_rgba(10,97,215,0.18)] backdrop-blur-[1px] sm:p-3 lg:p-4">
                 <div className="relative flex items-center gap-2 px-1 pb-3 pt-1 sm:px-2 sm:pb-3">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
@@ -1394,15 +1394,15 @@ export default function LandingPage() {
                 </div>
               </div>
               {/* Sequential previews overlap the OUTER browser frame, not its clipped image. */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 hidden sm:block">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
                 {[
-                  { src: '/Dashboardsales15.png', position: '-left-[5%] top-[15%]', delay: '0s' },
-                  { src: '/Dashboardorders10.png', position: '-right-[5%] top-[20%]', delay: '4s' },
-                  { src: '/Dashboardanalyticscus.png', position: '-right-[4%] -bottom-[5%]', delay: '8s' },
+                  { src: '/Dashboardsales15.png', position: 'left-[5%] top-[5%]', delay: '0s' },
+                  { src: '/Dashboardorders10.png', position: 'right-[5%] -top-[5%]', delay: '4s' },
+                  { src: '/Dashboardanalyticscus.png', position: 'right-[4%] -bottom-[5%]', delay: '8s' },
                 ].map((preview) => (
                   <div
                     key={preview.src}
-                    className={`landing-hero-preview absolute w-[29%] max-w-[340px] ${preview.position}`}
+                    className={`landing-hero-preview absolute w-[40%] sm:w-[35%] max-w-[320px] ${preview.position}`}
                     style={{ animationDelay: preview.delay }}
                   >
                     <Image
@@ -1412,7 +1412,7 @@ export default function LandingPage() {
                       height={390}
                       loading="lazy"
                       quality={90}
-                      sizes="(min-width: 1280px) 340px, 29vw"
+                      sizes="(min-width: 1280px) 340px, (min-width: 640px) 29vw, 44vw"
                       className="block h-auto w-full rounded-lg border border-white/80 bg-white shadow-[0_18px_42px_-14px_rgba(10,43,96,0.3)]"
                     />
                   </div>
