@@ -17,6 +17,7 @@ import {
   StoreIcon,
   BadgeDollarSign,
   ChartAreaIcon,
+  // Truck,
   // NetworkIcon,
   CircleHelp,
   PanelLeftClose,
@@ -120,6 +121,8 @@ const secondaryMenuItems = [
   //   icon: <NetworkIcon className="w-5 h-5" />,
   //   href: '/automation',
   // },
+  // Logistics is intentionally unpublished until its release.
+  // { label: 'Logistics', href: '/logistics', icon: <Truck className="w-5 h-5" /> },
   {
     label: 'Marketplace',
     icon: <StoreIcon className="w-5 h-5" />,
