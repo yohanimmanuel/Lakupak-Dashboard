@@ -112,7 +112,7 @@ export default function AssignedClients({
     // Stable partition: selected buyers first, preserving original order within each group.
     return [
       ...matching.filter((b) => selected.has(b.buyerId.trim().toLocaleLowerCase())),
-      ...matching.filter((b) => !selected.has(b.buyerId)),
+      ...matching.filter((b) => !selected.has(b.buyerId.trim().toLocaleLowerCase())),
     ];
   }, [buyers, search, selectedIds]);
 
