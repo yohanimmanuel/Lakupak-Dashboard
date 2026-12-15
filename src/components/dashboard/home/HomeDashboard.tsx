@@ -1018,7 +1018,7 @@ const supplierInsights = useMemo(() => {
     const meta = WIDGET_LIBRARY.find((widget) => widget.id === id);
     if (!meta || !visibleWidgets.has(id)) return null;
     const { content, action } = renderWidget(id);
-    const title = id === 'analytics' ? widgetText('analytics', 'revenueTrend') : widgetName(id);
+    const title = id === 'analytics' ? (locale === 'id' ? 'Tren Pendapatan' : 'Revenue Trend') : widgetName(id);
     const Icon = meta.icon;
     if (compact && ['conversion', 'opportunities', 'inventory', 'sales'].includes(id)) {
       const isAi = id === 'conversion' || id === 'opportunities';
@@ -1049,7 +1049,7 @@ const supplierInsights = useMemo(() => {
                 <Icon className="h-4 w-4" />
               </span>
             )}
-            <h2 className="text-sm font-semibold text-black">{widgetName(id)}</h2>
+            <h2 className="text-sm font-semibold text-black">{title}</h2>
 
           </div>
           {!compact && action}
