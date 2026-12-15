@@ -117,7 +117,7 @@ export default function BuyerTable({
     for (const agent of assignedSalesAgents) {
       for (const client of agent.assignedClients) {
         const existing = names.get(client.buyerId) ?? [];
-        existing.push(agent.name);
+        if (!existing.includes(agent.name)) existing.push(agent.name);
         names.set(client.buyerId, existing);
       }
     }
