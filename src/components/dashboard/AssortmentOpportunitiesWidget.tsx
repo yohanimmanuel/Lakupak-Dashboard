@@ -21,7 +21,7 @@ export default function AssortmentOpportunitiesWidget() {
   const [phraseVariant, setPhraseVariant] = useState(0);
   useEffect(() => { setPhraseVariant(Math.floor(Math.random() * 3)); }, []);
   const [metrics, setMetrics] = useState<AnalysisMetric[]>([]);
-  const [topMatch, setTopMatch] = useState<{ productName: string; priorityScore: number } | null>(null);
+  const [topMatches, setTopMatches] = useState<Array<{ productName: string; priorityScore: number }>>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,8 +47,8 @@ export default function AssortmentOpportunitiesWidget() {
           const listing = (await matches.json()) as { rows?: Array<{ productName: string; priorityScore: number }> };
           if (cancelled) return;
           const ranked = [...(listing.rows ?? [])].sort((a, b) => b.priorityScore - a.priorityScore);
-          setTopMatch(ranked[0] ?? null);
-        } else setTopMatch(null);
+          setTopMatches(ranked.slice(0, 5));
+        } else setTopMatches([]);
       } catch {
         if (cancelled) return;
         setMetrics([]);
@@ -92,12 +92,24 @@ export default function AssortmentOpportunitiesWidget() {
           {secondary !== undefined && <>{id ? ', dengan rata-rata skor ' : ', with an average match score of '}<strong className="text-base">{secondary}</strong></>}.
         </p>
       </div>
-      {topMatch && Number(count) > 0 && (
-        <Link href="/products/opportunities" className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]">
-          <span className="truncate">{topMatch.productName}</span>
-          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-        </Link>
+      {topMatches.length > 0 && Number(count) > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {topMatches.map((match, index) => (
+            <Link
+              key={`${match.productName}-${index}`}
+              href="/products/opportunities"
+              title={id ? `Tinjau peluang: ${match.productName}` : `Review opportunity: ${match.productName}`}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-medium text-[#0a61d7] hover:border-[#0a61d7]"
+            >
+              <span className="truncate">{id ? 'Tinjau' : 'Review'} {match.productName}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+          ))}
+        </div>
       )}
+      <p className="text-[11px] leading-4 text-gray-500">
+        {id ? 'Analisis AI dapat keliru; periksa kecocokan sebelum mengambil keputusan.' : 'AI analysis can be inaccurate; verify matches before taking action.'}
+      </p>
     </div>
   );
 }
