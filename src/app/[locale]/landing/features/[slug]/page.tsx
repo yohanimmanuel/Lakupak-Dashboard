@@ -10,8 +10,8 @@ export function generateStaticParams() {
     { slug: 'offers' },
     { slug: 'sales' },
     { slug: 'marketplace' },
-    // MVP pause
-    // { slug: 'analytics' },
+    // Automations remain paused.
+    { slug: 'analytics' },
     // { slug: 'automations' },
     { slug: 'laku-ai' },
   ];
