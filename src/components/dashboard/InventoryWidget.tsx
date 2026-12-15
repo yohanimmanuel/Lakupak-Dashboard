@@ -66,7 +66,7 @@ export default function InventoryWidget({ products }: InventoryWidgetProps) {
     };
   }, [products]);
 
-  const urgent = lowStockPreview[0];
+
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex items-start justify-between gap-3">
@@ -82,8 +82,8 @@ export default function InventoryWidget({ products }: InventoryWidgetProps) {
       <p className="border-t border-[#e6e6e6] pt-2 text-xs text-gray-500">
         {t('totalProducts')}: <span className="font-semibold text-black">{totalProducts.toLocaleString()}</span>
       </p>
-      {urgent && (
-        <div className="rounded-lg border border-[#e6e6e6] bg-white p-3">
+      {lowStockPreview.map((urgent) => (
+        <div key={urgent.product.productId} className="rounded-lg border border-[#e6e6e6] bg-white p-3">
           <div className="flex min-w-0 items-start justify-between gap-2">
             <p className="min-w-0 truncate text-xs font-semibold text-black">{urgent.product.name}</p>
             <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">
@@ -101,7 +101,7 @@ export default function InventoryWidget({ products }: InventoryWidgetProps) {
             {t('viewProduct')}
           </Link>
         </div>
-      )}
+      ))}
     </div>
   );
 }
