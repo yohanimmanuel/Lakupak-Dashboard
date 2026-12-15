@@ -1408,31 +1408,6 @@ export default function LandingPage() {
 
         <SupplyChainSection />
 
-        <SplitFeatureSection
-          id="analytics"
-          titleKey="features.analytics.title"
-          subtitleKey="features.analytics.subtitle"
-          placeholderKey="features.analytics.placeholder"
-          mediaPosition="left"
-          tone="muted"
-          points={[
-            {
-              titleKey: 'features.analytics.financial.title',
-              descKey: 'features.analytics.financial.desc',
-              image: { src: '/Dashboardanalyticsfin.png', width: 952, height: 513 },
-            },
-            {
-              titleKey: 'features.analytics.sales.title',
-              descKey: 'features.analytics.sales.desc',
-              image: { src: '/Dashboardanalyticscus.png', width: 887, height: 581 },
-            },
-            {
-              titleKey: 'features.analytics.operational.title',
-              descKey: 'features.analytics.operational.desc',
-              image: { src: '/Dashboardanalyticsops.png', width: 835, height: 477 },
-            },
-          ]}
-        />
 
         {/* Sales capabilities — compact, localized editorial mosaic. */}
         <section aria-labelledby="sales-mosaic-title" className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-20">
