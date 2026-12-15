@@ -449,17 +449,6 @@ const Menu = () => {
       </div>
       {/* Bottom bar: help, account settings and collapse */}
       <div className={`shrink-0 border-t border-gray-200 flex px-2 py-2.5 ${shouldShowExpanded ? 'items-center justify-between' : 'flex-col gap-1'}`}>
-        <button
-          type="button"
-          onClick={() => setShowHelp(true)}
-          className={`flex items-center rounded-lg py-2 px-2.5 text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7] transition-colors ${shouldShowExpanded ? '' : 'w-full'}`}
-          aria-label={tSidebar('help')}
-          title={tSidebar('help')}
-        >
-          <span className="flex h-5 w-5 items-center justify-center">
-            <CircleHelp size={18} />
-          </span>
-        </button>
         <Link
           href="/settings"
           data-tour="nav-settings"
@@ -471,6 +460,17 @@ const Menu = () => {
             <SettingsIcon size={18} />
           </span>
         </Link>
+        <button
+          type="button"
+          onClick={() => setShowHelp(true)}
+          className={`flex items-center rounded-lg py-2 px-2.5 text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7] transition-colors ${shouldShowExpanded ? '' : 'w-full'}`}
+          aria-label={tSidebar('help')}
+          title={tSidebar('help')}
+        >
+          <span className="flex h-5 w-5 items-center justify-center">
+            <CircleHelp size={18} />
+          </span>
+        </button>
         {!isMobile && (
           <button
             type="button"
