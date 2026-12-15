@@ -1394,7 +1394,7 @@ export default function LandingPage() {
                 </div>
               </div>
               {/* Sequential previews overlap the OUTER browser frame, not its clipped image. */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 hidden sm:block">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
                 {[
                   { src: '/Dashboardsales15.png', position: '-left-[5%] top-[15%]', delay: '0s' },
                   { src: '/Dashboardorders10.png', position: '-right-[5%] top-[20%]', delay: '4s' },
@@ -1402,7 +1402,7 @@ export default function LandingPage() {
                 ].map((preview) => (
                   <div
                     key={preview.src}
-                    className={`landing-hero-preview absolute w-[29%] max-w-[340px] ${preview.position}`}
+                    className={`landing-hero-preview absolute w-[44%] max-w-[340px] sm:w-[29%] ${preview.position}`}
                     style={{ animationDelay: preview.delay }}
                   >
                     <Image
@@ -1412,7 +1412,7 @@ export default function LandingPage() {
                       height={390}
                       loading="lazy"
                       quality={90}
-                      sizes="(min-width: 1280px) 340px, 29vw"
+                      sizes="(min-width: 1280px) 340px, (min-width: 640px) 29vw, 44vw"
                       className="block h-auto w-full rounded-lg border border-white/80 bg-white shadow-[0_18px_42px_-14px_rgba(10,43,96,0.3)]"
                     />
                   </div>
