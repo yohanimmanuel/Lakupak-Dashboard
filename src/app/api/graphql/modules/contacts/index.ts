@@ -885,7 +885,7 @@ const fetchBuyersConnection = async (args: {
       where: whereClause,
       skip: (safePage - 1) * safeLimit,
       take: safeLimit,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         buyerRecords: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }, buyerReturnRecords: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
       },
