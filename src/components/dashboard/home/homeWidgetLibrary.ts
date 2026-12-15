@@ -35,7 +35,6 @@ export const WIDGET_LIBRARY: WidgetDefinition[] = [
     defaultActive: true,
     icon: Target,
   },
-  // MVP pause: analytics entry widget
   {
      id: 'analytics',
      defaultActive: true,
