@@ -1024,6 +1024,11 @@ const supplierInsights = useMemo(() => {
               <Icon className="h-3.5 w-3.5" />
             </span>
             <p className="min-w-0 text-xs font-medium text-gray-500">{widgetName(id)}</p>
+            {id === 'inventory' && (
+              <Link href="/products/list" className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#0a61d7] hover:text-[#084ba6]">
+                More <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )
           </div>
           {isAi ? content : <div className="min-w-0">{content}</div>}
           {!isAi && id !== 'inventory' && action && <div className="mt-3">{action}</div>}
