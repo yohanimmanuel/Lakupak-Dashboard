@@ -155,7 +155,7 @@ export default function SalesConversionTable() {
   const tJobs = useTranslations('dashboard.sales.salesJobs');
   const user = useUserStore((state) => state.user);
   const currency = user?.currency || getDefaultCurrency();
-  const assignedAgents = useBuyerAssignedSales(user?.id);
+  const assignedAgents = useBuyerAssignedSales(user?.id ?? undefined);
   const assignedSalesNames = useMemo(() => {
     const names = new Map<string, string[]>();
     for (const agent of assignedAgents) {
