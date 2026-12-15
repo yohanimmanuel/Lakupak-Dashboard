@@ -131,11 +131,14 @@ export default function SalesConversionEngineWidget({
     const topActions = insights.opportunities.slice(0, 5);
     const id = locale === 'id';
     const leads = id
-      ? ['Ada ', 'Analisis penjualan menemukan ', 'Saat ini terdapat ']
-      : ['There are ', 'Sales analysis found ', 'Currently, '];
+      ? ['Saya menemukan ', 'Saya mengidentifikasi ', 'Saya melihat ']
+      : ['I found ', 'I identified ', 'I spotted '];
     const endings = id
-      ? [' peluang penjualan yang perlu ditinjau', ' peluang konversi yang menunggu tindak lanjut', ' peluang penjualan terbuka']
-      : [' sales opportunities to review', ' conversion opportunities awaiting follow-up', ' open sales opportunities'];
+      ? [' peluang penjualan yang perlu ditindaklanjuti', ' peluang konversi yang masih terbuka', ' peluang penjualan yang menunggu tindak lanjut']
+      : [' sales opportunities that need follow-up', ' open conversion opportunities', ' sales opportunities awaiting attention'];
+    const followUp = id
+      ? ['Saya sarankan meninjau peluang berprioritas tinggi terlebih dahulu.', 'Mulailah dari pembeli yang paling membutuhkan tindak lanjut.', 'Prioritaskan tindakan dengan urgensi tertinggi untuk menjaga peluang pesanan.']
+      : ['I recommend reviewing the highest-priority opportunities first.', 'I suggest starting with buyers who need the most immediate follow-up.', 'I would prioritize the most urgent actions to protect potential orders.'];
     return (
       <div className="space-y-3">
         <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
@@ -146,7 +149,7 @@ export default function SalesConversionEngineWidget({
             {leads[phraseVariant]}<strong className="text-base">{count.toLocaleString()}</strong>
             {endings[phraseVariant]}
             {high > 0 && <>{id ? ', termasuk ' : ', including '}<strong className="text-base">{high.toLocaleString()}</strong>{id ? ' prioritas tinggi.' : ' high-priority cases.'}</>}
-            {high === 0 && '.'}
+            {high === 0 && '.'} {followUp[phraseVariant]}
           </p>
         </div>
         {topActions.length > 0 && (

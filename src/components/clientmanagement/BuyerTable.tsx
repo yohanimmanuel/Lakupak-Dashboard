@@ -117,7 +117,7 @@ export default function BuyerTable({
     for (const agent of assignedSalesAgents) {
       for (const client of agent.assignedClients) {
         const existing = names.get(client.buyerId) ?? [];
-        existing.push(agent.name);
+        if (!existing.includes(agent.name)) existing.push(agent.name);
         names.set(client.buyerId, existing);
       }
     }
@@ -1068,7 +1068,7 @@ return (
                 <td className="py-3 px-4 text-black">{String(buyer.totalOrders)}</td>
                 <td className="py-3 px-4 text-[#0a61d7] font-semibold">{formatCurrency(parseNumberByCurrency(String(buyer.totalSpend), userCurrency), userCurrency)}</td>
                 <td className="py-3 px-4 text-[#f65911] font-semibold">{formatCurrency(parseNumberByCurrency(String(buyer.outstanding), userCurrency), userCurrency)}</td>
-                <td className="py-3 px-4 text-black"><div className="flex flex-col gap-1">{assignedSalesNames.has(buyer.buyerId) && <span className="text-xs font-medium text-gray-500">{assignedSalesNames.get(buyer.buyerId)?.join(', ')}</span>}<span>{buyer.lastVisit?.trim() ? buyer.lastVisit : '—'}</span></div></td>
+                <td className="py-3 px-4 text-black"><div className="flex flex-col gap-1">{assignedSalesNames.has(buyer.buyerId) && <span className="text-xs font-medium text-gray-500" title={assignedSalesNames.get(buyer.buyerId)?.join(', ')}>{assignedSalesNames.get(buyer.buyerId)?.[0]}{(assignedSalesNames.get(buyer.buyerId)?.length ?? 0) > 1 && <span className="ml-1 text-[#0a61d7]">+more</span>}</span>}<span>{buyer.lastVisit?.trim() ? buyer.lastVisit : '—'}</span></div></td>
                 <td className="py-3 px-4">
                   <span className={`inline-block px-2 py-1 rounded-full text-xs font-bold ${statusBadge(buyer.status)}`}>
                     {translateStatus(String(buyer.status))}

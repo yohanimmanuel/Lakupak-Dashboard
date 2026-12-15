@@ -15,6 +15,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useUserStore } from '@/store/userStore';
+import { useBuyerAssignedSales } from '@/hooks/useBuyerAssignedSales';
 import type { Buyer } from '@/types/client';
 import type { Order } from '@/types/order';
 import { formatCompactCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
@@ -154,6 +155,22 @@ export default function SalesConversionTable() {
   const tJobs = useTranslations('dashboard.sales.salesJobs');
   const user = useUserStore((state) => state.user);
   const currency = user?.currency || getDefaultCurrency();
+  const assignedAgents = useBuyerAssignedSales(user?.id ?? undefined);
+  const assignedSalesNames = useMemo(() => {
+    const names = new Map<string, string[]>();
+    for (const agent of assignedAgents) {
+      for (const client of agent.assignedClients) {
+        const current = names.get(client.buyerId) ?? [];
+        if (!current.includes(agent.name)) current.push(agent.name);
+        names.set(client.buyerId, current);
+      }
+    }
+    return names;
+  }, [assignedAgents]);
+  const repNamesFor = (opportunity: SalesConversionOpportunity) => {
+    const assigned = opportunity.buyerId ? assignedSalesNames.get(opportunity.buyerId) ?? [] : [];
+    return assigned.length ? assigned : opportunity.agentName ? [opportunity.agentName] : [];
+  };
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [buyers, setBuyers] = useState<Buyer[]>([]);
@@ -593,7 +610,14 @@ export default function SalesConversionTable() {
                     <td className="py-3 px-4 text-gray-600 whitespace-normal max-w-xs">
                       <div className="line-clamp-3">{reasonFor(opportunity)}</div>
                     </td>
-                    <td className="py-3 px-4 text-gray-600">{opportunity.agentName || '-'}</td>
+                    <td className="py-3 px-4 text-gray-600">
+                      {repNamesFor(opportunity).length ? (
+                        <span title={repNamesFor(opportunity).join(', ')}>
+                          {repNamesFor(opportunity)[0]}
+                          {repNamesFor(opportunity).length > 1 && <span className="ml-1 text-[#0a61d7]">+more</span>}
+                        </span>
+                      ) : '-'}
+                    </td>
                     <td className="py-3 px-4 text-gray-600">
                       {opportunity.days > 0 ? tHub('timingDays', { days: opportunity.days }) : '-'}
                     </td>
@@ -643,7 +667,7 @@ export default function SalesConversionTable() {
                   <p className="text-sm text-gray-600">{reasonFor(opportunity)}</p>
                   <div className="text-xs text-gray-500">
                     {[
-                      opportunity.agentName,
+                      repNamesFor(opportunity).length ? `${repNamesFor(opportunity)[0]}${repNamesFor(opportunity).length > 1 ? ' +more' : ''}` : null,
                       opportunity.days > 0 ? tHub('timingDays', { days: opportunity.days }) : null,
                       opportunity.value > 0 ? formatCompactCurrency(opportunity.value, currency) : null,
                     ]
