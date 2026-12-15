@@ -109,9 +109,12 @@ export default function AssignedClients({
         )
       : uniqueBuyers;
     const selected = new Set(selectedIds.map((id) => id.trim().toLocaleLowerCase()));
-    // Stable partition: selected buyers first, preserving original order within each group.
+    // Keep selected buyers first and sort them alphabetically before pagination.
+    const byStoreName = (a: BuyerOption, b: BuyerOption) =>
+      (a.storeName ?? '').localeCompare(b.storeName ?? '', undefined, { sensitivity: 'base', numeric: true }) ||
+      a.buyerId.localeCompare(b.buyerId);
     return [
-      ...matching.filter((b) => selected.has(b.buyerId.trim().toLocaleLowerCase())),
+      ...matching.filter((b) => selected.has(b.buyerId.trim().toLocaleLowerCase())).sort(byStoreName),
       ...matching.filter((b) => !selected.has(b.buyerId.trim().toLocaleLowerCase())),
     ];
   }, [buyers, search, selectedIds]);

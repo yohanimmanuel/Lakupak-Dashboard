@@ -50,9 +50,13 @@ export default function OfferClientTab({
         )
       : uniqueBuyers;
     const selectedBuyerId = formData.buyerId;
+    const byStoreName = (a: BuyerOption, b: BuyerOption) =>
+      (a.storeName ?? '').localeCompare(b.storeName ?? '', undefined, { sensitivity: 'base', numeric: true }) ||
+      a.buyerId.localeCompare(b.buyerId);
+    // Offers selects one buyer; pin it first and alphabetize the remaining options.
     return [
-      ...matching.filter((b) => b.buyerId === selectedBuyerId),
-      ...matching.filter((b) => b.buyerId !== selectedBuyerId),
+      ...matching.filter((b) => b.buyerId === selectedBuyerId).sort(byStoreName),
+      ...matching.filter((b) => b.buyerId !== selectedBuyerId).sort(byStoreName),
     ];
   }, [buyers, search, formData.buyerId]);
 
