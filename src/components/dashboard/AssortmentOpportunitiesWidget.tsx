@@ -76,11 +76,18 @@ export default function AssortmentOpportunitiesWidget() {
   const secondary = metrics[1]?.value;
   const id = locale === 'id';
   const leads = id
-    ? ['Ada ', 'Analisis kecocokan menemukan ', 'Saat ini terdapat ']
-    : ['There are ', 'Product matching identified ', 'Currently, '];
+    ? ['Saya menemukan ', 'Saya mengidentifikasi ', 'Saya melihat ']
+    : ['I found ', 'I identified ', 'I spotted '];
   const endings = id
-    ? [' kecocokan produk-retailer terbuka', ' kecocokan untuk ditinjau', ' peluang kecocokan tersedia']
-    : [' open product-retailer matches', ' matches to review', ' available product-retailer matches'];
+    ? [' kecocokan produk-retailer yang terbuka', ' kecocokan produk dengan retailer', ' peluang kecocokan produk-retailer']
+    : [' open product-retailer matches', ' product-retailer matches', ' potential product-retailer matches'];
+  const followUp = Number(count) > 0
+    ? (id
+      ? ['Saya sarankan meninjau produk dengan skor prioritas tertinggi terlebih dahulu.', 'Periksa kecocokan teratas sebelum menawarkan produk kepada retailer.', 'Gunakan daftar prioritas untuk menentukan peluang penawaran berikutnya.']
+      : ['I recommend reviewing the highest-priority product matches first.', 'I suggest verifying the top matches before introducing products to retailers.', 'I would use the ranked matches to identify the next product introductions.'])
+    : (id
+      ? ['Saya belum menemukan kecocokan terbuka untuk ditindaklanjuti saat ini.', 'Belum ada rekomendasi produk-retailer yang dapat ditindaklanjuti.', 'Saya akan menampilkan rekomendasi ketika kecocokan baru tersedia.']
+      : ['I have no open matches to recommend for follow-up right now.', 'I cannot recommend a product-retailer match until one becomes available.', 'I will surface recommendations when new matches become available.']);
   return (
     <div className="space-y-3">
       <div className="rounded-lg bg-[#0a61d7] p-3 text-white">
@@ -89,7 +96,7 @@ export default function AssortmentOpportunitiesWidget() {
         </p>
         <p className="text-xs leading-5">
           {leads[phraseVariant]}<strong className="text-base">{count}</strong>{endings[phraseVariant]}
-          {secondary !== undefined && <>{id ? ', dengan rata-rata skor ' : ', with an average match score of '}<strong className="text-base">{secondary}</strong></>}.
+          {secondary !== undefined && <>{id ? ', dengan rata-rata skor ' : ', with an average match score of '}<strong className="text-base">{secondary}</strong></>}. {followUp[phraseVariant]}
         </p>
       </div>
       {topMatches.length > 0 && Number(count) > 0 && (
