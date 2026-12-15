@@ -6,7 +6,7 @@ import {
   Layers,
   // Briefcase,
   Megaphone,
-  // Activity,
+  Activity,
   Target,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -36,11 +36,11 @@ export const WIDGET_LIBRARY: WidgetDefinition[] = [
     icon: Target,
   },
   // MVP pause: analytics entry widget
-  // {
-  //   id: 'analytics',
-  //   defaultActive: true,
-  //   icon: Activity,
-  // },
+  {
+     id: 'analytics',
+     defaultActive: true,
+     icon: Activity,
+  },
   {
     id: 'opportunities',
     defaultActive: true,

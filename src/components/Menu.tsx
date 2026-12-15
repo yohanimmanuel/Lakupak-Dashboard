@@ -16,7 +16,7 @@ import {
   X,
   StoreIcon,
   BadgeDollarSign,
-  // ChartAreaIcon,
+  ChartAreaIcon,
   // NetworkIcon,
   CircleHelp,
   PanelLeftClose,
@@ -111,17 +111,6 @@ const mainMenuItems = [
       // { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
     ],
   },
-  // MVP pause: analytics nav
-  // {
-  //   label: 'Analytics',
-  //   href: '/analytics',
-  //   icon: <ChartAreaIcon className="w-5 h-5" />,
-  //   submenu: [
-  //     { icon: <ListIcon className="w-5 h-5" />, label: 'Financial', href: '/analytics/financial' },
-  //     { icon: <ListIcon className="w-5 h-5" />, label: 'Sales', href: '/analytics/sales' },
-  //     { icon: <ListIcon className="w-5 h-5" />, label: 'Operational', href: '/analytics/performance' },
-  //   ],
-  // },
 ];
 
 const secondaryMenuItems = [
@@ -136,6 +125,16 @@ const secondaryMenuItems = [
     icon: <StoreIcon className="w-5 h-5" />,
     href: '/marketplace',
  },
+ {
+  label: 'Analytics',
+    href: '/analytics',
+    icon: <ChartAreaIcon className="w-5 h-5" />,
+    submenu: [
+      { icon: <ListIcon className="w-5 h-5" />, label: 'Financial', href: '/analytics/financial' },
+      { icon: <ListIcon className="w-5 h-5" />, label: 'Sales', href: '/analytics/sales' },
+      { icon: <ListIcon className="w-5 h-5" />, label: 'Operational', href: '/analytics/performance' },
+    ],
+  },
 ];
 
 const LAKU_PRIMARY_TEXT = 'text-[#0a61d7]';
