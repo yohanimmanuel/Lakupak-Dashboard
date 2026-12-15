@@ -63,6 +63,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
 }) {
   const {
     tShared,
+    tCards,
     tTable,
     tCatalog,
     translateFieldName,
