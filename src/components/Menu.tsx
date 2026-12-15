@@ -448,7 +448,7 @@ const Menu = () => {
         </nav>
       </div>
       {/* Bottom bar: help, account settings and collapse */}
-      <div className={`shrink-0 border-t border-gray-200 flex px-2 py-2.5 ${shouldShowExpanded ? 'items-center justify-between' : 'flex-col gap-1'}`}>
+      <div className={`shrink-0 border-t border-gray-200 flex px-2 py-2.5 ${shouldShowExpanded ? 'items-center justify-start gap-1' : 'flex-col gap-1'}`}>
         <Link
           href="/settings"
           data-tour="nav-settings"
@@ -475,7 +475,7 @@ const Menu = () => {
           <button
             type="button"
             onClick={toggleMenu}
-            className={`flex items-center rounded-lg py-2 px-2.5 text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7] transition-colors ${shouldShowExpanded ? '' : 'w-full'}`}
+            className={`flex items-center rounded-lg ${shouldShowExpanded ? 'ml-auto' : ''} py-2 px-2.5 text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7] transition-colors ${shouldShowExpanded ? '' : 'w-full'}`}
             aria-label={isCollapsed ? tSidebar('expand') : tSidebar('collapse')}
             title={isCollapsed ? tSidebar('expand') : tSidebar('collapse')}
           >
