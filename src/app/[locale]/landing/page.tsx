@@ -1408,7 +1408,6 @@ export default function LandingPage() {
 
         <SupplyChainSection />
 
-        {/* MVP pause: analytics feature section
         <SplitFeatureSection
           id="analytics"
           titleKey="features.analytics.title"
@@ -1434,7 +1433,6 @@ export default function LandingPage() {
             },
           ]}
         />
-        */}
 
         {/* Sales capabilities — compact, localized editorial mosaic. */}
         <section aria-labelledby="sales-mosaic-title" className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-20">
