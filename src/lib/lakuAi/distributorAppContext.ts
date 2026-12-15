@@ -432,12 +432,11 @@ export const LAKU_APP_MODULES = [
     path: '/sales',
     role: 'Sales overview and sales team. Sales jobs stay paused.',
   },
-  // MVP pause: analytics is not a navigable module path
-  // {
-  //   id: 'analytics',
-  //   path: '/analytics',
-  //   role: 'Sales, financial, and operational performance reports.',
-  // },
+  {
+    id: 'analytics',
+    path: '/analytics',
+    role: 'Sales, financial, and operational performance reports.',
+  },
   {
     id: 'copilot',
     path: '/home',
@@ -1096,7 +1095,7 @@ export async function buildDistributorAppAssistantContext(
       unpublishedOrNotListed: notPublishedCount,
       publishRatePct: pct(publishedProductCount, productCount),
       path: '/marketplace',
-      // MVP pause: analyticsPath: '/analytics',
+      analyticsPath: '/analytics',
     },
     topProducts30d,
     offers: {

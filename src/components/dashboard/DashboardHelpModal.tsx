@@ -18,7 +18,7 @@ const HELP_FEATURE_KEYS = [
   'clients',
   'marketplace',
   'sales',
-  // MVP pause: 'analytics',
+  'analytics',
   'logistics',
 ] as const;
 const HELP_TIP_KEYS = ['search', 'sidebar', 'tours'] as const;

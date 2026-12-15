@@ -6,7 +6,7 @@ import {
   Tag,
   BadgeDollarSign,
   Store,
-  // BarChart3,
+  BarChart3,
   // Zap,
   Sparkles,
 } from 'lucide-react';
@@ -76,13 +76,13 @@ export const FEATURE_MODULES: FeatureModuleDef[] = [
     pointsCount: 4,
     highlightsCount: 3,
   },
-  // MVP pause: restore when analytics / automations re-enter scope
-  // { slug: 'analytics', group: 'grow', icon: BarChart3, surfaces: ['dashboard'], pointsCount: 4, highlightsCount: 3 },
+  // Automations remain paused.
+  { slug: 'analytics', group: 'grow', icon: BarChart3, surfaces: ['dashboard'], pointsCount: 4, highlightsCount: 3 },
   // { slug: 'automations', group: 'grow', icon: Zap, surfaces: ['dashboard'], pointsCount: 4, highlightsCount: 3 },
   { slug: 'laku-ai', group: 'intelligence', icon: Sparkles, surfaces: ['dashboard'], pointsCount: 3, highlightsCount: 3 },
 ];
 
-export const FEATURE_MENU_GROUPS: FeatureMenuGroup[] = ['sell', 'discovery', 'intelligence'];
+export const FEATURE_MENU_GROUPS: FeatureMenuGroup[] = ['sell', 'grow', 'discovery', 'intelligence'];
 
 export function getFeatureModule(slug: string): FeatureModuleDef | undefined {
   return FEATURE_MODULES.find((m) => m.slug === slug);

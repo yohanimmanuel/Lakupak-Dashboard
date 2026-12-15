@@ -106,8 +106,9 @@ export function SkeletonHomePage() {
             {Array.from({ length: 4 }, (_, i) => <MetricSkeleton key={i} />)}
           </div>
           <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 @4xl/main:grid-cols-12">
-            <div className="min-w-0 @4xl/main:col-span-7"><PanelSkeleton kind="orders" /></div>
-            <div className="min-w-0 @4xl/main:col-span-5"><PanelSkeleton kind="products" /></div>
+            <div className="min-w-0 @4xl/main:col-span-6"><PanelSkeleton kind="products" /></div>
+            <div className="min-w-0 @4xl/main:col-span-6"><PanelSkeleton kind="table" /></div>
+            <div className="min-w-0 @4xl/main:col-span-12"><PanelSkeleton kind="orders" /></div>
             <div className="min-w-0 @4xl/main:col-span-12"><PanelSkeleton kind="table" /></div>
             <div className="min-w-0 @4xl/main:col-span-12"><PanelSkeleton kind="table" /></div>
           </div>

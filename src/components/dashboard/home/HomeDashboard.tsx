@@ -1012,7 +1012,7 @@ const supplierInsights = useMemo(() => {
   // Fixed Nexus-inspired composition. The library controls visibility, not position.
   const visibleWidgets = new Set(widgetOrder);
   const sidebarWidgetIds: WidgetId[] = ['inventory', 'conversion', 'opportunities', 'sales', 'salesJobs'];
-  const mainWidgetIds: WidgetId[] = ['orders', 'products', 'buyers', 'suppliers', 'analytics'];
+  const mainWidgetIds: WidgetId[] = ['products', 'analytics', 'orders', 'buyers', 'suppliers'];
 
   const renderDashboardPanel = (id: WidgetId, compact = false) => {
     const meta = WIDGET_LIBRARY.find((widget) => widget.id === id);
@@ -1212,7 +1212,7 @@ const supplierInsights = useMemo(() => {
               )}
               <section className="grid min-w-0 grid-cols-1 items-stretch gap-3 @4xl/main:grid-cols-12">
                 {mainWidgetIds.map((id) => (
-                  <div key={id} className={`min-w-0 h-full ${id === 'orders' ? '@4xl/main:col-span-7' : id === 'products' ? '@4xl/main:col-span-5' : '@4xl/main:col-span-12'}`}>
+                  <div key={id} className={`min-w-0 h-full ${id === 'products' || id === 'analytics' ? '@4xl/main:col-span-6' : '@4xl/main:col-span-12'}`}>
                     {renderDashboardPanel(id)}
                   </div>
                 ))}
