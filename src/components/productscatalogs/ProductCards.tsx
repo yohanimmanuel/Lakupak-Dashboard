@@ -1,6 +1,6 @@
 'use client';
 import React from "react";
-import { Package, CheckCircle, AlertTriangle, XCircle, X, Gift, Barcode } from "lucide-react";
+import { Package, CheckCircle, Gift, Barcode } from "lucide-react";
 import { Product } from "@/types/product";
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
 import { countActiveProductSkus } from '@/utils/productSkuCount';
@@ -17,32 +17,10 @@ interface ProductCardsProps {
 
 export default function ProductCards({ products = [] }: ProductCardsProps) {
   const { tCards } = useProductsTranslations();
-  const [dismissedLowStock, setDismissedLowStock] = React.useState(false);
-  const [dismissedOutOfStock, setDismissedOutOfStock] = React.useState(false);
 
   const totalProducts = products.length;
   const totalSkus = countActiveProductSkus(products);
   const activeProducts = products.filter(product => product.status === 'Published').length;
-  const lowStockAlerts = products.filter(product => {
-    const legacyVariants = (product as unknown as { legacyVariants?: Array<{ stockQuantity?: number; lowStockThreshold?: number }> })
-      .legacyVariants;
-    const totalStock =
-      (product.variantOptions?.reduce((sum, option) => sum + (option.stockQuantity || 0), 0) || 0) +
-      (legacyVariants?.reduce((sum, v) => sum + (v.stockQuantity || 0), 0) || 0);
-    const totalLowStockThreshold = Math.max(
-      product.variantOptions?.reduce((max, option) => Math.max(max, option.lowStockThreshold || 0), 0) || 0,
-      legacyVariants?.reduce((max, v) => Math.max(max, v.lowStockThreshold || 0), 0) || 0,
-    );
-    
-    return totalStock > 0 && totalLowStockThreshold > 0 && totalStock <= totalLowStockThreshold;
-  }).length;
-  const outOfStock = products.filter(product => {
-    const legacyVariants = (product as unknown as { legacyVariants?: Array<{ stockQuantity?: number }> }).legacyVariants;
-    const totalStock =
-      (product.variantOptions?.reduce((sum, option) => sum + (option.stockQuantity || 0), 0) || 0) +
-      (legacyVariants?.reduce((sum, v) => sum + (v.stockQuantity || 0), 0) || 0);
-    return totalStock === 0;
-  }).length;
   const productsWithOffers = products.filter(product => 
     product.hasActiveOffer || 
     product.offerBadge || 
@@ -98,55 +76,7 @@ export default function ProductCards({ products = [] }: ProductCardsProps) {
         ))}
       </div>
 
-             {lowStockAlerts > 0 && !dismissedLowStock && (
-         <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
-           <div className="flex items-center justify-between">
-             <div className="flex items-center gap-3">
-               <AlertTriangle className="w-5 h-5 text-orange-500" />
-               <div>
-                 <div className="text-sm font-semibold text-orange-800">
-                   {tCards(lowStockAlerts === 1 ? 'lowStockAlert' : 'lowStockAlertPlural', {
-                     count: lowStockAlerts,
-                   })}
-                 </div>
-               </div>
-             </div>
-             <button
-               type="button"
-               onClick={() => setDismissedLowStock(true)}
-               className="text-orange-400 hover:text-orange-600"
-               aria-label="Dismiss"
-             >
-               <X className="w-4 h-4" />
-             </button>
-           </div>
-         </div>
-       )}
 
-             {outOfStock > 0 && !dismissedOutOfStock && (
-         <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-           <div className="flex items-center justify-between">
-             <div className="flex items-center gap-3">
-               <XCircle className="w-5 h-5 text-red-500" />
-               <div>
-                 <div className="text-sm font-semibold text-red-800">
-                   {tCards(outOfStock === 1 ? 'outOfStockAlert' : 'outOfStockAlertPlural', {
-                     count: outOfStock,
-                   })}
-                 </div>
-               </div>
-             </div>
-             <button
-               type="button"
-               onClick={() => setDismissedOutOfStock(true)}
-               className="text-red-400 hover:text-red-600"
-               aria-label="Dismiss"
-             >
-               <X className="w-4 h-4" />
-             </button>
-           </div>
-         </div>
-       )}
     </div>
   );
 }

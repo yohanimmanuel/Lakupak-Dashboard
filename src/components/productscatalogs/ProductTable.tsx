@@ -63,6 +63,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
 }) {
   const {
     tShared,
+    tCards,
     tTable,
     tCatalog,
     translateFieldName,
@@ -911,31 +912,59 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
         </div>
       </div>
 
-      {/* Data Completion Indicator - count across all filtered products, not only this page */}
+      {/* Unified catalog notices: completion first, then stock alerts. */}
       {(() => {
-        const filteredProductIds = filteredProducts.map((p) => p.productId);
-        const filteredOriginalProducts = products.filter((p) =>
-          filteredProductIds.includes(p.productId),
+        const filteredProductIds = new Set(filteredProducts.map((product) => product.productId));
+        const visibleOriginalProducts = products.filter((product) => filteredProductIds.has(product.productId));
+        const missingDataCount = visibleOriginalProducts.filter((product) =>
+          product.status !== 'Published' &&
+          !getProductCompletion(product, undefined, userCurrency, CATALOG_COMPLETION_OPTIONS).isComplete,
+        ).length;
+        const stockCounts = visibleOriginalProducts.reduce(
+          (counts, product) => {
+            const legacyVariants = (product as Product & { legacyVariants?: Array<{ stockQuantity?: number; lowStockThreshold?: number }> }).legacyVariants ?? [];
+            const variants = product.variantOptions ?? [];
+            const totalStock = variants.reduce((sum, variant) => sum + Number(variant.stockQuantity ?? 0), 0) +
+              legacyVariants.reduce((sum, variant) => sum + Number(variant.stockQuantity ?? 0), 0);
+            const threshold = Math.max(
+              0,
+              ...variants.map((variant) => Number(variant.lowStockThreshold ?? 0)),
+              ...legacyVariants.map((variant) => Number(variant.lowStockThreshold ?? 0)),
+            );
+            if (totalStock === 0) counts.out += 1;
+            else if (threshold > 0 && totalStock <= threshold) counts.low += 1;
+            return counts;
+          },
+          { low: 0, out: 0 },
         );
-
-        const missingDataCount = filteredOriginalProducts.filter((product) => {
-          if (product.status === 'Published') return false;
-          return !getProductCompletion(product, undefined, userCurrency, CATALOG_COMPLETION_OPTIONS).isComplete;
-        }).length;
-        
-        return missingDataCount > 0 ? (
-          <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <p className="text-amber-700 text-sm flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>
-                <strong>{tShared('missing.dataCompletion')}</strong>{' '}
-                {missingDataCount === 1
-                  ? tShared('missing.productsIncomplete', { count: missingDataCount })
-                  : tShared('missing.productsIncompletePlural', { count: missingDataCount })}
-              </span>
-            </p>
+        if (!missingDataCount && !stockCounts.low && !stockCounts.out) return null;
+        return (
+          <div className="mb-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            {missingDataCount > 0 && (
+              <p className="flex items-start gap-2 text-sm text-amber-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  <strong>{tShared('missing.dataCompletion')}</strong>{' '}
+                  {missingDataCount === 1
+                    ? tShared('missing.productsIncomplete', { count: missingDataCount })
+                    : tShared('missing.productsIncompletePlural', { count: missingDataCount })}
+                </span>
+              </p>
+            )}
+            {stockCounts.low > 0 && (
+              <p className="flex items-start gap-2 text-sm text-orange-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{tCards(stockCounts.low === 1 ? 'lowStockAlert' : 'lowStockAlertPlural', { count: stockCounts.low })}</span>
+              </p>
+            )}
+            {stockCounts.out > 0 && (
+              <p className="flex items-start gap-2 text-sm text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{tCards(stockCounts.out === 1 ? 'outOfStockAlert' : 'outOfStockAlertPlural', { count: stockCounts.out })}</span>
+              </p>
+            )}
           </div>
-        ) : null;
+        );
       })()}
 
       {/* Bulk Action Bar */}
