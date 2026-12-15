@@ -29,15 +29,20 @@ export default function OfferClientTab({
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
+  // Match from the beginning of a word, not arbitrary substrings (e.g. "aria" must not match "Maria").
+  const matchesSearch = (value: string, query: string) =>
+    value.toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u).some((word) => word.startsWith(query));
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const uniqueBuyers = Array.from(new Map(buyers.map((b) => [b.buyerId, b])).values());
     const matching = q
-      ? buyers.filter((b) =>
-          b.storeName.toLowerCase().includes(q) ||
-          b.owner.toLowerCase().includes(q) ||
-          b.buyerId.toLowerCase().includes(q),
+      ? uniqueBuyers.filter((b) =>
+          matchesSearch(b.storeName ?? '', q) ||
+          matchesSearch(b.owner ?? '', q) ||
+          matchesSearch(b.buyerId ?? '', q),
         )
-      : buyers;
+      : uniqueBuyers;
     const selectedBuyerId = formData.buyerId;
     return [
       ...matching.filter((b) => b.buyerId === selectedBuyerId),
