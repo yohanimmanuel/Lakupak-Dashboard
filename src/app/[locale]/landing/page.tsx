@@ -1390,6 +1390,31 @@ export default function LandingPage() {
               </div>
               <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-transparent shadow-[0_16px_45px_-28px_rgba(17,51,105,0.24)]">
                 <Image src="/Dashboardhomeeng1.png" alt={t('hero.productPlaceholder')} width={1845} height={877} loading="eager" fetchPriority="high" quality={90} className="block h-auto w-full" sizes="(min-width: 1024px) 1152px, 100vw" />
+                {/* Sequential floating feature previews: decorative and non-interactive. */}
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden sm:block">
+                  {[
+                    { src: '/Dashboardsales15.png', position: 'left-[1.5%] top-[10%]', delay: '0s' },
+                    { src: '/Dashboardorders10.png', position: 'right-[1.5%] top-[9%]', delay: '4s' },
+                    { src: '/Dashboardanalyticscus.png', position: 'right-[2%] bottom-[5%]', delay: '8s' },
+                  ].map((preview) => (
+                    <div
+                      key={preview.src}
+                      className={`landing-hero-preview absolute w-[29%] max-w-[340px] ${preview.position}`}
+                      style={{ animationDelay: preview.delay }}
+                    >
+                      <Image
+                        src={preview.src}
+                        alt=""
+                        width={650}
+                        height={390}
+                        loading="lazy"
+                        quality={80}
+                        sizes="(min-width: 1280px) 340px, 29vw"
+                        className="block h-auto w-full rounded-lg border border-white/80 bg-white shadow-[0_18px_42px_-14px_rgba(10,43,96,0.3)]"
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </HeroStagger>
