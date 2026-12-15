@@ -90,14 +90,20 @@ export default function AssignedClients({
 
   const filteredBuyers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return buyers;
-    return buyers.filter(
-      (b) =>
-        b.storeName.toLowerCase().includes(q) ||
-        b.owner.toLowerCase().includes(q) ||
-        b.buyerId.toLowerCase().includes(q),
-    );
-  }, [buyers, search]);
+    const matching = q
+      ? buyers.filter((b) =>
+          b.storeName.toLowerCase().includes(q) ||
+          b.owner.toLowerCase().includes(q) ||
+          b.buyerId.toLowerCase().includes(q),
+        )
+      : buyers;
+    const selected = new Set(selectedIds);
+    // Stable partition: selected buyers first, preserving original order within each group.
+    return [
+      ...matching.filter((b) => selected.has(b.buyerId)),
+      ...matching.filter((b) => !selected.has(b.buyerId)),
+    ];
+  }, [buyers, search, selectedIds]);
 
   useEffect(() => {
     setPickerPage(1);
@@ -113,6 +119,7 @@ export default function AssignedClients({
   }, [pickerPage, safePage]);
 
   const toggleBuyer = (buyer: BuyerOption) => {
+    setPickerPage(1);
     const isSelected = selectedIds.includes(buyer.buyerId);
     const nextIds = isSelected
       ? selectedIds.filter((id) => id !== buyer.buyerId)

@@ -31,14 +31,19 @@ export default function OfferClientTab({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return buyers;
-    return buyers.filter(
-      (b) =>
-        b.storeName.toLowerCase().includes(q) ||
-        b.owner.toLowerCase().includes(q) ||
-        b.buyerId.toLowerCase().includes(q),
-    );
-  }, [buyers, search]);
+    const matching = q
+      ? buyers.filter((b) =>
+          b.storeName.toLowerCase().includes(q) ||
+          b.owner.toLowerCase().includes(q) ||
+          b.buyerId.toLowerCase().includes(q),
+        )
+      : buyers;
+    const selectedBuyerId = formData.buyerId;
+    return [
+      ...matching.filter((b) => b.buyerId === selectedBuyerId),
+      ...matching.filter((b) => b.buyerId !== selectedBuyerId),
+    ];
+  }, [buyers, search, formData.buyerId]);
 
   useEffect(() => {
     setPage(1);
@@ -102,7 +107,7 @@ export default function OfferClientTab({
                   return (
                     <tr
                       key={b.buyerId}
-                      onClick={() => onFormChangeAction({ buyerId: b.buyerId })}
+                      onClick={() => { setPage(1); onFormChangeAction({ buyerId: b.buyerId }); }}
                       className={`border-b cursor-pointer transition ${
                         selected ? 'bg-blue-50' : 'hover:bg-gray-50'
                       }`}
