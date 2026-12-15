@@ -101,6 +101,16 @@ const mainMenuItems = [
       { icon: <ListIcon className="w-5 h-5" />, label: 'Campaign', href: '/offers/campaign' },
     ],
   },
+  {
+    label: 'Sales',
+    href: '/sales',
+    icon: <BadgeDollarSign className="w-5 h-5" />,
+    submenu: [
+      { icon: <ListIcon className="w-5 h-5" />, label: 'Team', href: '/sales/team' },
+      // MVP pause: sales jobs
+      // { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
+    ],
+  },
   // MVP pause: analytics nav
   // {
   //   label: 'Analytics',
@@ -122,21 +132,10 @@ const secondaryMenuItems = [
   //   href: '/automation',
   // },
   {
-     label: 'Marketplace',
-     icon: <StoreIcon className="w-5 h-5" />,
-     href: '/marketplace',
-  },
-  {
-    label: 'Sales',
-    href: '/sales',
-    icon: <BadgeDollarSign className="w-5 h-5" />,
-    submenu: [
-      { icon: <ListIcon className="w-5 h-5" />, label: 'Team', href: '/sales/team' },
-      // MVP pause: sales jobs
-      // { icon: <ListIcon className="w-5 h-5" />, label: 'Jobs', href: '/sales/jobs' },
-    ],
-  },
-  { label: 'Settings', href: '/settings', icon: <SettingsIcon className="w-5 h-5" /> },
+    label: 'Marketplace',
+    icon: <StoreIcon className="w-5 h-5" />,
+    href: '/marketplace',
+ },
 ];
 
 const LAKU_PRIMARY_TEXT = 'text-[#0a61d7]';
@@ -448,8 +447,20 @@ const Menu = () => {
           {secondaryMenuItems.map(renderMenuItem)}
         </nav>
       </div>
-      {/* Bottom bar: help + collapse */}
-      <div className={`shrink-0 border-t border-gray-200 flex px-2 py-2.5 ${shouldShowExpanded ? 'items-center justify-between' : 'flex-col gap-1'}`}>
+
+      {/* Bottom bar: Settings and Help on the left; collapse on the right */}
+      <div className={`shrink-0 border-t border-gray-200 flex px-2 py-2.5 ${shouldShowExpanded ? 'items-center justify-start gap-1' : 'flex-col gap-1'}`}>
+        <Link
+          href="/settings"
+          data-tour="nav-settings"
+          className={`flex items-center rounded-lg py-2 px-2.5 transition-colors ${currentPath === '/settings' || currentPath.startsWith('/settings/') ? 'bg-[#e8f0fe] text-[#0a61d7]' : 'text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7]'} ${shouldShowExpanded ? '' : 'w-full'}`}
+          aria-label={navLabel('Settings')}
+          title={navLabel('Settings')}
+        >
+          <span className="flex h-5 w-5 items-center justify-center">
+            <SettingsIcon size={18} />
+          </span>
+        </Link>
         <button
           type="button"
           onClick={() => setShowHelp(true)}
@@ -465,7 +476,7 @@ const Menu = () => {
           <button
             type="button"
             onClick={toggleMenu}
-            className={`flex items-center rounded-lg py-2 px-2.5 text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7] transition-colors ${shouldShowExpanded ? '' : 'w-full'}`}
+            className={`flex items-center rounded-lg ${shouldShowExpanded ? 'ml-auto' : ''} py-2 px-2.5 text-gray-600 hover:bg-gray-100 hover:text-[#0a61d7] transition-colors ${shouldShowExpanded ? '' : 'w-full'}`}
             aria-label={isCollapsed ? tSidebar('expand') : tSidebar('collapse')}
             title={isCollapsed ? tSidebar('expand') : tSidebar('collapse')}
           >
