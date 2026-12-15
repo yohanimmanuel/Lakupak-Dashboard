@@ -30,6 +30,10 @@ const BUYERS_QUERY = `
   }
 `;
 
+function matchesBuyerSearch(value: string, query: string): boolean {
+  return value.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(query));
+}
+
 export default function AssignedClients({
   formData,
   onFormChange,
@@ -88,18 +92,14 @@ export default function AssignedClients({
     };
   }, [user?.id]);
 
-  // Match from the beginning of a word, not arbitrary substrings (e.g. "aria" must not match "Maria").
-  const matchesSearch = (value: string, query: string) =>
-    value.toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u).some((word) => word.startsWith(query));
-
   const filteredBuyers = useMemo(() => {
     const q = search.trim().toLowerCase();
     const uniqueBuyers = Array.from(new Map(buyers.map((b) => [b.buyerId, b])).values());
     const matching = q
       ? uniqueBuyers.filter((b) =>
-          matchesSearch(b.storeName ?? '', q) ||
-          matchesSearch(b.owner ?? '', q) ||
-          matchesSearch(b.buyerId ?? '', q),
+          matchesBuyerSearch(b.storeName ?? '', q) ||
+          matchesBuyerSearch(b.owner ?? '', q) ||
+          matchesBuyerSearch(b.buyerId ?? '', q),
         )
       : uniqueBuyers;
     const selected = new Set(selectedIds);
