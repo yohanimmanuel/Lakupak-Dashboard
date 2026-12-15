@@ -63,7 +63,7 @@ export default function OrdersWidget({
           </span>
         </div>
         {isLogisticsGeocoding && logisticsMapMarkers.length === 0 ? (
-          <div className="flex h-52 flex-col items-center justify-center rounded-lg bg-gray-100">
+          <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-gray-100">
             <Loader2 className="mb-3 h-8 w-8 animate-spin text-gray-400" />
             <p className="text-sm font-semibold text-gray-600">{t('loadingLocations')}</p>
             <p className="text-xs text-gray-500">{t('geocoding')}</p>
@@ -73,12 +73,12 @@ export default function OrdersWidget({
             accessToken={mapboxToken}
             markers={logisticsMapMarkers}
             center={logisticsMapCenter}
-            height="220px"
+            height="340px"
             showControls
             onMarkerClick={onMarkerClick}
           />
         ) : (
-          <div className="flex h-72 flex-col items-center justify-center rounded-lg bg-gray-100">
+          <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-gray-100">
             <MapPin className="mb-3 h-10 w-10 text-gray-400" />
             <p className="text-sm font-semibold text-gray-600">{t('noActiveShipments')}</p>
             <p className="text-xs text-gray-500">{t('noActiveShipmentsHint')}</p>
