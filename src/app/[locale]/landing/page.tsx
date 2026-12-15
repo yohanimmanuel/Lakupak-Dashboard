@@ -1381,40 +1381,42 @@ export default function LandingPage() {
              </div>
 
           <HeroStagger delayMs={420} className="relative z-10 mx-auto mt-14 sm:mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
-            {/* Transparent browser glass: the dots sit on the glass itself, with no opaque inner frame. */}
-            <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white/[0.01] p-2 shadow-[0_28px_85px_-40px_rgba(10,97,215,0.18)] backdrop-blur-[1px] sm:p-3 lg:p-4">
-              <div className="relative flex items-center gap-2 px-1 pb-3 pt-1 sm:px-2 sm:pb-3">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
-              </div>
-              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-transparent shadow-[0_16px_45px_-28px_rgba(17,51,105,0.24)]">
-                <Image src="/Dashboardhomeeng1.png" alt={t('hero.productPlaceholder')} width={1845} height={877} loading="eager" fetchPriority="high" quality={90} className="block h-auto w-full" sizes="(min-width: 1024px) 1152px, 100vw" />
-                {/* Sequential floating feature previews: decorative and non-interactive. */}
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden sm:block">
-                  {[
-                    { src: '/Dashboardsales15.png', position: 'left-[1.5%] top-[10%]', delay: '0s' },
-                    { src: '/Dashboardorders10.png', position: 'right-[1.5%] top-[9%]', delay: '4s' },
-                    { src: '/Dashboardanalyticscus.png', position: 'right-[2%] bottom-[5%]', delay: '8s' },
-                  ].map((preview) => (
-                    <div
-                      key={preview.src}
-                      className={`landing-hero-preview absolute w-[29%] max-w-[340px] ${preview.position}`}
-                      style={{ animationDelay: preview.delay }}
-                    >
-                      <Image
-                        src={preview.src}
-                        alt=""
-                        width={650}
-                        height={390}
-                        loading="lazy"
-                        quality={90}
-                        sizes="(min-width: 1280px) 340px, 29vw"
-                        className="block h-auto w-full rounded-lg border border-white/80 bg-white shadow-[0_18px_42px_-14px_rgba(10,43,96,0.3)]"
-                      />
-                    </div>
-                  ))}
+            {/* The browser frame keeps its clipping, while the previews float outside it. */}
+            <div className="relative mx-auto max-w-6xl">
+              <div className="relative overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white/[0.01] p-2 shadow-[0_28px_85px_-40px_rgba(10,97,215,0.18)] backdrop-blur-[1px] sm:p-3 lg:p-4">
+                <div className="relative flex items-center gap-2 px-1 pb-3 pt-1 sm:px-2 sm:pb-3">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#b8d4f8]" />
                 </div>
+                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-transparent shadow-[0_16px_45px_-28px_rgba(17,51,105,0.24)]">
+                  <Image src="/Dashboardhomeeng1.png" alt={t('hero.productPlaceholder')} width={1845} height={877} loading="eager" fetchPriority="high" quality={90} className="block h-auto w-full" sizes="(min-width: 1024px) 1152px, 100vw" />
+                </div>
+              </div>
+              {/* Sequential previews overlap the OUTER browser frame, not its clipped image. */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 hidden sm:block">
+                {[
+                  { src: '/Dashboardsales15.png', position: '-left-[5%] top-[15%]', delay: '0s' },
+                  { src: '/Dashboardorders10.png', position: '-right-[5%] top-[20%]', delay: '4s' },
+                  { src: '/Dashboardanalyticscus.png', position: '-right-[4%] -bottom-[5%]', delay: '8s' },
+                ].map((preview) => (
+                  <div
+                    key={preview.src}
+                    className={`landing-hero-preview absolute w-[29%] max-w-[340px] ${preview.position}`}
+                    style={{ animationDelay: preview.delay }}
+                  >
+                    <Image
+                      src={preview.src}
+                      alt=""
+                      width={650}
+                      height={390}
+                      loading="lazy"
+                      quality={90}
+                      sizes="(min-width: 1280px) 340px, 29vw"
+                      className="block h-auto w-full rounded-lg border border-white/80 bg-white shadow-[0_18px_42px_-14px_rgba(10,43,96,0.3)]"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
           </HeroStagger>
