@@ -1408,7 +1408,7 @@ export default function LandingPage() {
                         width={650}
                         height={390}
                         loading="lazy"
-                        quality={80}
+                        quality={90}
                         sizes="(min-width: 1280px) 340px, 29vw"
                         className="block h-auto w-full rounded-lg border border-white/80 bg-white shadow-[0_18px_42px_-14px_rgba(10,43,96,0.3)]"
                       />
