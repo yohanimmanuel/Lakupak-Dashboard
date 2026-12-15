@@ -88,15 +88,20 @@ export default function AssignedClients({
     };
   }, [user?.id]);
 
+  // Match from the beginning of a word, not arbitrary substrings (e.g. "aria" must not match "Maria").
+  const matchesSearch = (value: string, query: string) =>
+    value.toLocaleLowerCase().split(/[^\\p{L}\\p{N}]+/u).some((word) => word.startsWith(query));
+
   const filteredBuyers = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const uniqueBuyers = Array.from(new Map(buyers.map((b) => [b.buyerId, b])).values());
     const matching = q
-      ? buyers.filter((b) =>
-          b.storeName.toLowerCase().includes(q) ||
-          b.owner.toLowerCase().includes(q) ||
-          b.buyerId.toLowerCase().includes(q),
+      ? uniqueBuyers.filter((b) =>
+          matchesSearch(b.storeName ?? '', q) ||
+          matchesSearch(b.owner ?? '', q) ||
+          matchesSearch(b.buyerId ?? '', q),
         )
-      : buyers;
+      : uniqueBuyers;
     const selected = new Set(selectedIds);
     // Stable partition: selected buyers first, preserving original order within each group.
     return [
