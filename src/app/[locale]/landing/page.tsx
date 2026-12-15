@@ -1394,8 +1394,8 @@ export default function LandingPage() {
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden sm:block">
                   {[
                     { src: '/Dashboardsales15.png', position: 'left-[1.5%] top-[10%]', delay: '0s' },
-                    { src: '/Dashboardorders10.png', position: 'right-[1.5%] top-[9%]', delay: '-8s' },
-                    { src: '/Dashboardanalyticscus.png', position: 'right-[2%] bottom-[5%]', delay: '-4s' },
+                    { src: '/Dashboardorders10.png', position: 'right-[1.5%] top-[9%]', delay: '4s' },
+                    { src: '/Dashboardanalyticscus.png', position: 'right-[2%] bottom-[5%]', delay: '8s' },
                   ].map((preview) => (
                     <div
                       key={preview.src}
