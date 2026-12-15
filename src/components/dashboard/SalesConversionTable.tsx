@@ -614,7 +614,7 @@ export default function SalesConversionTable() {
                       {repNamesFor(opportunity).length ? (
                         <span title={repNamesFor(opportunity).join(', ')}>
                           {repNamesFor(opportunity)[0]}
-                          {repNamesFor(opportunity).length > 1 && <span className="ml-1 text-[#0a61d7]">+more</span>}
+                          {repNamesFor(opportunity).length > 1 && <span className="ml-1 text-gray-500">+more</span>}
                         </span>
                       ) : '-'}
                     </td>
