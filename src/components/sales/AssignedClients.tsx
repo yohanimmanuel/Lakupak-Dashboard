@@ -94,7 +94,13 @@ export default function AssignedClients({
 
   const filteredBuyers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const uniqueBuyers = Array.from(new Map(buyers.map((b) => [b.buyerId, b])).values());
+    const seenBuyerIds = new Set<string>();
+    const uniqueBuyers = buyers.filter((buyer) => {
+      const key = buyer.buyerId.trim().toLocaleLowerCase();
+      if (!key || seenBuyerIds.has(key)) return false;
+      seenBuyerIds.add(key);
+      return true;
+    });
     const matching = q
       ? uniqueBuyers.filter((b) =>
           matchesBuyerSearch(b.storeName ?? '', q) ||
@@ -102,10 +108,10 @@ export default function AssignedClients({
           matchesBuyerSearch(b.buyerId ?? '', q),
         )
       : uniqueBuyers;
-    const selected = new Set(selectedIds);
+    const selected = new Set(selectedIds.map((id) => id.trim().toLocaleLowerCase()));
     // Stable partition: selected buyers first, preserving original order within each group.
     return [
-      ...matching.filter((b) => selected.has(b.buyerId)),
+      ...matching.filter((b) => selected.has(b.buyerId.trim().toLocaleLowerCase())),
       ...matching.filter((b) => !selected.has(b.buyerId)),
     ];
   }, [buyers, search, selectedIds]);
