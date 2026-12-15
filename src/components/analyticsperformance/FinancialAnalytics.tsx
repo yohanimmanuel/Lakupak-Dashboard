@@ -1490,6 +1490,7 @@ const FinancialAnalytics: React.FC<FinancialAnalyticsProps> = ({ timeRange = '1M
 export const AnalyticsMetricCard: React.FC<{
   title: string;
   value: string;
+  exactValue?: string;
   change: number | null;
   icon: React.ReactNode;
   color: string;
@@ -1503,6 +1504,7 @@ export const AnalyticsMetricCard: React.FC<{
 }> = ({
   title,
   value,
+  exactValue,
   change,
   icon,
   color,
@@ -1526,7 +1528,16 @@ export const AnalyticsMetricCard: React.FC<{
       </div>
       <div>
         <div className="text-xs text-gray-500 font-semibold uppercase tracking-wide">{title}</div>
-        <div className="text-xl font-bold text-black">{value}</div>
+        <div className="text-xl font-bold text-black">
+          {exactValue ? (
+            <span className="group/exact relative inline-block cursor-default" tabIndex={0} aria-label={`${title}: ${exactValue}`}>
+              {value}
+              <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-max max-w-64 -translate-x-1/2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-medium text-black shadow-lg group-hover/exact:block group-focus/exact:block">
+                {exactValue}
+              </span>
+            </span>
+          ) : value}
+        </div>
       </div>
     </div>
     <div className="relative mt-4 ml-1 overflow-visible">
