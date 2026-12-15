@@ -52,7 +52,7 @@ export default function AssortmentOpportunitiesWidget() {
       } catch {
         if (cancelled) return;
         setMetrics([]);
-        setTopMatch(null);
+        setTopMatches(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
