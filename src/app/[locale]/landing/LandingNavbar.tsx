@@ -34,7 +34,7 @@ export default function LandingNavbar() {
   const featured = getFeaturedModule();
   const FeaturedIcon = featured.icon;
   const menuFeatures = FEATURE_MODULES.filter((m) => m.group === 'sell');
-  const intelligenceFeatures = FEATURE_MODULES.filter((m) => m.group === 'intelligence');
+  const intelligenceFeatures = FEATURE_MODULES.filter((m) => m.group === 'intelligence' || m.group === 'grow');
   const discoveryFeatures = FEATURE_MODULES.filter((m) => m.group === 'discovery');
 
   const navItems = [
