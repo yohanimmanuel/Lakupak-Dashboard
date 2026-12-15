@@ -314,3 +314,25 @@ body {
     animation: none;
   }
 }
+
+/* Landing hero: one screenshot at a time, fading upward at the dashboard edges. */
+@keyframes landing-hero-preview-cycle {
+  0% { opacity: 0; transform: translateY(20px); }
+  6% { opacity: 1; transform: translateY(0); }
+  24% { opacity: 1; transform: translateY(-4px); }
+  32% { opacity: 0; transform: translateY(-18px); }
+  100% { opacity: 0; transform: translateY(-18px); }
+}
+
+.landing-hero-preview {
+  opacity: 0;
+  animation: landing-hero-preview-cycle 12s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-preview {
+    animation: none;
+    opacity: 0;
+  }
+}
