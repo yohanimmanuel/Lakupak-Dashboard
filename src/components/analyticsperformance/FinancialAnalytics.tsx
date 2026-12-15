@@ -1561,12 +1561,13 @@ export const AnalyticsRevenueTrendChart: React.FC<{
   revenueData: RevenueData[];
   userCurrency: string;
   hasData: boolean;
-}> = ({ revenueData, userCurrency, hasData }) => {
+  compact?: boolean;
+}> = ({ revenueData, userCurrency, hasData, compact = false }) => {
   const { tShared, tCharts } = useAnalyticsTranslations();
 
   return (
-  <div className="bg-white rounded-lg border border-[#e6e6e6] p-4">
-    <div className="mb-4 flex min-w-0 flex-col gap-3 @4xl/main:flex-row @4xl/main:items-center @4xl/main:justify-between">
+  <div className={compact ? "min-w-0 bg-white" : "bg-white rounded-lg border border-[#e6e6e6] p-4"}>
+    {!compact && <div className="mb-4 flex min-w-0 flex-col gap-3 @4xl/main:flex-row @4xl/main:items-center @4xl/main:justify-between">
       <h3 className="text-lg font-semibold text-gray-900">{tCharts('revenueTrend')}</h3>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center">
@@ -1586,7 +1587,7 @@ export const AnalyticsRevenueTrendChart: React.FC<{
         </button>
       </div>
     </div>
-    
+    }
     {hasData && revenueData.length > 0 ? (
       <ResponsiveContainer width="100%" height={320}>
         <AreaChart data={revenueData} margin={{ top: 20, right: 50, left: 25, bottom: 20 }}>
