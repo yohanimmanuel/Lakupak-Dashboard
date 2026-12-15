@@ -20,6 +20,10 @@ type Props = {
   buyers: BuyerOption[];
 };
 
+function matchesBuyerSearch(value: string, query: string): boolean {
+  return value.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(query));
+}
+
 export default function OfferClientTab({
   formData,
   onFormChangeAction,
@@ -31,13 +35,20 @@ export default function OfferClientTab({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const seenBuyerIds = new Set<string>();
+    const uniqueBuyers = buyers.filter((buyer) => {
+      const key = buyer.buyerId.trim().toLocaleLowerCase();
+      if (!key || seenBuyerIds.has(key)) return false;
+      seenBuyerIds.add(key);
+      return true;
+    });
     const matching = q
-      ? buyers.filter((b) =>
-          b.storeName.toLowerCase().includes(q) ||
-          b.owner.toLowerCase().includes(q) ||
-          b.buyerId.toLowerCase().includes(q),
+      ? uniqueBuyers.filter((b) =>
+          matchesBuyerSearch(b.storeName ?? '', q) ||
+          matchesBuyerSearch(b.owner ?? '', q) ||
+          matchesBuyerSearch(b.buyerId ?? '', q),
         )
-      : buyers;
+      : uniqueBuyers;
     const selectedBuyerId = formData.buyerId;
     return [
       ...matching.filter((b) => b.buyerId === selectedBuyerId),

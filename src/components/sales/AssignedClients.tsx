@@ -30,6 +30,10 @@ const BUYERS_QUERY = `
   }
 `;
 
+function matchesBuyerSearch(value: string, query: string): boolean {
+  return value.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(query));
+}
+
 export default function AssignedClients({
   formData,
   onFormChange,
@@ -90,18 +94,25 @@ export default function AssignedClients({
 
   const filteredBuyers = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const seenBuyerIds = new Set<string>();
+    const uniqueBuyers = buyers.filter((buyer) => {
+      const key = buyer.buyerId.trim().toLocaleLowerCase();
+      if (!key || seenBuyerIds.has(key)) return false;
+      seenBuyerIds.add(key);
+      return true;
+    });
     const matching = q
-      ? buyers.filter((b) =>
-          b.storeName.toLowerCase().includes(q) ||
-          b.owner.toLowerCase().includes(q) ||
-          b.buyerId.toLowerCase().includes(q),
+      ? uniqueBuyers.filter((b) =>
+          matchesBuyerSearch(b.storeName ?? '', q) ||
+          matchesBuyerSearch(b.owner ?? '', q) ||
+          matchesBuyerSearch(b.buyerId ?? '', q),
         )
-      : buyers;
-    const selected = new Set(selectedIds);
+      : uniqueBuyers;
+    const selected = new Set(selectedIds.map((id) => id.trim().toLocaleLowerCase()));
     // Stable partition: selected buyers first, preserving original order within each group.
     return [
-      ...matching.filter((b) => selected.has(b.buyerId)),
-      ...matching.filter((b) => !selected.has(b.buyerId)),
+      ...matching.filter((b) => selected.has(b.buyerId.trim().toLocaleLowerCase())),
+      ...matching.filter((b) => !selected.has(b.buyerId.trim().toLocaleLowerCase())),
     ];
   }, [buyers, search, selectedIds]);
 
