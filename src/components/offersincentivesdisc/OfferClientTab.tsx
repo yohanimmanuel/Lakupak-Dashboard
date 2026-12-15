@@ -35,7 +35,13 @@ export default function OfferClientTab({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const uniqueBuyers = Array.from(new Map(buyers.map((b) => [b.buyerId, b])).values());
+    const seenBuyerIds = new Set<string>();
+    const uniqueBuyers = buyers.filter((buyer) => {
+      const key = buyer.buyerId.trim().toLocaleLowerCase();
+      if (!key || seenBuyerIds.has(key)) return false;
+      seenBuyerIds.add(key);
+      return true;
+    });
     const matching = q
       ? uniqueBuyers.filter((b) =>
           matchesBuyerSearch(b.storeName ?? '', q) ||
