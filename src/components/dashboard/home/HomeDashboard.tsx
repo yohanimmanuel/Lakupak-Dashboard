@@ -1191,8 +1191,9 @@ const supplierInsights = useMemo(() => {
               {statCards.length > 0 && (
                 <section className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4" aria-label="Business overview">
                   {statCards.map((card) => (
-                    <div key={card.id} className="group relative min-w-0">
                     <AnalyticsMetricCard
+                      key={card.id}
+                      exactValue={card.exactValue}
                       title={card.title}
                       value={card.value}
                       change={card.change}
@@ -1206,11 +1207,6 @@ const supplierInsights = useMemo(() => {
                       lastMonthLabel={tCommon('vsLastMonth')}
                       vsLabel={tCommon('monthComparisonVs')}
                     />
-                    <div role="tooltip" className="pointer-events-none absolute left-1/2 top-1/2 z-30 hidden w-max max-w-[calc(100%+5rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs text-gray-700 shadow-lg group-hover:block group-focus-within:block">
-                      <p className="font-medium text-gray-500">{card.title}</p>
-                      <p className="mt-1 font-semibold text-black">{card.exactValue}</p>
-                    </div>
-                    </div>
                   ))}
                 </section>
               )}
