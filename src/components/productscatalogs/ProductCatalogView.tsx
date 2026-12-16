@@ -1642,7 +1642,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                         {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.purchasePriceUnit).map(level => (
                           <th key={`buy-${level.name}`} className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.purchasePrice')} / ${level.name}`}</th>
                         ))}
-                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.moq')} (${legacyStockUnit || displayStockLevels[0]?.name || 'Pieces'})`}</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{`MOQ (${legacyStockUnit || displayStockLevels[0]?.name || 'Pieces'})`}</th>
                         {displayStockLevels.map((level, levelIndex) => {
                           const colKey = `stock:${level.name.toLowerCase() || levelIndex}`;
                           return (
