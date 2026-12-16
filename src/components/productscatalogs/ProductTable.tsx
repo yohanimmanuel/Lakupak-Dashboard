@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from "react";
 import { useRouter } from 'next/navigation';
+import { useLocale } from 'next-intl';
 import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, MoreHorizontal, Grid3X3, List, EyeClosed, Globe, Zap, EyeOff, Gift, Package, AlertCircle, Loader2 } from "lucide-react";
 
 import { useUserStore } from '@/store/userStore';
@@ -76,6 +77,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
     translateCategory,
   } = useProductsTranslations();
   const user = useUserStore(state => state.user);
+  const locale = useLocale();
   const userCurrency = user?.currency || getDefaultCurrency();
 
   const getPromotionLabel = (minQuantity: number, freeQuantity: number) =>
@@ -866,7 +868,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 setShowOfferDropdown(false);
               }}>
               <Filter className="h-4 w-4" />
-              {selectedSupplier || (user?.language === 'id' ? 'Semua Supplier' : 'All Suppliers')}
+              {selectedSupplier || (locale === 'id' ? 'Semua Supplier' : 'All Suppliers')}
               <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
             </button>
             {showSupplierDropdown && (
@@ -876,7 +878,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     <Search className="h-3.5 w-3.5 text-gray-400" />
                     <input autoFocus type="text" value={supplierSearch}
                       onChange={e => setSupplierSearch(e.target.value)}
-                      placeholder={user?.language === 'id' ? 'Cari supplier...' : 'Search suppliers...'}
+                      placeholder={locale === 'id' ? 'Cari supplier...' : 'Search suppliers...'}
                       className="w-full bg-transparent text-xs text-black outline-none placeholder:text-gray-400" />
                   </div>
                 </div>
@@ -889,7 +891,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                       setPage(1);
                     }}
                       className={`block w-full px-3 py-2 text-left text-xs hover:bg-gray-100 ${selectedSupplier === name ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'}`}>
-                      {name || (user?.language === 'id' ? 'Semua Supplier' : 'All Suppliers')}
+                      {name || (locale === 'id' ? 'Semua Supplier' : 'All Suppliers')}
                     </button>
                   ))}
                 </div>
