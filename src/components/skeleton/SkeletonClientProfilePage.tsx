@@ -63,22 +63,7 @@ export function SkeletonClientProfilePage({ supplierProducts = false }: { suppli
           <InfoCard rows={4} />
         </div>
 
-        {supplierProducts && (
-          <div className="rounded-lg border border-[#e6e6e6] p-4">
-            <Skeleton className="mb-4 h-5 w-40" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-3 rounded-lg border border-[#e6e6e6] p-3">
-                  <Skeleton className="h-14 w-14 shrink-0 rounded-lg" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-3 w-3/4" />
-                    <Skeleton className="h-3 w-1/2" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {supplierProducts && <SkeletonSupplierProducts />}
         {/* Order history table */}
         <div className="rounded-lg border border-[#e6e6e6] p-4">
           <Skeleton className="h-5 w-44 mb-4" />
@@ -97,6 +82,25 @@ export function SkeletonClientProfilePage({ supplierProducts = false }: { suppli
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonSupplierProducts() {
+  return (
+    <div className="rounded-lg border border-[#e6e6e6] bg-white p-4">
+      <Skeleton className="mb-4 h-5 w-40" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3 rounded-lg border border-[#e6e6e6] p-3">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-3 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
