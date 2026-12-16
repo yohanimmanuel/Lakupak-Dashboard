@@ -1,19 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Image from 'next/image';
 import { Package } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { useUserStore } from '@/store/userStore';
-import { fetchGraphQL } from '@/lib/graphqlClient';
-
-export type SupplierCatalogProduct = {
-  productId: string;
-  name: string;
-  supplier?: string | null;
-  brand?: string | null;
-  images?: string[] | null;
-};
+import { useSupplierProducts, type SupplierCatalogProduct } from '@/hooks/useSupplierProducts';
 
 type Props = {
   supplierName: string;
@@ -24,55 +16,25 @@ type Props = {
 export default function SupplierProductsCards({ supplierName, products, loading = false }: Props) {
   const locale = useLocale();
   const userId = useUserStore((state) => state.user?.id);
-  const [fetchedProducts, setFetchedProducts] = useState<SupplierCatalogProduct[]>([]);
-  const [fetching, setFetching] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  // SupplierModal already loads the catalog. SupplierProfile fetches it here.
-  useEffect(() => {
-    if (products !== undefined || !userId) return;
-    let cancelled = false;
-    setFetching(true);
-    setFailed(false);
-    (async () => {
-      try {
-        const collected: SupplierCatalogProduct[] = [];
-        let page = 1;
-        let totalPages = 1;
-        do {
-          const response = await fetchGraphQL<{
-            products: { nodes: SupplierCatalogProduct[]; pagination: { totalPages: number } };
-          }>(`query SupplierRelatedProducts($userId: Int!, $page: Int!, $limit: Int!) {
-            products(userId: $userId, page: $page, limit: $limit) {
-              nodes { productId name supplier brand images }
-              pagination { totalPages }
-            }
-          }`, { userId, page, limit: 100 });
-          collected.push(...(response.products?.nodes ?? []));
-          totalPages = Math.max(1, response.products?.pagination?.totalPages ?? 1);
-          page += 1;
-        } while (page <= totalPages && !cancelled);
-        if (!cancelled) setFetchedProducts(collected);
-      } catch {
-        if (!cancelled) setFailed(true);
-      } finally {
-        if (!cancelled) setFetching(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [products, userId]);
+  const catalog = useSupplierProducts(
+    products === undefined ? userId : undefined,
+    supplierName,
+  );
+  const sourceProducts = products ?? catalog.products;
+  const isLoading = loading || (products === undefined && catalog.isLoading);
+  const failed = products === undefined && Boolean(catalog.error);
 
   const related = useMemo(() => {
     const supplierKey = supplierName.trim().toLocaleLowerCase();
     if (!supplierKey) return [];
     const unique = new Map<string, SupplierCatalogProduct>();
-    for (const product of products ?? fetchedProducts) {
+    for (const product of sourceProducts) {
       if (String(product.supplier ?? '').trim().toLocaleLowerCase() === supplierKey && product.productId) {
         unique.set(product.productId, product);
       }
     }
     return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [products, fetchedProducts, supplierName]);
+  }, [sourceProducts, supplierName]);
 
   const isId = locale === 'id';
   return (
@@ -80,7 +42,7 @@ export default function SupplierProductsCards({ supplierName, products, loading 
       <h3 className="mb-3 text-sm font-semibold text-black">
         {isId ? 'Produk Supplier' : 'Supplier Products'}
       </h3>
-      {loading || fetching || (products === undefined && !userId) ? (
+      {isLoading || (products === undefined && !userId) ? (
         <p className="text-xs text-gray-500">{isId ? 'Memuat produk...' : 'Loading products...'}</p>
       ) : failed ? (
         <p className="text-xs text-gray-500">{isId ? 'Produk tidak dapat dimuat.' : 'Unable to load products.'}</p>
