@@ -4,8 +4,7 @@ import { useMemo } from 'react';
 import Image from 'next/image';
 import { Package } from 'lucide-react';
 import { useLocale } from 'next-intl';
-import { useUserStore } from '@/store/userStore';
-import { useSupplierProducts, type SupplierCatalogProduct } from '@/hooks/useSupplierProducts';
+import type { SupplierCatalogProduct } from '@/types/supplierCatalogProduct';
 
 type Props = {
   supplierName: string;
@@ -15,26 +14,17 @@ type Props = {
 
 export default function SupplierProductsCards({ supplierName, products, loading = false }: Props) {
   const locale = useLocale();
-  const userId = useUserStore((state) => state.user?.id);
-  const catalog = useSupplierProducts(
-    products === undefined ? userId : undefined,
-    supplierName,
-  );
-  const sourceProducts = products ?? catalog.products;
-  const isLoading = loading || (products === undefined && catalog.isLoading);
-  const failed = products === undefined && Boolean(catalog.error);
-
   const related = useMemo(() => {
     const supplierKey = supplierName.trim().toLocaleLowerCase();
     if (!supplierKey) return [];
     const unique = new Map<string, SupplierCatalogProduct>();
-    for (const product of sourceProducts) {
+    for (const product of products ?? []) {
       if (String(product.supplier ?? '').trim().toLocaleLowerCase() === supplierKey && product.productId) {
         unique.set(product.productId, product);
       }
     }
     return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [sourceProducts, supplierName]);
+  }, [products, supplierName]);
 
   const isId = locale === 'id';
   return (
@@ -42,7 +32,7 @@ export default function SupplierProductsCards({ supplierName, products, loading 
       <h3 className="mb-3 text-sm font-semibold text-black">
         {isId ? 'Produk Supplier' : 'Supplier Products'}
       </h3>
-      {isLoading || (products === undefined && !userId) ? (
+      {loading ? (
         <p className="text-xs text-gray-500">{isId ? 'Memuat produk...' : 'Loading products...'}</p>
       ) : failed ? (
         <p className="text-xs text-gray-500">{isId ? 'Produk tidak dapat dimuat.' : 'Unable to load products.'}</p>
