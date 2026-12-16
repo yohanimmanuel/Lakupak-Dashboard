@@ -34,8 +34,7 @@ export default function SupplierProductsCards({ supplierName, products, loading 
       </h3>
       {loading ? (
         <p className="text-xs text-gray-500">{isId ? 'Memuat produk...' : 'Loading products...'}</p>
-      ) : failed ? (
-        <p className="text-xs text-gray-500">{isId ? 'Produk tidak dapat dimuat.' : 'Unable to load products.'}</p>
+
       ) : related.length === 0 ? (
         <div className="flex min-h-24 flex-col items-center justify-center gap-2 text-gray-500">
           <Package className="h-6 w-6 text-gray-300" />
