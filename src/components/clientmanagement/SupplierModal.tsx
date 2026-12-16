@@ -1,5 +1,6 @@
 'use client';
 import SupplierProductsCards from '@/components/clientmanagement/SupplierProductsCards';
+import { SkeletonSupplierProducts } from '@/components/skeleton/SkeletonClientProfilePage';
 import React, { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash, Archive, RotateCcw, Plus, AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Save, Upload, Download, Search } from 'lucide-react';
@@ -1601,7 +1602,11 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
             </div>
           )}
 
-          <SupplierProductsCards supplierName={form.supplierName || initialData?.name || ''} products={catalogProducts} loading={catalogLoadStatus === 'loading'} />
+          {catalogLoadStatus === 'loading' ? (
+            <SkeletonSupplierProducts />
+          ) : (
+            <SupplierProductsCards supplierName={form.supplierName || initialData?.name || ''} products={catalogProducts} />
+          )}
 
           {/* Supplies & Product Data — summary read-only; history editable via table + import/export */}
           <div className="my-2 border-t border-gray-200 pt-2">

@@ -8,6 +8,7 @@ import React from 'react';
 import { useUserStore } from '@/store/userStore';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import type { Supplier } from '@/types/client';
+import type { SupplierCatalogProduct } from '@/types/supplierCatalogProduct';
 import { useClientsTranslations } from '@/hooks/useClientsTranslations';
 
 const SUPPLIER_QUERY = `
@@ -36,29 +37,46 @@ const SUPPLIER_QUERY = `
   }
 `;
 
-type SupplierResponse = Supplier | { error: string };
+type SupplierResponse = { supplier: Supplier | { error: string }; products: SupplierCatalogProduct[] };
+
+const PRODUCT_QUERY = `
+  query SupplierDetailProducts($userId: Int!, $page: Int!, $limit: Int!) {
+    products(userId: $userId, page: $page, limit: $limit) {
+      nodes { productId name supplier brand images }
+      pagination { totalPages }
+    }
+  }
+`;
 
 const fetcher = async (key: string): Promise<SupplierResponse | null> => {
   const [userId, id] = key.split('|');
   if (!userId || !id) return null;
-
-  try {
-    const data = await fetchGraphQL<{ supplier: Supplier | null }>(SUPPLIER_QUERY, {
-      userId: Number(userId),
+  const numericUserId = Number(userId);
+  const productsPromise = (async () => {
+    const all: SupplierCatalogProduct[] = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const response = await fetchGraphQL<{
+        products: { nodes: SupplierCatalogProduct[]; pagination: { totalPages?: number } };
+      }>(PRODUCT_QUERY, { userId: numericUserId, page, limit: 100 });
+      all.push(...(response.products?.nodes ?? []));
+      totalPages = Math.max(1, response.products?.pagination?.totalPages ?? 1);
+      page += 1;
+    } while (page <= totalPages);
+    return all;
+  })();
+  const [supplierResult, products] = await Promise.all([
+    fetchGraphQL<{ supplier: Supplier | null }>(SUPPLIER_QUERY, {
+      userId: numericUserId,
       id,
-    });
-
-    if (!data.supplier) {
-      return { error: 'Supplier not found' };
-    }
-
-    return data.supplier;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('not found')) {
-      return { error: 'Supplier not found' };
-    }
-    throw error;
+    }),
+    productsPromise,
+  ]);
+  if (!supplierResult.supplier) {
+    return { supplier: { error: 'Supplier not found' }, products: [] };
   }
+  return { supplier: supplierResult.supplier, products };
 };
 
 export default function SupplierDetailsPage() {
@@ -70,7 +88,7 @@ export default function SupplierDetailsPage() {
   const user = useUserStore(state => state.user);
   const id = typeof params?.id === 'string' ? params.id : undefined;
 
-  const { data: supplier, error, isLoading, mutate } = useSWR(
+  const { data: supplierData, error, isLoading, mutate } = useSWR(
     user?.id && id ? `${user.id}|${id}` : null,
     fetcher,
     {
@@ -85,13 +103,15 @@ export default function SupplierDetailsPage() {
     },
   );
 
+  const supplier = supplierData?.supplier;
+
   const showSkeleton =
     !isHydrated ||
     isLoading ||
     (Boolean(user?.id && id) && !supplier && !error);
 
   if (showSkeleton) {
-    return <SkeletonClientProfilePage />;
+    return <SkeletonClientProfilePage supplierProducts />;
   }
 
   if (!id) {
@@ -157,7 +177,7 @@ export default function SupplierDetailsPage() {
 
   return (
     <div className="flex min-h-full w-full min-w-0 flex-col items-stretch justify-start bg-gradient-to-b from-gray-50 to-white p-4">
-      <SupplierProfile supplier={supplier} onUpdate={mutate} />
+      <SupplierProfile supplier={supplier} products={supplierData?.products ?? []} onUpdate={mutate} />
     </div>
   );
 }
