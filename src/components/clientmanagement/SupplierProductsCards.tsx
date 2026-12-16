@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Package } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import type { SupplierCatalogProduct } from '@/types/supplierCatalogProduct';
@@ -52,7 +53,7 @@ export default function SupplierProductsCards({ supplierName, products, loading 
                 </div>
               )}
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-black" title={product.name}>{product.name}</p>
+                <Link href={`/products/list/catalog/${encodeURIComponent(product.productId)}`} className="block truncate text-xs font-semibold text-[#0a61d7] hover:underline" title={product.name}>{product.name}</Link>
                 <p className="truncate text-xs text-gray-500" title={product.brand ?? ''}>{product.brand || '—'}</p>
               </div>
             </div>
