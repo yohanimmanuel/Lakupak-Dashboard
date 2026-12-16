@@ -1,4 +1,5 @@
 'use client';
+import SupplierProductsCards from '@/components/clientmanagement/SupplierProductsCards';
 import React, { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash, Archive, RotateCcw, Plus, AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Save, Upload, Download, Search } from 'lucide-react';
@@ -89,6 +90,8 @@ type ProductCatalogNode = {
   stockUnit?: string | null;
   stockLevels?: StockLevel[] | null;
   supplier?: string | null;
+  brand?: string | null;
+  images?: string[] | null;
   variantOptions?: Array<{
     id?: number;
     variantName?: string | null;
@@ -757,6 +760,8 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
                   stockUnit
                   stockLevels
                   supplier
+                  brand
+                  images
                   variantOptions { id variantName sku isActive }
                 }
                 pagination { totalPages }
@@ -1595,6 +1600,8 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
               <span className="text-red-800 text-xs font-medium">{error}</span>
             </div>
           )}
+
+          <SupplierProductsCards supplierName={form.supplierName || initialData?.name || ''} products={catalogProducts} loading={catalogLoadStatus === 'loading'} />
 
           {/* Supplies & Product Data — summary read-only; history editable via table + import/export */}
           <div className="my-2 border-t border-gray-200 pt-2">
