@@ -667,7 +667,13 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
           if (renamed[previousName]) { renamed[patch.name!] = renamed[previousName]; delete renamed[previousName]; }
           return [segment, renamed];
         }));
-        return { ...row, stockLevelPrices: prices, segmentStockLevelPrices: segments };
+        const moqByStockLevel = { ...(row.moqByStockLevel ?? {}) };
+        // The base stock level uses row.moq, not a separate keyed MOQ.
+        if (index > 0 && Object.prototype.hasOwnProperty.call(moqByStockLevel, previousName)) {
+          moqByStockLevel[patch.name!] = moqByStockLevel[previousName];
+          delete moqByStockLevel[previousName];
+        }
+        return { ...row, stockLevelPrices: prices, segmentStockLevelPrices: segments, moqByStockLevel };
       }));
     }
     setFormData((prev) => {
