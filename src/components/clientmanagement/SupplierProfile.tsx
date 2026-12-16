@@ -1,4 +1,5 @@
 'use client';
+import SupplierProductsCards from '@/components/clientmanagement/SupplierProductsCards';
 import React from "react";
 import { Phone, MapPin, Store, Tag, Truck, Info, FileText, Calendar, BarChart2, ArrowLeft, Edit, Copy, Mail, ChevronLeft, ChevronRight, User } from "lucide-react";
 import Link from "next/link";
@@ -423,6 +424,7 @@ export default function SupplierProfile({ supplier, onClose, onUpdate }: Supplie
           </div>
         </div>
       </div>
+      <SupplierProductsCards supplierName={supplier.name} />
       {/* Second Row: Supplies/Product Data (view-only; edit/import/export on edit page) */}
       <div className="bg-white rounded-lg border border-[#e6e6e6] p-4 relative">
         <div className="flex items-center justify-between mb-4">
