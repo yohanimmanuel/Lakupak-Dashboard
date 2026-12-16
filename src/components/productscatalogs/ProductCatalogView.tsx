@@ -1642,12 +1642,12 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                         {formData.differentStockLevelPrices && activeStockLevels.filter(level => level.sellOnMarketplace !== false && level.name !== formData.purchasePriceUnit).map(level => (
                           <th key={`buy-${level.name}`} className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.purchasePrice')} / ${level.name}`}</th>
                         ))}
-                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{tCatalog('variants.moq')}</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase">{`${tCatalog('variants.moq')} (${legacyStockUnit || displayStockLevels[0]?.name || 'Pieces'})`}</th>
                         {displayStockLevels.map((level, levelIndex) => {
                           const colKey = `stock:${level.name.toLowerCase() || levelIndex}`;
                           return (
                             <React.Fragment key={colKey}>
-                              {!legacyStockUnit && level.name !== 'Pieces' && (
+                              {!legacyStockUnit && levelIndex > 0 && (
                                 <th className="px-4 py-3 text-left text-xs font-medium uppercase">
                                   MOQ ({level.name})
                                 </th>
@@ -1655,7 +1655,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                               <th className="px-4 py-3 text-left text-xs font-medium uppercase">
                                 <div className="flex flex-col">
                                   <span>{level.name}</span>
-                                  {!legacyStockUnit && level.name !== 'Pieces' && (
+                                  {!legacyStockUnit && levelIndex > 0 && (
                                     <span className="text-[10px] font-normal normal-case text-gray-500">{tCatalog('variants.piecesPerUnitShort', { count: level.piecesPerUnit })}</span>
                                   )}
                                 </div>
@@ -1864,7 +1864,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
                             const fractionLabel = legacyStockUnit ? '' : getStockLevelFractionLabel(combination.stockQuantity, ratio);
                             return (
                               <React.Fragment key={`${combination.id}-${level.name}-${levelIndex}`}>
-                              {!legacyStockUnit && level.name !== 'Pieces' && (
+                              {!legacyStockUnit && levelIndex > 0 && (
                                 <td className="min-w-[8.5rem] px-4 py-3 align-middle">
                                   <input
                                     type="number"
