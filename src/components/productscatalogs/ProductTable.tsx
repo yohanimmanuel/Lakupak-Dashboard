@@ -152,11 +152,15 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [selectedCategory, setSelectedCategory] = useState("All Types");
   const [selectedItemCategory, setSelectedItemCategory] = useState("");
   const [selectedOfferFilter, setSelectedOfferFilter] = useState("all");
+  const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
   
   // Get dynamic filters based on current products
   const categoryFilters = getTypeFilters(products);
   const itemCategoryFilters = Array.from(new Set(products.map(product => String(product.itemCategory ?? '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const supplierFilters = Array.from(new Set(products.map(product => String(product.supplier ?? "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   const [showStockDropdown, setShowStockDropdown] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showItemCategoryDropdown, setShowItemCategoryDropdown] = useState(false);
@@ -191,6 +195,10 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   // Filter products based on search, status, category, and stock
   let filteredProducts = tableRows.filter((p: ProductTableRow) => String(p.name).toLowerCase().includes(search.toLowerCase()));
   
+  if (selectedSupplier) {
+    const supplierIds = new Set(products.filter(product => String(product.supplier ?? '').trim() === selectedSupplier).map(product => product.productId));
+    filteredProducts = filteredProducts.filter(row => supplierIds.has(row.productId));
+  }
   if (selectedTab !== "All") filteredProducts = filteredProducts.filter((p: ProductTableRow) => p.status === selectedTab);
   if (selectedCategory !== "All Types") filteredProducts = filteredProducts.filter((p: ProductTableRow) => p.productType === selectedCategory);
   if (selectedItemCategory) filteredProducts = filteredProducts.filter((p: ProductTableRow) => products.some(product => product.productId === p.productId && String(product.itemCategory ?? "").trim() === selectedItemCategory));
@@ -841,6 +849,50 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     {category || tTable('allItemCategories')}
                   </button>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* Searchable supplier filter — same pattern as Product Catalog supplier selection. */}
+          <div className="relative w-full @4xl/main:w-auto">
+            <button type="button"
+              className="flex w-full items-center justify-between gap-1 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 @4xl/main:w-auto @4xl/main:justify-start"
+              onClick={() => {
+                setShowSupplierDropdown(v => !v);
+                setSupplierSearch('');
+                setShowStockDropdown(false);
+                setShowCategoryDropdown(false);
+                setShowItemCategoryDropdown(false);
+                setShowOfferDropdown(false);
+              }}>
+              <Filter className="h-4 w-4" />
+              {selectedSupplier || (user?.language === 'id' ? 'Semua Supplier' : 'All Suppliers')}
+              <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
+            </button>
+            {showSupplierDropdown && (
+              <div className="absolute left-0 z-30 mt-2 w-64 rounded-lg border border-[#e6e6e6] bg-white shadow-lg">
+                <div className="border-b border-[#e6e6e6] p-2">
+                  <div className="flex items-center gap-2 rounded-lg border border-[#e6e6e6] px-2 py-1.5">
+                    <Search className="h-3.5 w-3.5 text-gray-400" />
+                    <input autoFocus type="text" value={supplierSearch}
+                      onChange={e => setSupplierSearch(e.target.value)}
+                      placeholder={user?.language === 'id' ? 'Cari supplier...' : 'Search suppliers...'}
+                      className="w-full bg-transparent text-xs text-black outline-none placeholder:text-gray-400" />
+                  </div>
+                </div>
+                <div className="max-h-56 overflow-y-auto">
+                  {['', ...supplierFilters.filter(name => name.toLocaleLowerCase().includes(supplierSearch.trim().toLocaleLowerCase()))].map(name => (
+                    <button type="button" key={name || 'all'} onClick={() => {
+                      setSelectedSupplier(name);
+                      setShowSupplierDropdown(false);
+                      setSupplierSearch('');
+                      setPage(1);
+                    }}
+                      className={`block w-full px-3 py-2 text-left text-xs hover:bg-gray-100 ${selectedSupplier === name ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'}`}>
+                      {name || (user?.language === 'id' ? 'Semua Supplier' : 'All Suppliers')}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
