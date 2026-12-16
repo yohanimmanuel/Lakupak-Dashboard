@@ -111,7 +111,7 @@ export default function SupplierDetailsPage() {
     (Boolean(user?.id && id) && !supplier && !error);
 
   if (showSkeleton) {
-    return <SkeletonClientProfilePage />;
+    return <SkeletonClientProfilePage supplierProducts />;
   }
 
   if (!id) {
