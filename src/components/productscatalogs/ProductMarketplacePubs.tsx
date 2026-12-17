@@ -249,7 +249,7 @@ export default function ProductMarketplacePubs({
                             const originalProduct = allProducts.find(p => p.productId === product.productId);
                             const completion = originalProduct
                               ? getProductCompletion(originalProduct, undefined, userCurrency, {
-                                  requirePositiveStock: true,
+                                  requirePositiveStock: false,
                                   requirePositivePrice: true,
                                   allowMissingPurchasePrice: true,
                                 })
