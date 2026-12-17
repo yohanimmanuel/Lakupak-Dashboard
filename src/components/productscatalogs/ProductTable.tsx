@@ -1230,24 +1230,24 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
 
       {viewMode === 'sku' && (
         <div className="overflow-x-auto hidden md:block rounded-lg bg-white">
-          <table className="w-full min-w-max text-sm text-gray-900">
-            <thead className="bg-gray-100 text-gray-500 whitespace-nowrap text-left text-xs uppercase">
+          <table className="w-full min-w-max text-xs text-gray-900">
+            <thead className="bg-gray-100 text-gray-500 whitespace-nowrap text-left text-xs uppercase font-normal">
               <tr>
-                <th className="px-4 py-3">Product Name</th>
-                <th className="px-4 py-3">Variants</th>
-                <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">Selling Price</th>
-                <th className="px-4 py-3">Purchase Price</th>
+                <th className="px-4 py-3 font-normal">Product Name</th>
+                <th className="px-4 py-3 font-normal">Variants</th>
+                <th className="px-4 py-3 font-normal">SKU</th>
+                <th className="px-4 py-3 font-normal">Selling Price</th>
+                <th className="px-4 py-3 font-normal">Purchase Price</th>
                 {Array.from({ length: skuStockColumns }, (_, index) => (
                   <React.Fragment key={index}>
-                    <th className="px-4 py-3 font-medium">{index ? `Stock Type ${index + 1}` : 'Stock Type'}</th>
-                    <th className="px-4 py-3 font-medium">{index ? `Stock Quantity ${index + 1}` : 'Stock Quantity'}</th>
-                    <th className="px-4 py-3 font-medium">{`MOQ ${index + 1}`}</th>
+                    <th className="px-4 py-3 font-normal">{`MOQ ${index + 1}`}</th>
+                    <th className="px-4 py-3 font-normal">{index ? `Stock Type ${index + 1}` : 'Stock Type'}</th>
+                    <th className="px-4 py-3 font-normal">{index ? `Stock Quantity ${index + 1}` : 'Stock Quantity'}</th>
                   </React.Fragment>
                 ))}
-                <th className="px-4 py-3">Low Stock Threshold</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Actions</th>
+                <th className="px-4 py-3 font-normal">Low Stock Threshold</th>
+                <th className="px-4 py-3 font-normal">Status</th>
+                <th className="px-4 py-3 font-normal">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -1255,24 +1255,24 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 const levels = product.stockLevels?.length ? product.stockLevels : [{ name: 'Pieces', piecesPerUnit: 1 }];
                 return (
                   <tr key={variant.id ?? `${product.productId}-${variant.sku ?? index}`} className="border-b border-gray-100 transition-colors hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium">{product.name}</td>
-                    <td className="px-4 py-3">{formatSkuVariants(variant)}</td>
-                    <td className="px-4 py-3">{variant.sku || '—'}</td>
-                    <td className="px-4 py-3">{skuPrice(variant.sellingPrice, product.sellingPriceUnit, levels)}</td>
-                    <td className="px-4 py-3">{skuPrice(variant.purchasePrice, product.purchasePriceUnit, levels)}</td>
+                    <td className="px-4 py-3 font-normal">{product.name}</td>
+                    <td className="px-4 py-3 font-normal">{formatSkuVariants(variant)}</td>
+                    <td className="px-4 py-3 font-normal">{variant.sku || '—'}</td>
+                    <td className="px-4 py-3 font-normal">{skuPrice(variant.sellingPrice, product.sellingPriceUnit, levels)}</td>
+                    <td className="px-4 py-3 font-normal">{skuPrice(variant.purchasePrice, product.purchasePriceUnit, levels)}</td>
                     {Array.from({ length: skuStockColumns }, (_, levelIndex) => {
                       const level = levels[levelIndex];
                       return (
                         <React.Fragment key={levelIndex}>
-                          <td className="px-4 py-3">{level?.name ?? ''}</td>
-                          <td className="px-4 py-3">{level ? variant.stockQuantity / (level.piecesPerUnit > 0 ? level.piecesPerUnit : 1) : ''}</td>
-                          <td className="px-4 py-3">{level ? skuLevelMoq(variant, level, levelIndex) : ''}</td>
+                          <td className="px-4 py-3 font-normal">{level ? skuLevelMoq(variant, level, levelIndex) : ''}</td>
+                          <td className="px-4 py-3 font-normal">{level?.name ?? ''}</td>
+                          <td className="px-4 py-3 font-normal">{level ? variant.stockQuantity / (level.piecesPerUnit > 0 ? level.piecesPerUnit : 1) : ''}</td>
                         </React.Fragment>
                       );
                     })}
-                    <td className="px-4 py-3">{variant.lowStockThreshold}</td>
-                    <td className="px-4 py-3">{variant.stockStatus}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 font-normal">{variant.lowStockThreshold}</td>
+                    <td className="px-4 py-3 font-normal">{variant.stockStatus}</td>
+                    <td className="px-4 py-3 font-normal">
                       <button type="button" onClick={() => router.push(`/products/list/edit/${product.productId}`)} title="Edit SKU" aria-label={`Edit ${variant.sku || product.name}`} className="rounded-md p-2 text-gray-600 hover:bg-blue-50 hover:text-[#0a61d7]"><Edit className="h-4 w-4" /></button>
                     </td>
                   </tr>
