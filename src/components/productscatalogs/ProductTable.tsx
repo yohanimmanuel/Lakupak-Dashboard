@@ -13,6 +13,7 @@ import { formatNumberByCurrency } from '@/config/currencyConfig';
 import { getProductTotalStock } from '../../utils/stockUtils';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
+import { formatSkuVariants } from '@/utils/productSkuExport';
 import {
   CATALOG_COMPLETION_OPTIONS,
   getProductCompletion,
@@ -1233,7 +1234,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
             <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600">
               <tr>
                 <th className="px-4 py-3">Product Name</th>
-                {skuVariantTypes.map(type => <th key={type} className="px-4 py-3">{type}</th>)}
+                <th className="px-4 py-3">Variants</th>
                 <th className="px-4 py-3">SKU</th>
                 <th className="px-4 py-3">Selling Price</th>
                 <th className="px-4 py-3">Purchase Price</th>
@@ -1255,7 +1256,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 return (
                   <tr key={variant.id ?? `${product.productId}-${variant.sku ?? index}`} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">{product.name}</td>
-                    {skuVariantTypes.map(type => <td key={type} className="px-4 py-3">{variant.attributes?.[type] ?? ''}</td>)}
+                    <td className="px-4 py-3">{formatSkuVariants(variant)}</td>
                     <td className="px-4 py-3">{variant.sku || '—'}</td>
                     <td className="px-4 py-3">{skuPrice(variant.sellingPrice, product.sellingPriceUnit, levels)}</td>
                     <td className="px-4 py-3">{skuPrice(variant.purchasePrice, product.purchasePriceUnit, levels)}</td>
@@ -1277,7 +1278,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                   </tr>
                 );
               })}
-              {pagedSkuRows.length === 0 && <tr><td colSpan={skuVariantTypes.length + 9 + skuStockColumns * 2} className="px-4 py-8 text-center text-gray-500">No SKUs found.</td></tr>}
+              {pagedSkuRows.length === 0 && <tr><td colSpan={10 + skuStockColumns * 2} className="px-4 py-8 text-center text-gray-500">No SKUs found.</td></tr>}
             </tbody>
           </table>
         </div>
