@@ -763,7 +763,7 @@ export default function VariationListImport({
                 </tbody>
               </table>
             </div>
-            <div className="flex-shrink-0 sticky bottom-0 z-20 flex justify-end gap-2 pt-3 pb-1 bg-white text-sm border-t border-[#e6e6e6]">
+            <div className="flex-shrink-0 z-20 flex justify-end gap-2 border-t border-gray-200 bg-white px-4 py-4 -mx-4 -mb-4 text-sm">
               <button
                 type="button"
                 className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200"
@@ -791,7 +791,7 @@ export default function VariationListImport({
         )}
 
         {step === 2 && renderStockStepAction ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {renderStockStepAction({
               onBack: () => setStep(1),
               onContinue: () => setStep(previewStep),
@@ -881,7 +881,7 @@ export default function VariationListImport({
                 <AlertTriangle className="w-4 h-4" /> {error}
               </div>
             )}
-            <div className="flex-shrink-0 sticky bottom-0 z-20 flex justify-end gap-2 pt-3 pb-1 bg-white text-sm border-t border-[#e6e6e6]">
+            <div className="flex-shrink-0 z-20 flex justify-end gap-2 border-t border-gray-200 bg-white px-4 py-4 -mx-4 -mb-4 text-sm">
               <button
                 type="button"
                 className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200"
