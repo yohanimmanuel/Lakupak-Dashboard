@@ -1396,9 +1396,9 @@ export default function LandingPage() {
               {/* Sequential previews overlap the OUTER browser frame, not its clipped image. */}
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
                 {[
-                  { src: '/Dashboardsales15.png', position: 'left-[5%] top-[5%]', delay: '0s' },
+                  { src: '/Dashboardsales15.png', position: 'left-[5%] top-[-5%]', delay: '0s' },
                   { src: '/Dashboardorders10.png', position: 'right-[5%] -top-[5%]', delay: '4s' },
-                  { src: '/Dashboardanalyticscus.png', position: 'right-[4%] -bottom-[5%]', delay: '8s' },
+                  { src: '/Dashboardanalyticscus.png', position: 'right-[5%] -bottom-[5%]', delay: '8s' },
                 ].map((preview) => (
                   <div
                     key={preview.src}
