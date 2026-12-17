@@ -705,6 +705,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 ref={el => { tabRefs.current[idx] = el; }}
                 onClick={() => {
                   setSelectedTab(tab.label);
+                  setPage(1);
                   setSelectedProducts([]); // Reset selection when switching tabs
                 }}
                 className={`relative z-10 shrink-0 whitespace-nowrap px-4 py-2 text-[14px] font-medium transition-colors duration-200 focus:outline-none ${
