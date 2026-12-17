@@ -237,14 +237,44 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
     });
   }
 
-  // SKU rows use the same product filters but paginate individual variants.
-  const visibleProductIds = new Set(filteredProducts.map(row => row.productId));
-  const skuProducts = products.filter(product => visibleProductIds.has(product.productId));
-  const skuVariantTypes = Array.from(new Set(skuProducts.flatMap(product =>
-    (product.variantDefinitions ?? []).map(def => def.variantType).filter(Boolean),
-  )));
-  const skuStockColumns = Math.max(1, ...skuProducts.map(product => Math.max(1, product.stockLevels?.length ?? 0)));
-  const skuRows = skuProducts.flatMap(product => (product.variantOptions ?? []).map(variant => ({ product, variant })));
+  // Apply product metadata filters to SKU rows, but evaluate search and stock at variant level.
+  // A product can have in-stock and out-of-stock SKUs simultaneously.
+  const normalizedSkuSearch = search.trim().toLowerCase();
+  const skuProducts = products.filter(product => {
+    if (selectedTab !== 'All' && product.status !== selectedTab) return false;
+    if (selectedCategory !== 'All Types' && product.productType !== selectedCategory) return false;
+    if (selectedItemCategory && String(product.itemCategory ?? '').trim() !== selectedItemCategory) return false;
+    if (selectedSupplier && String(product.supplier ?? '').trim() !== selectedSupplier) return false;
+    const hasOffer = Boolean(
+      product.hasActiveOffer || product.offerBadge || product.originalPrice ||
+      product.offerName || product.discountType || product.promotionDetails
+    );
+    if (selectedOfferFilter === 'with_offers' && !hasOffer) return false;
+    if (selectedOfferFilter === 'without_offers' && hasOffer) return false;
+    return true;
+  });
+  const skuRows = skuProducts.flatMap(product => (product.variantOptions ?? [])
+    .filter(variant => {
+      if (normalizedSkuSearch) {
+        const searchable = [
+          product.name,
+          product.productId,
+          variant.variantName,
+          variant.sku,
+          formatSkuVariants(variant),
+          ...Object.values(variant.attributes ?? {}),
+        ].join(' ').toLowerCase();
+        if (!searchable.includes(normalizedSkuSearch)) return false;
+      }
+      const quantity = Number(variant.stockQuantity ?? 0);
+      const threshold = Number(variant.lowStockThreshold ?? 0);
+      if (selectedStockFilter === 'out' && quantity !== 0) return false;
+      if (selectedStockFilter === 'low' && !(quantity > 0 && threshold > 0 && quantity <= threshold)) return false;
+      if (selectedStockFilter === 'high' && !(quantity > 0 && (threshold <= 0 || quantity > threshold))) return false;
+      return true;
+    })
+    .map(variant => ({ product, variant })));
+  const skuStockColumns = Math.max(1, ...skuRows.map(({ product }) => Math.max(1, product.stockLevels?.length ?? 0)));
   const pagedSkuRows = skuRows.slice((page - 1) * rowsPerPage, page * rowsPerPage);
   const skuPrice = (raw: string, unit: string | null | undefined, levels: NonNullable<Product['stockLevels']>) => {
     const ratio = levels.find(level => level.name === unit)?.piecesPerUnit ?? 1;
