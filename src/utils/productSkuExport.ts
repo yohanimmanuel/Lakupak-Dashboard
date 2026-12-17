@@ -24,12 +24,12 @@ export function skuLevelMoq(variant: Pick<VariantOption, 'moq' | 'moqByStockLeve
 export function exportProductSkus(products: ExportProduct[], filename: string) {
   const maxLevels = Math.max(1, ...products.map(product => Math.max(1, product.stockLevels?.length ?? 0)));
   const stockHeaders = Array.from({ length: maxLevels }, (_, i) =>
-    [i === 0 ? 'Stock Type' : `Stock Type ${i + 1}`, i === 0 ? 'Stock Quantity' : `Stock Quantity ${i + 1}`, `MOQ ${i + 1}`],
+    [`MOQ ${i + 1}`, i === 0 ? 'Stock Type' : `Stock Type ${i + 1}`, i === 0 ? 'Stock Quantity' : `Stock Quantity ${i + 1}`],
   ).flat();
   const headers = ['Product Name', 'Variants', 'SKU', 'Selling Price', 'Purchase Price', ...stockHeaders, 'Low Stock Threshold', 'Status'];
   const rows = products.flatMap(product => (product.variantOptions ?? []).map(variant => {
     const levels = product.stockLevels?.length ? product.stockLevels : [{ name: 'Pieces', piecesPerUnit: 1 }];
-    const quantities = levels.flatMap((level, index) => [level.name, variant.stockQuantity / safeRatio(level), skuLevelMoq(variant, level, index)]);
+    const quantities = levels.flatMap((level, index) => [skuLevelMoq(variant, level, index), level.name, variant.stockQuantity / safeRatio(level)]);
     return [
       product.name,
       formatSkuVariants(variant),
