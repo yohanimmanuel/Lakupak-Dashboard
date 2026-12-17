@@ -1271,7 +1271,17 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                       );
                     })}
                     <td className="px-4 py-3 font-normal">{variant.lowStockThreshold}</td>
-                    <td className="px-4 py-3 font-normal">{variant.stockStatus}</td>
+                    <td className="px-4 py-3 font-normal">
+                      <span className={`inline-block rounded-full px-2 py-1 text-xs font-medium ${
+                        variant.stockStatus === 'Out of Stock'
+                          ? 'bg-red-100 text-red-600'
+                          : variant.stockStatus === 'Low Stock'
+                            ? 'bg-orange-100 text-orange-600'
+                            : 'bg-green-100 text-green-600'
+                      }`}>
+                        {translateStockStatus(variant.stockStatus)}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-normal">
                       <button type="button" onClick={() => router.push(`/products/list/edit/${product.productId}`)} title="Edit SKU" aria-label={`Edit ${variant.sku || product.name}`} className="rounded-md p-2 text-gray-600 hover:bg-blue-50 hover:text-[#0a61d7]"><Edit className="h-4 w-4" /></button>
                     </td>
