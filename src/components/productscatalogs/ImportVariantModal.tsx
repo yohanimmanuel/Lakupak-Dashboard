@@ -72,14 +72,21 @@ export default function ImportVariantModal({
         </button>
         )}
 
-        <div className={`flex-shrink-0 border-b border-gray-200 p-4 ${embedded ? '' : 'pr-14'}`}>
-          <h2 className="text-lg font-semibold text-gray-900">{tCatalog('variants.importStockRatiosTitle')}</h2>
-          <p className="mt-1 text-sm text-gray-600">
-            {tCatalog('variants.importStockRatiosDescription')}
-          </p>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {embedded ? (
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">{tCatalog('variants.importStockRatiosTitle')}</h2>
+              <p className="mt-1 text-sm text-gray-600">{tCatalog('variants.importStockRatiosDescription')}</p>
+            </div>
+        ) : (
+          <>
+            <div className="flex-shrink-0 border-b border-gray-200 p-4 pr-14">
+              <h2 className="text-lg font-semibold text-gray-900">{tCatalog('variants.importStockRatiosTitle')}</h2>
+              <p className="mt-1 text-sm text-gray-600">{tCatalog('variants.importStockRatiosDescription')}</p>
+            </div>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          </>
+        )}
         <StockLevelConversion
           stockLevels={stockLevels}
           ratioDrafts={ratioDrafts}
