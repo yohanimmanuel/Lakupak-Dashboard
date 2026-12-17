@@ -156,6 +156,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [selectedItemCategory, setSelectedItemCategory] = useState("");
   const [selectedOfferFilter, setSelectedOfferFilter] = useState("all");
   const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [alphabeticalSort, setAlphabeticalSort] = useState<"none" | "asc" | "desc">("none");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'sku'>('grid');
@@ -274,6 +275,11 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
       return true;
     })
     .map(variant => ({ product, variant })));
+  if (alphabeticalSort !== "none") {
+    const direction = alphabeticalSort === "asc" ? 1 : -1;
+    filteredProducts = [...filteredProducts].sort((a, b) => direction * String(a.name).localeCompare(String(b.name), undefined, { sensitivity: "base", numeric: true }));
+    skuRows.sort((a, b) => direction * (a.product.name.localeCompare(b.product.name, undefined, { sensitivity: "base", numeric: true }) || formatSkuVariants(a.variant).localeCompare(formatSkuVariants(b.variant), undefined, { sensitivity: "base", numeric: true })));
+  }
   const skuStockColumns = Math.max(1, ...skuRows.map(({ product }) => Math.max(1, product.stockLevels?.length ?? 0)));
   const pagedSkuRows = skuRows.slice((page - 1) * rowsPerPage, page * rowsPerPage);
   const skuPrice = (raw: string, unit: string | null | undefined, levels: NonNullable<Product['stockLevels']>) => {
@@ -986,6 +992,24 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Alphabetical order applies consistently to grid, list, and SKU views. */}
+          <div className="relative w-full @4xl/main:w-auto">
+            <label htmlFor="product-alphabetical-sort" className="sr-only">Alphabetical sort</label>
+            <select
+              id="product-alphabetical-sort"
+              value={alphabeticalSort}
+              onChange={(event) => {
+                setAlphabeticalSort(event.target.value as "none" | "asc" | "desc");
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 @4xl/main:w-auto"
+            >
+              <option value="none">No Sort</option>
+              <option value="asc">Ascending (A–Z)</option>
+              <option value="desc">Descending (Z–A)</option>
+            </select>
           </div>
 
           {/* View Toggle - Desktop Only */}
