@@ -156,6 +156,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [selectedItemCategory, setSelectedItemCategory] = useState("");
   const [selectedOfferFilter, setSelectedOfferFilter] = useState("all");
   const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [alphabeticalSort, setAlphabeticalSort] = useState<"none" | "asc" | "desc">("none");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'sku'>('grid');
@@ -168,6 +169,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showItemCategoryDropdown, setShowItemCategoryDropdown] = useState(false);
   const [showOfferDropdown, setShowOfferDropdown] = useState(false);
+  const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const pickerSeededRef = useRef(false);
@@ -274,6 +276,23 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
       return true;
     })
     .map(variant => ({ product, variant })));
+  if (alphabeticalSort === "none") {
+    const createdTime = (value: string | Date | undefined | null) => {
+      const time = value ? new Date(value).getTime() : 0;
+      return Number.isFinite(time) ? time : 0;
+    };
+    const createdByProductId = new Map(products.map(product => [product.productId, createdTime(product.createdAt)]));
+    filteredProducts = [...filteredProducts].sort((a, b) =>
+      (createdByProductId.get(b.productId) ?? 0) - (createdByProductId.get(a.productId) ?? 0),
+    );
+    skuRows.sort((a, b) =>
+      createdTime(b.product.createdAt) - createdTime(a.product.createdAt),
+    );
+  } else {
+    const direction = alphabeticalSort === "asc" ? 1 : -1;
+    filteredProducts = [...filteredProducts].sort((a, b) => direction * String(a.name).localeCompare(String(b.name), undefined, { sensitivity: "base", numeric: true }));
+    skuRows.sort((a, b) => direction * (a.product.name.localeCompare(b.product.name, undefined, { sensitivity: "base", numeric: true }) || formatSkuVariants(a.variant).localeCompare(formatSkuVariants(b.variant), undefined, { sensitivity: "base", numeric: true })));
+  }
   const skuStockColumns = Math.max(1, ...skuRows.map(({ product }) => Math.max(1, product.stockLevels?.length ?? 0)));
   const pagedSkuRows = skuRows.slice((page - 1) * rowsPerPage, page * rowsPerPage);
   const skuPrice = (raw: string, unit: string | null | undefined, levels: NonNullable<Product['stockLevels']>) => {
@@ -982,6 +1001,55 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     }`}
                   >
                     {translateOfferFilter(filter.value)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Alphabetical sort follows the same custom dropdown design as other filters. */}
+          <div className="relative w-full @4xl/main:w-auto">
+            <button
+              type="button"
+              aria-expanded={showSortDropdown}
+              aria-haspopup="listbox"
+              onClick={() => {
+                setShowSortDropdown(value => !value);
+                setShowStockDropdown(false);
+                setShowFilterDropdown(false);
+                setShowCategoryDropdown(false);
+                setShowItemCategoryDropdown(false);
+                setShowSupplierDropdown(false);
+                setShowOfferDropdown(false);
+              }}
+              className="flex w-full items-center justify-between gap-1 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 @4xl/main:w-auto @4xl/main:justify-start"
+            >
+              <Filter className="h-4 w-4" />
+              {alphabeticalSort === 'asc' ? 'Ascending' : alphabeticalSort === 'desc' ? 'Descending' : 'No Sort'}
+              <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
+            </button>
+            {showSortDropdown && (
+              <div role="listbox" aria-label="Alphabetical sort" className="absolute left-0 z-20 mt-2 w-40 rounded-lg border border-[#e6e6e6] bg-white shadow">
+                {([
+                  { value: 'none', label: 'No Sort' },
+                  { value: 'asc', label: 'Ascending' },
+                  { value: 'desc', label: 'Descending' },
+                ] as const).map(option => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={alphabeticalSort === option.value}
+                    onClick={() => {
+                      setAlphabeticalSort(option.value);
+                      setPage(1);
+                      setShowSortDropdown(false);
+                    }}
+                    className={`w-full px-4 py-2 text-left text-sm first:rounded-t-lg last:rounded-b-lg hover:bg-gray-100 ${
+                      alphabeticalSort === option.value ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'
+                    }`}
+                  >
+                    {option.label}
                   </button>
                 ))}
               </div>
