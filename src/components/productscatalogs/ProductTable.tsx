@@ -13,7 +13,7 @@ import { formatNumberByCurrency } from '@/config/currencyConfig';
 import { getProductTotalStock } from '../../utils/stockUtils';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
-import { formatSkuVariants } from '@/utils/productSkuExport';
+import { formatSkuVariants, skuLevelMoq } from '@/utils/productSkuExport';
 import {
   CATALOG_COMPLETION_OPTIONS,
   getProductCompletion,
@@ -1229,20 +1229,20 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
       })()}
 
       {viewMode === 'sku' && (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="w-full min-w-max text-sm">
-            <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600">
+        <div className="overflow-x-auto hidden md:block rounded-lg bg-white">
+          <table className="w-full min-w-max text-sm text-gray-900">
+            <thead className="bg-gray-100 text-gray-500 whitespace-nowrap text-left text-xs uppercase">
               <tr>
                 <th className="px-4 py-3">Product Name</th>
                 <th className="px-4 py-3">Variants</th>
                 <th className="px-4 py-3">SKU</th>
                 <th className="px-4 py-3">Selling Price</th>
                 <th className="px-4 py-3">Purchase Price</th>
-                <th className="px-4 py-3">MOQ</th>
                 {Array.from({ length: skuStockColumns }, (_, index) => (
                   <React.Fragment key={index}>
-                    <th className="px-4 py-3">{index ? `Stock Type ${index + 1}` : 'Stock Type'}</th>
-                    <th className="px-4 py-3">{index ? `Stock Quantity ${index + 1}` : 'Stock Quantity'}</th>
+                    <th className="px-4 py-3 font-medium">{index ? `Stock Type ${index + 1}` : 'Stock Type'}</th>
+                    <th className="px-4 py-3 font-medium">{index ? `Stock Quantity ${index + 1}` : 'Stock Quantity'}</th>
+                    <th className="px-4 py-3 font-medium">{`MOQ ${index + 1}`}</th>
                   </React.Fragment>
                 ))}
                 <th className="px-4 py-3">Low Stock Threshold</th>
@@ -1254,19 +1254,19 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
               {pagedSkuRows.map(({ product, variant }, index) => {
                 const levels = product.stockLevels?.length ? product.stockLevels : [{ name: 'Pieces', piecesPerUnit: 1 }];
                 return (
-                  <tr key={variant.id ?? `${product.productId}-${variant.sku ?? index}`} className="hover:bg-gray-50">
+                  <tr key={variant.id ?? `${product.productId}-${variant.sku ?? index}`} className="border-b border-gray-100 transition-colors hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">{product.name}</td>
                     <td className="px-4 py-3">{formatSkuVariants(variant)}</td>
                     <td className="px-4 py-3">{variant.sku || '—'}</td>
                     <td className="px-4 py-3">{skuPrice(variant.sellingPrice, product.sellingPriceUnit, levels)}</td>
                     <td className="px-4 py-3">{skuPrice(variant.purchasePrice, product.purchasePriceUnit, levels)}</td>
-                    <td className="px-4 py-3">{variant.moq ?? '—'}</td>
                     {Array.from({ length: skuStockColumns }, (_, levelIndex) => {
                       const level = levels[levelIndex];
                       return (
                         <React.Fragment key={levelIndex}>
                           <td className="px-4 py-3">{level?.name ?? ''}</td>
                           <td className="px-4 py-3">{level ? variant.stockQuantity / (level.piecesPerUnit > 0 ? level.piecesPerUnit : 1) : ''}</td>
+                          <td className="px-4 py-3">{level ? skuLevelMoq(variant, level, levelIndex) : ''}</td>
                         </React.Fragment>
                       );
                     })}
@@ -1278,7 +1278,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                   </tr>
                 );
               })}
-              {pagedSkuRows.length === 0 && <tr><td colSpan={10 + skuStockColumns * 2} className="px-4 py-8 text-center text-gray-500">No SKUs found.</td></tr>}
+              {pagedSkuRows.length === 0 && <tr><td colSpan={9 + skuStockColumns * 3} className="px-4 py-8 text-center text-gray-500">No SKUs found.</td></tr>}
             </tbody>
           </table>
         </div>
