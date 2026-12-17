@@ -2,7 +2,7 @@
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from "react";
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
-import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, MoreHorizontal, Grid3X3, List, EyeClosed, Globe, Zap, EyeOff, Gift, Package, AlertCircle, Loader2 } from "lucide-react";
+import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, MoreHorizontal, Grid3X3, List, Columns4, EyeClosed, Globe, Zap, EyeOff, Gift, Package, AlertCircle, Loader2 } from "lucide-react";
 
 import { useUserStore } from '@/store/userStore';
 import ProductMarketplacePubs from '../productscatalogs/ProductMarketplacePubs';
@@ -157,7 +157,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [selectedSupplier, setSelectedSupplier] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
+  const [viewMode, setViewMode] = useState<'list' | 'grid' | 'sku'>('grid');
   
   // Get dynamic filters based on current products
   const categoryFilters = getTypeFilters(products);
@@ -236,7 +236,21 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
     });
   }
 
-  const totalRows = filteredProducts.length;
+  // SKU rows use the same product filters but paginate individual variants.
+  const visibleProductIds = new Set(filteredProducts.map(row => row.productId));
+  const skuProducts = products.filter(product => visibleProductIds.has(product.productId));
+  const skuVariantTypes = Array.from(new Set(skuProducts.flatMap(product =>
+    (product.variantDefinitions ?? []).map(def => def.variantType).filter(Boolean),
+  )));
+  const skuStockColumns = Math.max(1, ...skuProducts.map(product => Math.max(1, product.stockLevels?.length ?? 0)));
+  const skuRows = skuProducts.flatMap(product => (product.variantOptions ?? []).map(variant => ({ product, variant })));
+  const pagedSkuRows = skuRows.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const skuPrice = (raw: string, unit: string | null | undefined, levels: NonNullable<Product['stockLevels']>) => {
+    const ratio = levels.find(level => level.name === unit)?.piecesPerUnit ?? 1;
+    const value = parsePrice(String(raw ?? ''), userCurrency);
+    return value == null ? '' : formatCurrency(value * ratio, userCurrency);
+  };
+  const totalRows = viewMode === 'sku' ? skuRows.length : filteredProducts.length;
   const totalPages = Math.max(1, Math.ceil(totalRows / rowsPerPage));
   const pagedProducts = filteredProducts.slice((page - 1) * rowsPerPage, page * rowsPerPage);
   const fromRow = totalRows === 0 ? 0 : (page - 1) * rowsPerPage + 1;
@@ -962,6 +976,16 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
             >
               <List className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => { setPage(1); setViewMode('sku'); }}
+              className={`rounded-md p-2 transition-colors ${viewMode === 'sku' ? 'bg-white text-[#0a61d7] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+              title="SKU Table View"
+              aria-label="SKU Table View"
+              aria-pressed={viewMode === 'sku'}
+            >
+              <Columns4 className="h-4 w-4" />
+            </button>
           </div>
 
         </div>
@@ -1202,6 +1226,62 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
         </div>
         );
       })()}
+
+      {viewMode === 'sku' && (
+        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+          <table className="w-full min-w-max text-sm">
+            <thead className="bg-gray-100 text-left text-xs uppercase text-gray-600">
+              <tr>
+                <th className="px-4 py-3">Product Name</th>
+                {skuVariantTypes.map(type => <th key={type} className="px-4 py-3">{type}</th>)}
+                <th className="px-4 py-3">SKU</th>
+                <th className="px-4 py-3">Selling Price</th>
+                <th className="px-4 py-3">Purchase Price</th>
+                <th className="px-4 py-3">MOQ</th>
+                {Array.from({ length: skuStockColumns }, (_, index) => (
+                  <React.Fragment key={index}>
+                    <th className="px-4 py-3">{index ? `Stock Type ${index + 1}` : 'Stock Type'}</th>
+                    <th className="px-4 py-3">{index ? `Stock Quantity ${index + 1}` : 'Stock Quantity'}</th>
+                  </React.Fragment>
+                ))}
+                <th className="px-4 py-3">Low Stock Threshold</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {pagedSkuRows.map(({ product, variant }, index) => {
+                const levels = product.stockLevels?.length ? product.stockLevels : [{ name: 'Pieces', piecesPerUnit: 1 }];
+                return (
+                  <tr key={variant.id ?? `${product.productId}-${variant.sku ?? index}`} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 font-medium">{product.name}</td>
+                    {skuVariantTypes.map(type => <td key={type} className="px-4 py-3">{variant.attributes?.[type] ?? ''}</td>)}
+                    <td className="px-4 py-3">{variant.sku || '—'}</td>
+                    <td className="px-4 py-3">{skuPrice(variant.sellingPrice, product.sellingPriceUnit, levels)}</td>
+                    <td className="px-4 py-3">{skuPrice(variant.purchasePrice, product.purchasePriceUnit, levels)}</td>
+                    <td className="px-4 py-3">{variant.moq ?? '—'}</td>
+                    {Array.from({ length: skuStockColumns }, (_, levelIndex) => {
+                      const level = levels[levelIndex];
+                      return (
+                        <React.Fragment key={levelIndex}>
+                          <td className="px-4 py-3">{level?.name ?? ''}</td>
+                          <td className="px-4 py-3">{level ? variant.stockQuantity / (level.piecesPerUnit > 0 ? level.piecesPerUnit : 1) : ''}</td>
+                        </React.Fragment>
+                      );
+                    })}
+                    <td className="px-4 py-3">{variant.lowStockThreshold}</td>
+                    <td className="px-4 py-3">{variant.stockStatus}</td>
+                    <td className="px-4 py-3">
+                      <button type="button" onClick={() => router.push(`/products/list/edit/${product.productId}`)} title="Edit SKU" aria-label={`Edit ${variant.sku || product.name}`} className="rounded-md p-2 text-gray-600 hover:bg-blue-50 hover:text-[#0a61d7]"><Edit className="h-4 w-4" /></button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {pagedSkuRows.length === 0 && <tr><td colSpan={skuVariantTypes.length + 9 + skuStockColumns * 2} className="px-4 py-8 text-center text-gray-500">No SKUs found.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Products Table - Desktop List View */}
        {viewMode === 'list' && (
