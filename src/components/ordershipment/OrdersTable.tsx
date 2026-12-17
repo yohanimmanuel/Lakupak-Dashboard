@@ -497,6 +497,7 @@ export default function OrdersTable({
                 onClick={() => {
                   if (isBulkUpdating) return;
                   setSelectedStatusTab(tab.label);
+                  setPage(1);
                   setSelectedOrders([]); // Reset selection when switching tabs
                 }}
                 className={`relative z-10 shrink-0 whitespace-nowrap px-4 py-2 text-[14px] font-medium transition-colors duration-200 focus:outline-none ${
@@ -569,7 +570,7 @@ export default function OrdersTable({
                 {paymentTabs.map(opt => (
                   <button
                     key={opt.label}
-                    onClick={() => { setSelectedPaymentTab(opt.label); setShowPaymentDropdown(false); }}
+                    onClick={() => { setSelectedPaymentTab(opt.label); setPage(1); setShowPaymentDropdown(false); }}
                     className={`w-full px-4 py-2 text-left text-sm hover:bg-gray-100 ${selectedPaymentTab === opt.label ? 'font-bold text-[#0a61d7]' : 'text-gray-700'}`}
                   >
                     {translatePaymentTab(opt.label)}
