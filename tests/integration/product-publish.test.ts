@@ -122,20 +122,29 @@ describe('products.publishMarketplaceProduct (integration)', () => {
     expect(row?.status).toBe('Draft');
   });
 
-  it('rejects publish when product has no stock', async () => {
+  it('allows publishing zero-stock products for marketplace visibility', async () => {
     const distributor = await createTestDistributor();
     const productId = 'P-PUBLISH-NO-STOCK';
     await createDraftProductWithoutStock(distributor.id, productId);
 
-    await expect(
-      publishMarketplaceProduct({ userId: distributor.id, productId, action: 'publish' }),
-    ).rejects.toThrow(/stock/i);
+    const result = await publishMarketplaceProduct({
+      userId: distributor.id, productId, action: 'publish',
+    });
+    expect(result.success).toBe(true);
 
     const row = await prisma.product.findFirst({
-      where: { productId },
-      select: { marketplaceStatus: true },
+      where: { productId, userId: distributor.id },
+      select: {
+        marketplaceStatus: true,
+        status: true,
+        variantOptions: { select: { stockQuantity: true, stockStatus: true } },
+      },
     });
-    expect(row?.marketplaceStatus).not.toBe('Published');
+    expect(row?.marketplaceStatus).toBe('Published');
+    expect(row?.status).toBe('Published');
+    expect(row?.variantOptions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ stockQuantity: 0, stockStatus: 'Out of Stock' })]),
+    );
   });
 
   it('creates the published notification only after the product is listed', async () => {

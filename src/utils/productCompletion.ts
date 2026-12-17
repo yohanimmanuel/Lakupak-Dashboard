@@ -55,8 +55,8 @@ export interface CombinationLike {
  * Options for the catalog completion display, shared by the ProductCatalog editor
  * and ProductTable so both report the same percentage and missing fields.
  */
-/** Catalog allows Rp 0 selling/purchase prices; only empty/invalid prices count as incomplete. */
-export const CATALOG_COMPLETION_OPTIONS = { requirePositivePrice: false } as const;
+/** Every variant must have a positive selling price; a zero purchase price is allowed when cost is unknown. */
+export const CATALOG_COMPLETION_OPTIONS = { requirePositiveSellingPrice: true } as const;
 
 /** Parse a variant price from GraphQL numbers or currency-formatted strings. Empty → null. */
 function resolveVariantPrice(
@@ -87,10 +87,11 @@ export function getProductCompletion(
   product?: ProductLike | null,
   combinations?: CombinationLike[] | null,
   currencyCode?: string,
-  options?: { requirePositiveStock?: boolean; requirePositivePrice?: boolean; allowMissingPurchasePrice?: boolean }
+  options?: { requirePositiveStock?: boolean; requirePositivePrice?: boolean; requirePositiveSellingPrice?: boolean; allowMissingPurchasePrice?: boolean }
 ): ProductCompletionInfo {
   const requirePositiveStock = options?.requirePositiveStock ?? false;
   const requirePositivePrice = options?.requirePositivePrice ?? false;
+  const requirePositiveSellingPrice = options?.requirePositiveSellingPrice ?? requirePositivePrice;
   const allowMissingPurchasePrice = options?.allowMissingPurchasePrice ?? false;
 
   const hasName = Boolean(String(product?.name || '').trim());
@@ -117,7 +118,7 @@ export function getProductCompletion(
         const isPurchaseValid = allowMissingPurchasePrice
           ? purchase === null || (Number.isFinite(purchase) && purchase >= 0)
           : requirePositivePrice ? purchase !== null && purchase > 0 : purchase !== null && purchase >= 0;
-        const isSellingValid = requirePositivePrice ? selling > 0 : selling >= 0;
+        const isSellingValid = requirePositiveSellingPrice ? selling > 0 : selling >= 0;
         return isPurchaseValid && isSellingValid;
       });
 
@@ -229,7 +230,7 @@ export function productHasMissingVariants(
  * Checks if a product is eligible for marketplace publishing.
  * Requires:
  * 1. 100% catalog completion across all 8 fields (including all variants priced and configured)
- * 2. Total stock quantity > 0 (as enforced by backend GraphQL mutation)
+ * 2. Valid non-negative variant stock quantities (zero stock is allowed for visibility)
  */
 export function isProductMarketplacePublishable(
   product?: ProductLike | null,
@@ -237,7 +238,7 @@ export function isProductMarketplacePublishable(
 ): boolean {
   if (!product) return false;
   const completion = getProductCompletion(product, undefined, currencyCode, {
-    requirePositiveStock: true,
+    requirePositiveStock: false,
     requirePositivePrice: true,
     allowMissingPurchasePrice: true,
   });

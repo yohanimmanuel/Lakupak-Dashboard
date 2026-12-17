@@ -112,13 +112,12 @@ function assertProductPayload(input: {
   }
   const images = Array.isArray(input.images) ? input.images : [];
   if (images.length === 0) rejectProductInput('At least one product image is required.');
-  let stock = 0;
   for (const option of options) {
     const parsed = Number(option.stockQuantity);
-    if (Number.isFinite(parsed) && parsed < 0) rejectProductInput('Product stock is required.');
-    stock += clampVariantInt(option.stockQuantity, 0);
+    if (option.stockQuantity === null || option.stockQuantity === undefined || !Number.isFinite(parsed) || parsed < 0) {
+      rejectProductInput('Every variant must have a valid non-negative stock quantity.');
+    }
   }
-  if (stock <= 0) rejectProductInput('Product stock is required.');
 }
 
 /** Best-effort extraction of a product business identifier from a resolver result. */
@@ -2317,13 +2316,8 @@ const findMarketplacePublishBlocker = (product: MarketplacePublishCandidate): st
     return 'All product variants must have a selling price greater than zero and a non-negative purchase price';
   }
 
-  const totalStock = variantOptions.reduce((sum, variant) => sum + (variant.stockQuantity || 0), 0);
-  if (totalStock <= 0) {
-    return 'Product must have stock quantity greater than 0';
-  }
-
   const hasVariantStock = variantOptions.every(
-    (variant) => variant.stockQuantity !== undefined && variant.stockQuantity !== null,
+    (variant) => variant.stockQuantity !== undefined && variant.stockQuantity !== null && Number.isFinite(Number(variant.stockQuantity)) && Number(variant.stockQuantity) >= 0,
   );
   if (!hasVariantStock) {
     return 'Product variants must have stock quantity set';

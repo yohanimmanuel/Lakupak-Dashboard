@@ -2,7 +2,7 @@
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from "react";
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
-import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, MoreHorizontal, Grid3X3, List, EyeClosed, Globe, Zap, EyeOff, Gift, Package, AlertCircle, Loader2 } from "lucide-react";
+import { Search, Edit, Filter, Calendar, ChevronDown, ChevronLeft, ChevronRight, Trash, Trash2, MoreHorizontal, Grid3X3, List, Columns4, EyeClosed, Globe, Zap, EyeOff, Gift, Package, AlertCircle, Loader2 } from "lucide-react";
 
 import { useUserStore } from '@/store/userStore';
 import ProductMarketplacePubs from '../productscatalogs/ProductMarketplacePubs';
@@ -13,6 +13,7 @@ import { formatNumberByCurrency } from '@/config/currencyConfig';
 import { getProductTotalStock } from '../../utils/stockUtils';
 import { fetchGraphQL } from '@/lib/graphqlClient';
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
+import { formatSkuVariants, skuLevelMoq } from '@/utils/productSkuExport';
 import {
   CATALOG_COMPLETION_OPTIONS,
   getProductCompletion,
@@ -157,7 +158,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [selectedSupplier, setSelectedSupplier] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
+  const [viewMode, setViewMode] = useState<'list' | 'grid' | 'sku'>('grid');
   
   // Get dynamic filters based on current products
   const categoryFilters = getTypeFilters(products);
@@ -236,7 +237,51 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
     });
   }
 
-  const totalRows = filteredProducts.length;
+  // Apply product metadata filters to SKU rows, but evaluate search and stock at variant level.
+  // A product can have in-stock and out-of-stock SKUs simultaneously.
+  const normalizedSkuSearch = search.trim().toLowerCase();
+  const skuProducts = products.filter(product => {
+    if (selectedTab !== 'All' && product.status !== selectedTab) return false;
+    if (selectedCategory !== 'All Types' && product.productType !== selectedCategory) return false;
+    if (selectedItemCategory && String(product.itemCategory ?? '').trim() !== selectedItemCategory) return false;
+    if (selectedSupplier && String(product.supplier ?? '').trim() !== selectedSupplier) return false;
+    const hasOffer = Boolean(
+      product.hasActiveOffer || product.offerBadge || product.originalPrice ||
+      product.offerName || product.discountType || product.promotionDetails
+    );
+    if (selectedOfferFilter === 'with_offers' && !hasOffer) return false;
+    if (selectedOfferFilter === 'without_offers' && hasOffer) return false;
+    return true;
+  });
+  const skuRows = skuProducts.flatMap(product => (product.variantOptions ?? [])
+    .filter(variant => {
+      if (normalizedSkuSearch) {
+        const searchable = [
+          product.name,
+          product.productId,
+          variant.variantName,
+          variant.sku,
+          formatSkuVariants(variant),
+          ...Object.values(variant.attributes ?? {}),
+        ].join(' ').toLowerCase();
+        if (!searchable.includes(normalizedSkuSearch)) return false;
+      }
+      const quantity = Number(variant.stockQuantity ?? 0);
+      const threshold = Number(variant.lowStockThreshold ?? 0);
+      if (selectedStockFilter === 'out' && quantity !== 0) return false;
+      if (selectedStockFilter === 'low' && !(quantity > 0 && threshold > 0 && quantity <= threshold)) return false;
+      if (selectedStockFilter === 'high' && !(quantity > 0 && (threshold <= 0 || quantity > threshold))) return false;
+      return true;
+    })
+    .map(variant => ({ product, variant })));
+  const skuStockColumns = Math.max(1, ...skuRows.map(({ product }) => Math.max(1, product.stockLevels?.length ?? 0)));
+  const pagedSkuRows = skuRows.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const skuPrice = (raw: string, unit: string | null | undefined, levels: NonNullable<Product['stockLevels']>) => {
+    const ratio = levels.find(level => level.name === unit)?.piecesPerUnit ?? 1;
+    const value = parsePrice(String(raw ?? ''), userCurrency);
+    return value == null ? '' : formatCurrency(value * ratio, userCurrency);
+  };
+  const totalRows = viewMode === 'sku' ? skuRows.length : filteredProducts.length;
   const totalPages = Math.max(1, Math.ceil(totalRows / rowsPerPage));
   const pagedProducts = filteredProducts.slice((page - 1) * rowsPerPage, page * rowsPerPage);
   const fromRow = totalRows === 0 ? 0 : (page - 1) * rowsPerPage + 1;
@@ -733,7 +778,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
             placeholder={tTable('searchPlaceholder')}
             aria-label={tTable('searchPlaceholder')}
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => { setSearch(e.target.value); setPage(1); }}
             className="w-full rounded-lg border border-[#e6e6e6] bg-white py-2 pl-10 pr-4 text-sm text-black focus:outline-none focus:ring-2 focus:ring-[#0a61d7]"
           />
           <Search className="absolute left-3 top-2 h-5 w-5 text-gray-400" />
@@ -764,6 +809,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     key={filter.value}
                     onClick={() => {
                       setSelectedStockFilter(filter.value);
+                      setPage(1);
                       setShowStockDropdown(false);
                     }}
                     className={`w-full text-left px-4 py-2 text-sm first:rounded-t-lg last:rounded-b-lg ${
@@ -802,6 +848,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     key={category}
                     onClick={() => {
                       setSelectedCategory(category);
+                      setPage(1);
                       setShowCategoryDropdown(false);
                     }}
                     className={`w-full text-left px-4 py-2 text-sm first:rounded-t-lg last:rounded-b-lg ${
@@ -840,6 +887,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     key={category || 'all'}
                     onClick={() => {
                       setSelectedItemCategory(category);
+                      setPage(1);
                       setShowItemCategoryDropdown(false);
                       setPage(1);
                     }}
@@ -887,6 +935,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                   {['', ...supplierFilters.filter(name => name.toLocaleLowerCase().includes(supplierSearch.trim().toLocaleLowerCase()))].map(name => (
                     <button type="button" key={name || 'all'} onClick={() => {
                       setSelectedSupplier(name);
+                      setPage(1);
                       setShowSupplierDropdown(false);
                       setSupplierSearch('');
                       setPage(1);
@@ -923,6 +972,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
                     key={filter.value}
                     onClick={() => {
                       setSelectedOfferFilter(filter.value);
+                      setPage(1);
                       setShowOfferDropdown(false);
                     }}
                     className={`w-full text-left px-4 py-2 text-sm first:rounded-t-lg last:rounded-b-lg ${
@@ -941,7 +991,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
           {/* View Toggle - Desktop Only */}
           <div className="hidden items-center gap-1 rounded-lg bg-gray-100 p-1 @4xl/main:ml-auto md:flex">
             <button
-              onClick={() => setViewMode('grid')}
+              onClick={() => { setPage(1); setViewMode('grid'); }}
               className={`rounded-md p-2 transition-colors ${
                 viewMode === 'grid' 
                   ? 'bg-white text-[#0a61d7] shadow-sm' 
@@ -952,7 +1002,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
               <Grid3X3 className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setViewMode('list')}
+              onClick={() => { setPage(1); setViewMode('list'); }}
               className={`rounded-md p-2 transition-colors ${
                 viewMode === 'list' 
                   ? 'bg-white text-[#0a61d7] shadow-sm' 
@@ -961,6 +1011,16 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
               title={tTable('listView')}
             >
               <List className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => { setPage(1); setViewMode('sku'); }}
+              className={`rounded-md p-2 transition-colors ${viewMode === 'sku' ? 'bg-white text-[#0a61d7] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+              title="SKU Table View"
+              aria-label="SKU Table View"
+              aria-pressed={viewMode === 'sku'}
+            >
+              <Columns4 className="h-4 w-4" />
             </button>
           </div>
 
@@ -1202,6 +1262,72 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
         </div>
         );
       })()}
+
+      {viewMode === 'sku' && (
+        <div className="overflow-x-auto hidden md:block rounded-lg bg-white">
+          <table className="w-full min-w-max text-xs text-gray-900">
+            <thead className="bg-gray-100 text-gray-500 whitespace-nowrap text-left text-xs uppercase font-normal">
+              <tr>
+                <th className="px-4 py-3 font-normal">Product Name</th>
+                <th className="px-4 py-3 font-normal">Variants</th>
+                <th className="px-4 py-3 font-normal">SKU</th>
+                <th className="px-4 py-3 font-normal">Selling Price</th>
+                <th className="px-4 py-3 font-normal">Purchase Price</th>
+                {Array.from({ length: skuStockColumns }, (_, index) => (
+                  <React.Fragment key={index}>
+                    <th className="px-4 py-3 font-normal">{`MOQ ${index + 1}`}</th>
+                    <th className="px-4 py-3 font-normal">{index ? `Stock Type ${index + 1}` : 'Stock Type'}</th>
+                    <th className="px-4 py-3 font-normal">{index ? `Stock Quantity ${index + 1}` : 'Stock Quantity'}</th>
+                  </React.Fragment>
+                ))}
+                <th className="px-4 py-3 font-normal">Low Stock Threshold</th>
+                <th className="px-4 py-3 font-normal">Status</th>
+                <th className="px-4 py-3 font-normal">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {pagedSkuRows.map(({ product, variant }, index) => {
+                const levels = product.stockLevels?.length ? product.stockLevels : [{ name: 'Pieces', piecesPerUnit: 1 }];
+                return (
+                  <tr key={variant.id ?? `${product.productId}-${variant.sku ?? index}`} className="border-b border-gray-100 transition-colors hover:bg-gray-50">
+                    <td className="px-4 py-3 font-normal">{product.name}</td>
+                    <td className="px-4 py-3 font-normal">{formatSkuVariants(variant)}</td>
+                    <td className="px-4 py-3 font-normal">{variant.sku || '—'}</td>
+                    <td className="px-4 py-3 font-normal">{skuPrice(variant.sellingPrice, product.sellingPriceUnit, levels)}</td>
+                    <td className="px-4 py-3 font-normal">{skuPrice(variant.purchasePrice, product.purchasePriceUnit, levels)}</td>
+                    {Array.from({ length: skuStockColumns }, (_, levelIndex) => {
+                      const level = levels[levelIndex];
+                      return (
+                        <React.Fragment key={levelIndex}>
+                          <td className="px-4 py-3 font-normal">{level ? skuLevelMoq(variant, level, levelIndex) : ''}</td>
+                          <td className="px-4 py-3 font-normal">{level?.name ?? ''}</td>
+                          <td className="px-4 py-3 font-normal">{level ? variant.stockQuantity / (level.piecesPerUnit > 0 ? level.piecesPerUnit : 1) : ''}</td>
+                        </React.Fragment>
+                      );
+                    })}
+                    <td className="px-4 py-3 font-normal">{variant.lowStockThreshold}</td>
+                    <td className="px-4 py-3 font-normal">
+                      <span className={`inline-block rounded-full px-2 py-1 text-xs font-medium ${
+                        variant.stockStatus === 'Out of Stock'
+                          ? 'bg-red-100 text-red-600'
+                          : variant.stockStatus === 'Low Stock'
+                            ? 'bg-orange-100 text-orange-600'
+                            : 'bg-green-100 text-green-600'
+                      }`}>
+                        {translateStockStatus(variant.stockStatus)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-normal">
+                      <button type="button" onClick={() => router.push(`/products/list/edit/${product.productId}`)} title="Edit SKU" aria-label={`Edit ${variant.sku || product.name}`} className="rounded-md p-2 text-gray-600 hover:bg-blue-50 hover:text-[#0a61d7]"><Edit className="h-4 w-4" /></button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {pagedSkuRows.length === 0 && <tr><td colSpan={9 + skuStockColumns * 3} className="px-4 py-8 text-center text-gray-500">No SKUs found.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Products Table - Desktop List View */}
        {viewMode === 'list' && (

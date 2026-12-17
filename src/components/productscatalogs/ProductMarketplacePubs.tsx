@@ -9,7 +9,6 @@ import {
   Zap,
   AlertTriangle,
   CheckCircle2,
-  XCircle,
   Building2,
   Lock,
   Undo2,
@@ -165,6 +164,9 @@ export default function ProductMarketplacePubs({
 
   const canPublishCount = completeProducts.length;
   const blockedCount = incompleteProducts.length;
+  const singleProductBlocked = !isBulkPublish && Boolean(isProductComplete && !isProductComplete(product.productId));
+  const blockedProducts = isBulkPublish ? incompleteProducts : singleProductBlocked ? [product] : [];
+  const warningCount = blockedProducts.length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -192,8 +194,8 @@ export default function ProductMarketplacePubs({
 
         {/* Mobile App Preview */}
         <div className="overflow-y-auto max-h-[calc(90vh-150px)]">
-          {/* Smart Bulk Publish Information */}
-          {isBulkPublish && (
+          {/* Publication readiness notice for bulk and single-product previews. */}
+          {(isBulkPublish || singleProductBlocked) && (
             <div className="mx-4 mb-4 mt-2 space-y-3">
               {/* Publishable Products */}
               {canPublishCount > 0 && (
@@ -226,7 +228,7 @@ export default function ProductMarketplacePubs({
               )}
               
               {/* Incomplete Products */}
-              {blockedCount > 0 && (
+              {warningCount > 0 && (
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
                   <div className="flex items-start gap-2">
                     <div className="w-5 h-5 bg-amber-100 rounded-full flex items-center justify-center mt-0.5">
@@ -234,20 +236,20 @@ export default function ProductMarketplacePubs({
                     </div>
                     <div className="flex-1">
                       <p className="text-sm text-amber-800 font-medium">
-                        {blockedCount === 1
-                          ? tMarketplace('cannotPublish', { count: blockedCount })
+                        {warningCount === 1
+                          ? tMarketplace('cannotPublish', { count: warningCount })
                           : tMarketplace('cannotPublishPlural', { count: blockedCount })}
                       </p>
                       <p className="text-xs text-amber-700 mt-1">
                         {tMarketplace('cannotPublishBody')}
                       </p>
-                      {blockedCount <= 3 && (
+                      {warningCount <= 3 && (
                         <div className="mt-2 space-y-1">
-                          {incompleteProducts.map(product => {
+                          {blockedProducts.map(product => {
                             const originalProduct = allProducts.find(p => p.productId === product.productId);
                             const completion = originalProduct
                               ? getProductCompletion(originalProduct, undefined, userCurrency, {
-                                  requirePositiveStock: true,
+                                  requirePositiveStock: false,
                                   requirePositivePrice: true,
                                   allowMissingPurchasePrice: true,
                                 })
@@ -269,9 +271,9 @@ export default function ProductMarketplacePubs({
                           })}
                         </div>
                       )}
-                      {blockedCount > 3 && (
+                      {warningCount > 3 && (
                         <div className="mt-2 text-xs text-amber-600">
-                          {tMarketplace('andMoreIncomplete', { count: blockedCount - 3 })}
+                          {tMarketplace('andMoreIncomplete', { count: warningCount - 3 })}
                         </div>
                       )}
                     </div>
@@ -279,22 +281,6 @@ export default function ProductMarketplacePubs({
                 </div>
               )}
               
-              {/* No Complete Products Warning */}
-              {canPublishCount === 0 && blockedCount > 0 && (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                  <div className="flex items-start gap-2">
-                    <div className="w-5 h-5 bg-red-100 rounded-full flex items-center justify-center mt-0.5">
-                      <XCircle className="w-3.5 h-3.5 text-red-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-red-800 font-medium">{tMarketplace('noProductsReady')}</p>
-                      <p className="text-xs text-red-700 mt-1">
-                        {tMarketplace('noProductsReadyBody')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           )}
           
