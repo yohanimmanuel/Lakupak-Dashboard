@@ -89,6 +89,7 @@ export default function ProductsListPage() {
             sellingPrice
             originalSellingPrice
             moq
+            moqByStockLevel
             segmentPrices
             stockQuantity
             lowStockThreshold
