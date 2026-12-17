@@ -966,6 +966,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         sellingPrice: String(Number(combo.sellingPrice || 0) / getPriceAnchorPieces(formData.stockLevels, formData.sellingPriceUnit)),
         purchasePrice: String(Number(combo.purchasePrice || 0) / getPriceAnchorPieces(formData.stockLevels, formData.purchasePriceUnit)),
         moq: combo.moq,
+        moqByStockLevel: combo.moqByStockLevel,
         stockQuantity: combo.stockQuantity,
         lowStockThreshold: combo.lowStockThreshold,
         stockStatus: combo.stockStatus,
