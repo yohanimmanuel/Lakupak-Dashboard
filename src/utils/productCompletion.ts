@@ -230,7 +230,7 @@ export function productHasMissingVariants(
  * Checks if a product is eligible for marketplace publishing.
  * Requires:
  * 1. 100% catalog completion across all 8 fields (including all variants priced and configured)
- * 2. Total stock quantity > 0 (as enforced by backend GraphQL mutation)
+ * 2. Valid non-negative variant stock quantities (zero stock is allowed for visibility)
  */
 export function isProductMarketplacePublishable(
   product?: ProductLike | null,
@@ -238,7 +238,7 @@ export function isProductMarketplacePublishable(
 ): boolean {
   if (!product) return false;
   const completion = getProductCompletion(product, undefined, currencyCode, {
-    requirePositiveStock: true,
+    requirePositiveStock: false,
     requirePositivePrice: true,
     allowMissingPurchasePrice: true,
   });
