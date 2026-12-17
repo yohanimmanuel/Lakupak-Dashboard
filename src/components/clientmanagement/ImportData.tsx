@@ -418,7 +418,7 @@ export default function ImportData({ open, onCloseAction, onImportAction, type =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl h-[80vh] max-h-[90vh] flex flex-col overflow-hidden relative">
+      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative">
         <button
           className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100 disabled:opacity-50"
           onClick={handleClose}
