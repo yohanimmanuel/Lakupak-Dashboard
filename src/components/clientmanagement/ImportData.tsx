@@ -418,7 +418,7 @@ export default function ImportData({ open, onCloseAction, onImportAction, type =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden relative">
+      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl max-h-[80vh] flex flex-col overflow-hidden relative">
         <button
           className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100 disabled:opacity-50"
           onClick={handleClose}
@@ -486,7 +486,7 @@ export default function ImportData({ open, onCloseAction, onImportAction, type =
                 </tbody>
               </table>
             </div>
-            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-5 -mb-4">
+            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-4 -mb-4">
               <button type="button" className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" onClick={() => { setStep(0); setRows([]); setFilename(''); setFileHeaders([]); setMapping({}); }}>{tImport('back')}</button>
               <button
                 type="button"
@@ -613,7 +613,7 @@ export default function ImportData({ open, onCloseAction, onImportAction, type =
                 <AlertTriangle className="w-4 h-4" /> {error}
               </div>
             ) : null}
-            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-5 -mb-4">
+            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-4 -mb-4">
               <button
                 type="button"
                 className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200 disabled:opacity-50"
