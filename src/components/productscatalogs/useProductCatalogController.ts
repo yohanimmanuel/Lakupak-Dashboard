@@ -1058,7 +1058,20 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     };
     const sourceCombinations = combinationsRef.current.length > 0 ? combinationsRef.current : combinations;
     const buildingFromImport = productVariantLevels.length > 0 && !hasValidVariants(variants);
-    const seedVariants = buildingFromImport ? buildVariantsFromImport(productVariantLevels, rowsWithCanonicalPieceStock) : variants;
+    // Replace placeholder editor labels with the corresponding imported variant header.
+    const renamedVariants = variants.map((variant, index) => {
+      const mappedLevel = productVariantLevels[index];
+      if (!mappedLevel) return variant;
+      const currentName = String(variant.variantType ?? '').trim();
+      if (currentName && !/^Var\\s+\\d+$/i.test(currentName)) return variant;
+      const importedName = String(mappedLevel.typeName ?? '').trim();
+      return importedName && !/^Var\\s+\\d+$/i.test(importedName)
+        ? { ...variant, variantType: importedName }
+        : variant;
+    });
+    const seedVariants = buildingFromImport
+      ? buildVariantsFromImport(productVariantLevels, rowsWithCanonicalPieceStock)
+      : renamedVariants;
     if (buildingFromImport && seedVariants.length === 0) {
       return { updated: 0, skipped: rowsWithCanonicalPieceStock.length };
     }
