@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
+import { exportProductSkus } from '@/utils/productSkuExport';
 import type { VariationImportPayload, VariationImportResult, VariationImportRow } from '@/components/productscatalogs/VariationListImport';
 import { useRouter } from 'next/navigation';
 import { useUserStore } from '@/store/userStore';
@@ -945,41 +946,31 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     };
   };
   const handleExportVariationList = () => {
-    const headers = [
-      ...variationImportColumns.map((col) => col.label),
-      'SKU',
-      'Selling Price',
-      'Purchase Price',
-      'MOQ',
-      'Stock Quantity',
-      'Low Stock Threshold',
-      'Status',
-    ];
-    const dataRows = combinations.map((combo) => [
-      ...variants.map((variant) => String(combo[`variant_${variant.id}`] ?? '')),
-      combo.sku,
-      combo.sellingPrice,
-      combo.purchasePrice,
-      combo.moq ?? '',
-      combo.stockQuantity,
-      combo.lowStockThreshold,
-      combo.stockStatus,
-    ]);
-    const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
-    // Keep the standard headers so the import mapper can recognize them, while
-    // documenting the configured unit in the Excel header comments.
-    const sellingPriceHeader = XLSX.utils.encode_cell({ r: 0, c: variationImportColumns.length + 1 });
-    const purchasePriceHeader = XLSX.utils.encode_cell({ r: 0, c: variationImportColumns.length + 2 });
-    if (ws[sellingPriceHeader]) {
-      ws[sellingPriceHeader].c = [{ a: 'Lakupak', t: `Each Selling Price value is per ${formData.sellingPriceUnit || 'Pieces'}.` }];
-    }
-    if (ws[purchasePriceHeader]) {
-      ws[purchasePriceHeader].c = [{ a: 'Lakupak', t: `Each Purchase Price value is per ${formData.purchasePriceUnit || 'Pieces'}.` }];
-    }
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Variations');
-    const safeName = (formData.name || formData.productId || 'product').replace(/[^\w\-]+/g, '_').slice(0, 40);
-    XLSX.writeFile(wb, `variation-list-${safeName}.xlsx`);
+    exportProductSkus([{
+      name: formData.name,
+      productId: formData.productId,
+      stockLevels: formData.stockLevels,
+      sellingPriceUnit: formData.sellingPriceUnit,
+      purchasePriceUnit: formData.purchasePriceUnit,
+      variantDefinitions: variants.map((variant, index) => ({
+        variantType: variant.variantType,
+        options: variant.options.map(option => option.name),
+        position: index + 1,
+      })),
+      variantOptions: combinations.map(combo => ({
+        variantName: combo.variantName,
+        attributes: Object.fromEntries(variants.map(variant => [
+          variant.variantType, String(combo[`variant_${variant.id}`] ?? ''),
+        ])),
+        sku: combo.sku,
+        sellingPrice: String(combo.sellingPrice ?? ''),
+        purchasePrice: String(combo.purchasePrice ?? ''),
+        moq: combo.moq,
+        stockQuantity: combo.stockQuantity,
+        lowStockThreshold: combo.lowStockThreshold,
+        stockStatus: combo.stockStatus,
+      })),
+    }], `variation-list-${(formData.name || formData.productId || 'product').replace(/[^\\w-]+/g, '_').slice(0, 40)}.xlsx`);
   };
   const handleVariationImport = async (
     payload: VariationImportPayload,
