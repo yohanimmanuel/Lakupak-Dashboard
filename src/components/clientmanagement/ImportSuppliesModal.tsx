@@ -475,12 +475,12 @@ export default function ImportSuppliesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-2xl border border-[#e6e6e6] p-4 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden relative">
+      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative">
         <button type="button" className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100" onClick={handleClose}><X className="w-5 h-5 text-black" /></button>
         <h2 className="shrink-0 text-xl font-bold text-black mb-4 border-b border-[#e6e6e6] pb-2 flex items-center gap-2">
           <FileText className="w-5 h-5 text-[#0a61d7]" /> {tImport('titleSupplies')}
         </h2>
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className={`flex-1 min-h-0 overflow-y-auto px-4 py-4 ${step === 0 ? "" : "pb-24"}`}>
         {step === 0 && (
           <ImportStartPanel
             title={tImport('supplierGuideTitle')}
@@ -585,7 +585,7 @@ export default function ImportSuppliesModal({
                 </tbody>
               </table>
             </div>
-            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-2 bg-white text-sm border-t border-gray-200 pt-4">
+            <div className="absolute bottom-0 left-0 right-0 z-20 flex justify-end gap-2 bg-white text-sm border-t border-gray-200 px-4 py-4">
               <button type="button" className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" onClick={() => { setStep(0); setRows([]); setFilename(''); setFileHeaders([]); setMapping({}); setValidationErrors([]); setSelectedRowIndices(new Set()); }}>{tImport('back')}</button>
               <button type="button" className="px-4 py-2 rounded-lg bg-[#0a61d7] text-white font-semibold hover:bg-[#084ba6] flex items-center gap-2" onClick={handleContinueToPreview} disabled={Object.keys(mapping).filter(k => mapping[k]).length === 0}>{tImport('preview')}</button>
             </div>
@@ -708,7 +708,7 @@ export default function ImportSuppliesModal({
                 <AlertTriangle className="w-4 h-4" /> {error}
               </div>
             ) : null}
-            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 pt-4">
+            <div className="absolute bottom-0 left-0 right-0 z-20 flex justify-end gap-2 bg-white text-sm border-t border-gray-200 px-4 py-4">
               <button type="button" className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200" onClick={() => { setStep(1); setValidationErrors([]); setSelectedRowIndices(new Set()); setError(''); }}>{tImport('back')}</button>
               <button
                 type="button"
