@@ -620,9 +620,9 @@ export default function VariationListImport({
           </h2>
         </div>
 
-        <div className={`flex flex-1 min-h-0 flex-col overflow-hidden ${step === 2 ? '' : 'px-4 py-4'}`}>
+        <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
         {step === 0 && (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
           <ImportStartPanel
             title="Product variant and stock import"
             overview="Import the variant combinations and SKU-level data for the product currently open in Product Catalog. Each row represents one combination of the configured variant types."
@@ -661,7 +661,7 @@ export default function VariationListImport({
           </div>
         )}
         {step === 1 && (
-          <div className="flex flex-1 min-h-0 flex-col gap-3">
+          <div className="flex flex-1 min-h-0 flex-col gap-3 px-4 py-4">
             {error ? <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">{error}</div> : null}
             {notice}
             <div className="font-semibold text-black">{t('mapColumnsOptional')}</div>
@@ -791,7 +791,7 @@ export default function VariationListImport({
         )}
 
         {step === 2 && renderStockStepAction ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4">
             {renderStockStepAction({
               onBack: () => setStep(1),
               onContinue: () => setStep(previewStep),
