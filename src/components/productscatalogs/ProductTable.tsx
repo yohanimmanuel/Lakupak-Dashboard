@@ -275,7 +275,19 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
       return true;
     })
     .map(variant => ({ product, variant })));
-  if (alphabeticalSort !== "none") {
+  if (alphabeticalSort === "none") {
+    const createdTime = (value: string | Date | undefined | null) => {
+      const time = value ? new Date(value).getTime() : 0;
+      return Number.isFinite(time) ? time : 0;
+    };
+    const createdByProductId = new Map(products.map(product => [product.productId, createdTime(product.createdAt)]));
+    filteredProducts = [...filteredProducts].sort((a, b) =>
+      (createdByProductId.get(b.productId) ?? 0) - (createdByProductId.get(a.productId) ?? 0),
+    );
+    skuRows.sort((a, b) =>
+      createdTime(b.product.createdAt) - createdTime(a.product.createdAt),
+    );
+  } else {
     const direction = alphabeticalSort === "asc" ? 1 : -1;
     filteredProducts = [...filteredProducts].sort((a, b) => direction * String(a.name).localeCompare(String(b.name), undefined, { sensitivity: "base", numeric: true }));
     skuRows.sort((a, b) => direction * (a.product.name.localeCompare(b.product.name, undefined, { sensitivity: "base", numeric: true }) || formatSkuVariants(a.variant).localeCompare(formatSkuVariants(b.variant), undefined, { sensitivity: "base", numeric: true })));
