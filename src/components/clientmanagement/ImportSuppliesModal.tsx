@@ -475,7 +475,7 @@ export default function ImportSuppliesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl h-[80vh] max-h-[90vh] flex flex-col overflow-hidden relative">
+      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl h-[90vh] max-h-[90vh] flex flex-col overflow-hidden relative">
         <button type="button" className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100" onClick={handleClose}><X className="w-5 h-5 text-black" /></button>
         <h2 className="shrink-0 text-xl font-bold text-black mb-4 border-b border-[#e6e6e6] pb-2 flex items-center gap-2">
           <FileText className="w-5 h-5 text-[#0a61d7]" /> {tImport('titleSupplies')}
