@@ -1214,15 +1214,13 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     const variantValidation =
       combinations.length > 0 &&
       combinations.every((combo) => isCompleteCombination(combo, userCurrency));
-    // Publishing needs stock on hand, matching isProductMarketplacePublishable and the
-    // publishMarketplaceProduct mutation, which both reject a zero product-level total.
-    const totalStock = combinations.reduce((sum, combo) => sum + combo.stockQuantity, 0);
+    // Zero stock is valid for publishing; marketplace purchasing remains stock-gated.
     const stockValidation =
       combinations.every(
         (combo) =>
           isFiniteNonNegativeNumber(combo.stockQuantity) &&
           isFiniteNonNegativeNumber(combo.lowStockThreshold),
-      ) && totalStock > 0;
+      );
     const missingFields = requiredFields.filter((field) => {
       if (field.field === 'images') {
         return !field.value || (Array.isArray(field.value) && field.value.length === 0);
@@ -1311,13 +1309,12 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
       errors.variants = tCatalog('validation.variantsRequired');
     }
     if (!formData.images?.length) errors.images = tCatalog('validation.imageRequired');
-    const totalStock = variationMatrix.reduce((sum, combo) => sum + combo.stockQuantity, 0);
     const stockReady =
       variationMatrix.every(
         (combo) =>
           isFiniteNonNegativeNumber(combo.stockQuantity) &&
           isFiniteNonNegativeNumber(combo.lowStockThreshold),
-      ) && totalStock > 0;
+      );
     if (!stockReady) errors.stock = tCatalog('validation.stockRequired');
     return errors;
   };
