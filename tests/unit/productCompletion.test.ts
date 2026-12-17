@@ -28,9 +28,9 @@ describe('productCompletion', () => {
       expect(isProductMarketplacePublishable(productWithPrice(null, '2000', 10), 'IDR')).toBe(true);
     });
 
-    it('blocks zero selling price or zero total stock', () => {
+    it('blocks zero selling price but allows zero total stock', () => {
       expect(isProductMarketplacePublishable(productWithPrice('0', '0', 10), 'IDR')).toBe(false);
-      expect(isProductMarketplacePublishable(productWithPrice('0', '2000', 0), 'IDR')).toBe(false);
+      expect(isProductMarketplacePublishable(productWithPrice('0', '2000', 0), 'IDR')).toBe(true);
     });
 
     it('blocks negative purchase costs', () => {
@@ -140,7 +140,7 @@ describe('productCompletion', () => {
       expect(isProductMarketplacePublishable(productWithNullStockOnOneVariant, 'IDR')).toBe(false);
     });
 
-    it('allows 0 stock in draft catalog path but rejects in marketplace publishable path', () => {
+    it('allows zero stock for catalog completion and marketplace publishing', () => {
       const zeroStockProduct: ProductLike = {
         ...baseProduct,
         variantOptions: [
@@ -162,7 +162,7 @@ describe('productCompletion', () => {
         requirePositiveStock: true,
       });
       expect(marketplaceCompletion.fields.find((f) => f.key === 'stock')?.isComplete).toBe(false);
-      expect(isProductMarketplacePublishable(zeroStockProduct, 'IDR')).toBe(false);
+      expect(isProductMarketplacePublishable(zeroStockProduct, 'IDR')).toBe(true);
     });
 
     it('ignores inactive variants when checking variant completeness', () => {
