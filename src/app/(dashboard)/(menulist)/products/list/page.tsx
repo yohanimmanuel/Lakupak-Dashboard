@@ -470,11 +470,11 @@ export default function ProductsListPage() {
       <div>
         {isExportModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsExportModalOpen(false); }}>
-            <div role="dialog" aria-modal="true" aria-labelledby="products-export-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-              <div className="mb-4 flex items-center justify-between"><h2 id="products-export-title" className="text-lg font-semibold">Export Data</h2><button type="button" aria-label="Close export dialog" onClick={() => setIsExportModalOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div role="dialog" aria-modal="true" aria-labelledby="products-export-title" className="relative w-full max-w-md rounded-2xl border border-[#e6e6e6] bg-white p-4 text-black shadow-xl">
+              <div className="mb-4 flex items-center justify-between border-b border-gray-200 pb-2"><h2 id="products-export-title" className="text-xl font-bold text-black">Export Data</h2><button type="button" aria-label="Close export dialog" className="rounded-full p-2 text-black hover:bg-gray-100" onClick={() => setIsExportModalOpen(false)}><X className="h-5 w-5 text-black" /></button></div>
               <div className="space-y-3">
-                <button type="button" className="w-full rounded-lg border p-4 text-left hover:bg-gray-50" onClick={() => { setIsExportModalOpen(false); handleExport(); }}><span className="block font-semibold">Export Product</span><span className="text-sm text-gray-500">Export product-level data.</span></button>
-                <button type="button" className="w-full rounded-lg border p-4 text-left hover:bg-gray-50" onClick={() => { setIsExportModalOpen(false); exportProductSkus(products, `products_sku_export_${new Date().toISOString().slice(0, 10)}.xlsx`); }}><span className="block font-semibold">Export SKU</span><span className="text-sm text-gray-500">Export variants with stock quantities by unit.</span></button>
+                <button type="button" className="w-full rounded-lg border border-[#e6e6e6] bg-white p-4 text-left text-black transition-colors hover:bg-gray-50" onClick={() => { setIsExportModalOpen(false); handleExport(); }}><span className="block font-semibold text-black">Export Product</span><span className="text-sm text-gray-500">Export product-level data.</span></button>
+                <button type="button" className="w-full rounded-lg border border-[#e6e6e6] bg-white p-4 text-left text-black transition-colors hover:bg-gray-50" onClick={() => { setIsExportModalOpen(false); exportProductSkus(products, `products_sku_export_${new Date().toISOString().slice(0, 10)}.xlsx`); }}><span className="block font-semibold text-black">Export SKU</span><span className="text-sm text-gray-500">Export variants with stock quantities by unit.</span></button>
               </div>
             </div>
           </div>
