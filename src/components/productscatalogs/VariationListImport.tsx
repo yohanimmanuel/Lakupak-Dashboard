@@ -566,7 +566,9 @@ export default function VariationListImport({
       .filter((col) => Boolean(mapping[col.id]?.trim()))
       .map((col) => ({
         columnId: col.id,
-        typeName: isExtraImportColumn(col.id) ? mapping[col.id].trim() : col.label,
+        typeName: (isExtraImportColumn(col.id) || /^Var\s+\d+$/i.test(col.label.trim()))
+          ? mapping[col.id].trim()
+          : col.label,
       }));
     setImporting(true);
     setError('');
