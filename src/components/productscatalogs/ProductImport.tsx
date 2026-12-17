@@ -264,7 +264,7 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-5xl relative max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#e6e6e6] w-full max-w-6xl relative max-h-[90vh] flex flex-col overflow-hidden">
         <button
           className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100"
           onClick={() => {
@@ -353,7 +353,7 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
                 </tbody>
               </table>
             </div>
-            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-5 -mb-4">
+            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-4 -mb-4">
               <button
                 type="button"
                 className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200"
@@ -497,7 +497,7 @@ export default function ProductImport({ open, onCloseAction, onImportAction }: P
                 <AlertTriangle className="w-4 h-4" /> {error}
               </div>
             )}
-            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-5 -mb-4">
+            <div className="sticky bottom-0 z-20 flex justify-end gap-2 mt-4 bg-white text-sm border-t border-gray-200 px-4 py-4 -mx-4 -mb-4">
               <button
                 type="button"
                 className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200"
