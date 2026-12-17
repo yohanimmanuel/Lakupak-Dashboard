@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import ProductCards from "@/components/productscatalogs/ProductCards";
 import ProductTable from "@/components/productscatalogs/ProductTable";
 import ProductImport from "@/components/productscatalogs/ProductImport";
-import { Upload, Download, Check, LayoutGrid, RefreshCw } from "lucide-react";
+import { Upload, Download, Check, LayoutGrid, RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUserStore } from "@/store/userStore";
 import * as XLSX from 'xlsx';
@@ -16,6 +16,7 @@ import { fetchGraphQL } from "@/lib/graphqlClient";
 import { useProductUpdateSocket } from '@/hooks/useProductUpdateSocket';
 import { usePendingDashboardTourStart } from '@/hooks/usePendingDashboardTourStart';
 import { useProductsTranslations } from '@/hooks/useProductsTranslations';
+import { exportProductSkus } from '@/utils/productSkuExport';
 
 function downloadXLSX(wb: XLSX.WorkBook, filename: string) {
   const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -37,6 +38,7 @@ export default function ProductsListPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   
   // Enhanced state management for overlay animations
   const [showOverlay, setShowOverlay] = useState(false);
@@ -93,9 +95,13 @@ export default function ProductsListPage() {
             stockStatus
             isDefault
             isActive
+            sku
             attributes
           }
           variantDefinitions
+          stockLevels
+          sellingPriceUnit
+          purchasePriceUnit
           createdAt
           updatedAt
           userId
@@ -415,7 +421,7 @@ export default function ProductsListPage() {
             {tList('openHeatmap')}
           </button>
           <button
-            onClick={() => handleExport()}
+            onClick={() => setIsExportModalOpen(true)}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-gray-50 @4xl/main:w-auto"
           >
             <Download className="h-4 w-4" />
@@ -462,6 +468,17 @@ export default function ProductsListPage() {
 
       {/* Action Buttons and Table */}
       <div>
+        {isExportModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsExportModalOpen(false); }}>
+            <div role="dialog" aria-modal="true" aria-labelledby="products-export-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+              <div className="mb-4 flex items-center justify-between"><h2 id="products-export-title" className="text-lg font-semibold">Export Data</h2><button type="button" aria-label="Close export dialog" onClick={() => setIsExportModalOpen(false)}><X className="h-5 w-5" /></button></div>
+              <div className="space-y-3">
+                <button type="button" className="w-full rounded-lg border p-4 text-left hover:bg-gray-50" onClick={() => { setIsExportModalOpen(false); handleExport(); }}><span className="block font-semibold">Export Product</span><span className="text-sm text-gray-500">Export product-level data.</span></button>
+                <button type="button" className="w-full rounded-lg border p-4 text-left hover:bg-gray-50" onClick={() => { setIsExportModalOpen(false); exportProductSkus(products, `products_sku_export_${new Date().toISOString().slice(0, 10)}.xlsx`); }}><span className="block font-semibold">Export SKU</span><span className="text-sm text-gray-500">Export variants with stock quantities by unit.</span></button>
+              </div>
+            </div>
+          </div>
+        )}
         <ProductImport 
           open={isImportModalOpen}
           onCloseAction={() => setIsImportModalOpen(false)}
