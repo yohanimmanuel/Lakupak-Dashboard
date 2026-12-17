@@ -169,6 +169,7 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showItemCategoryDropdown, setShowItemCategoryDropdown] = useState(false);
   const [showOfferDropdown, setShowOfferDropdown] = useState(false);
+  const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const pickerSeededRef = useRef(false);
@@ -1006,22 +1007,53 @@ export default function ProductTable({ products = [], setProductsAction, onSelec
             )}
           </div>
 
-          {/* Alphabetical order applies consistently to grid, list, and SKU views. */}
+          {/* Alphabetical sort follows the same custom dropdown design as other filters. */}
           <div className="relative w-full @4xl/main:w-auto">
-            <label htmlFor="product-alphabetical-sort" className="sr-only">Alphabetical sort</label>
-            <select
-              id="product-alphabetical-sort"
-              value={alphabeticalSort}
-              onChange={(event) => {
-                setAlphabeticalSort(event.target.value as "none" | "asc" | "desc");
-                setPage(1);
+            <button
+              type="button"
+              aria-expanded={showSortDropdown}
+              aria-haspopup="listbox"
+              onClick={() => {
+                setShowSortDropdown(value => !value);
+                setShowStockDropdown(false);
+                setShowFilterDropdown(false);
+                setShowCategoryDropdown(false);
+                setShowItemCategoryDropdown(false);
+                setShowSupplierDropdown(false);
+                setShowOfferDropdown(false);
               }}
-              className="w-full rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 @4xl/main:w-auto"
+              className="flex w-full items-center justify-between gap-1 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 @4xl/main:w-auto @4xl/main:justify-start"
             >
-              <option value="none">No Sort</option>
-              <option value="asc">Ascending (A–Z)</option>
-              <option value="desc">Descending (Z–A)</option>
-            </select>
+              <Filter className="h-4 w-4" />
+              {alphabeticalSort === 'asc' ? 'Ascending' : alphabeticalSort === 'desc' ? 'Descending' : 'No Sort'}
+              <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
+            </button>
+            {showSortDropdown && (
+              <div role="listbox" aria-label="Alphabetical sort" className="absolute left-0 z-20 mt-2 w-40 rounded-lg border border-[#e6e6e6] bg-white shadow">
+                {([
+                  { value: 'none', label: 'No Sort' },
+                  { value: 'asc', label: 'Ascending' },
+                  { value: 'desc', label: 'Descending' },
+                ] as const).map(option => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={alphabeticalSort === option.value}
+                    onClick={() => {
+                      setAlphabeticalSort(option.value);
+                      setPage(1);
+                      setShowSortDropdown(false);
+                    }}
+                    className={`w-full px-4 py-2 text-left text-sm first:rounded-t-lg last:rounded-b-lg hover:bg-gray-100 ${
+                      alphabeticalSort === option.value ? 'font-semibold text-[#0a61d7]' : 'text-gray-700'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* View Toggle - Desktop Only */}
