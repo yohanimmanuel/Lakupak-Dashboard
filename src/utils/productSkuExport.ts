@@ -5,9 +5,9 @@ type ExportVariant = Pick<VariantOption, 'attributes' | 'variantName' | 'sku' | 
 type ExportProduct = Pick<Product, 'name' | 'productId' | 'variantDefinitions' | 'stockLevels' | 'sellingPriceUnit' | 'purchasePriceUnit'> & { variantOptions?: ExportVariant[] };
 
 const safeRatio = (level: StockLevel) => Number(level.piecesPerUnit) > 0 ? Number(level.piecesPerUnit) : 1;
-const priceNumber = (value: string | number | undefined) => {
+const priceNumber = (value: string | number | undefined, multiplier = 1) => {
   const n = Number(value);
-  return Number.isFinite(n) ? n : '';
+  return Number.isFinite(n) ? n * multiplier : '';
 };
 
 export function exportProductSkus(products: ExportProduct[], filename: string) {
@@ -26,8 +26,8 @@ export function exportProductSkus(products: ExportProduct[], filename: string) {
       product.name,
       ...variantTypes.map(type => variant.attributes?.[type] ?? (variantTypes.length === 1 ? variant.variantName : '')),
       variant.sku ?? '',
-      priceNumber(variant.sellingPrice),
-      priceNumber(variant.purchasePrice),
+      priceNumber(variant.sellingPrice, product.sellingPriceUnit ? (levels.find(level => level.name === product.sellingPriceUnit)?.piecesPerUnit ?? 1) : 1),
+      priceNumber(variant.purchasePrice, product.purchasePriceUnit ? (levels.find(level => level.name === product.purchasePriceUnit)?.piecesPerUnit ?? 1) : 1),
       variant.moq ?? '',
       ...quantities,
       ...Array.from({ length: (maxLevels - levels.length) * 2 }, () => ''),
@@ -36,6 +36,10 @@ export function exportProductSkus(products: ExportProduct[], filename: string) {
     ];
   }));
   const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const sellingHeader = XLSX.utils.encode_cell({ r: 0, c: variantTypes.length + 2 });
+  const purchaseHeader = XLSX.utils.encode_cell({ r: 0, c: variantTypes.length + 3 });
+  if (ws[sellingHeader]) ws[sellingHeader].c = [{ a: 'Lakupak', t: 'Selling prices use the configured selling price unit for each product.' }];
+  if (ws[purchaseHeader]) ws[purchaseHeader].c = [{ a: 'Lakupak', t: 'Purchase prices use the configured purchase price unit for each product.' }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'SKUs');
   XLSX.writeFile(wb, filename);
