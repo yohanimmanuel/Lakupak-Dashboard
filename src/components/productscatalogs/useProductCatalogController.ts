@@ -947,8 +947,8 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   };
   const handleExportVariationList = () => {
     exportProductSkus([{
-      name: formData.name,
-      productId: formData.productId,
+      name: formData.name ?? '',
+      productId: formData.productId ?? '',
       stockLevels: formData.stockLevels,
       sellingPriceUnit: formData.sellingPriceUnit,
       purchasePriceUnit: formData.purchasePriceUnit,
@@ -958,7 +958,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         position: index + 1,
       })),
       variantOptions: combinations.map(combo => ({
-        variantName: combo.variantName,
+        variantName: combo.variantName ?? '',
         attributes: Object.fromEntries(variants.map(variant => [
           variant.variantType, String(combo[`variant_${variant.id}`] ?? ''),
         ])),
