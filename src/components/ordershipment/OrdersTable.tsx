@@ -519,7 +519,7 @@ export default function OrdersTable({
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-4">
               <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button>
               <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => void downloadLoadingDocx(companyName,loadingFrom,loadingTo,sortedLoadingRows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50"><Download className="h-4 w-4"/>Download DOCX</button>
-              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => downloadLoadingPdf(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
+              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => downloadLoadingPdf(companyName,loadingFrom,loadingTo,sortedLoadingRows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
             </div>
           </div>
         </div>
