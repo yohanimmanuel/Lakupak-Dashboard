@@ -17,8 +17,8 @@ function formatOrderTableTotal(value: number | string | null | undefined, curren
   const safeAmount = Number.isFinite(amount) ? amount : 0;
   if (currency === 'IDR') {
     return `Rp${safeAmount.toLocaleString('id-ID', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
     })}`;
   }
   return formatCurrency(safeAmount, currency);
