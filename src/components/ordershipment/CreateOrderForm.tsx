@@ -1307,7 +1307,7 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
           return;
         }
       }
-      notifySaveSuccess();
+      notifySaveSuccess('Order has been saved successfully.');
       router.push(`/orders/details/${data.orderId}`);
     } catch {
       setError(tCreate('saveFailed'));
