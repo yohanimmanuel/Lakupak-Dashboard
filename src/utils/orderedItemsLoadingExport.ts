@@ -38,7 +38,17 @@ export function buildLoadingRows(orders: Order[], from: string, to: string): { r
       // Preserve the actual ordered unit; never label carton quantities as pieces.
       // Distinct units remain separate rows to avoid adding incompatible quantities.
       const unit = String(item.packageType || 'Pieces').trim();
-      const key = JSON.stringify([sku, unit.toLowerCase()]);
+      // A SKU snapshot can be a shared placeholder (e.g. "SKU") across flavours.
+      // Never aggregate different variant identities solely by SKU and unit.
+      // Prefer the stable variant ID; use product + attributes/name for historical
+      // lines whose variant record no longer exists.
+      const variantIdentity = item.variantOptionId != null
+        ? `variant:${item.variantOptionId}`
+        : JSON.stringify([
+            item.productId ?? productName.trim().toLocaleLowerCase(),
+            item.variantAttributesSnapshot ?? variant.trim().toLocaleLowerCase(),
+          ]);
+      const key = JSON.stringify([variantIdentity, unit.toLocaleLowerCase()]);
       const quantity = packageQty;
       const orderedAt = new Date(order.orderDate).getTime();
       const row = result.get(key) ?? { sku, productName, variant, unit, quantity: 0, orders: 0, firstOrderedAt: orderedAt };
