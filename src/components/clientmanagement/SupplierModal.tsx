@@ -1,5 +1,5 @@
 'use client';
-import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 import SupplierProductsCards from '@/components/clientmanagement/SupplierProductsCards';
 import { SkeletonSupplierProducts } from '@/components/skeleton/SkeletonClientProfilePage';
 import React, { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from 'react';
@@ -1425,6 +1425,7 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
 
       const routeId = savedSupplier?.supplierId || String(payload.supplierId || '');
       setIsNavigating(true);
+      notifySaveSuccess(isEditMode ? tSuppliersModal('saveSuccessEdit') : tSuppliersModal('saveSuccessCreate'), tSuppliersModal('saveSuccessTitle'));
       setShowSuccessModal(true);
       setTimeout(() => {
         setShowSuccessModal(false);
@@ -2238,9 +2239,7 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
         </div>
       )}
 
-      {showSuccessModal && (
-        <SaveSuccessToast title={tSuppliersModal('saveSuccessTitle')} description={(isEditMode ? tSuppliersModal('saveSuccessEdit') : tSuppliersModal('saveSuccessCreate'))} />
-      )}
+
       {showDeleteHistoryModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
           <div className="w-full max-w-sm rounded-lg border border-[#e6e6e6] bg-white p-4">
