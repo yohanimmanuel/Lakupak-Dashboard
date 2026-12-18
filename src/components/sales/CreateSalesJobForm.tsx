@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -551,6 +552,7 @@ export default function CreateSalesJobForm({
           ...(editing ? { replaceIds: editing.replaceIds } : {}),
         },
       );
+      notifySaveSuccess();
       router.push('/sales/jobs');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Request failed';
