@@ -105,7 +105,8 @@ export default function OrdersTable({
   
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [selectedDate, setSelectedDate] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [selectedStatusTab, setSelectedStatusTab] = useState("All");
   const [selectedPaymentTab, setSelectedPaymentTab] = useState("All");
   const [selectedDeliveryMethod, setSelectedDeliveryMethod] = useState("All Methods");
@@ -120,11 +121,11 @@ export default function OrdersTable({
 
   const datedOrders = useMemo(() => {
     const list = Array.isArray(orders) ? orders : [];
-    if (!selectedDate) return list;
+    if (!dateFrom && !dateTo) return list;
     return list
-      .filter((order) => orderDay(order) === selectedDate)
+      .filter((order) => { const day = orderDay(order); return day !== null && (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo); })
       .sort((a, b) => (orderTimestamp(a) ?? 0) - (orderTimestamp(b) ?? 0));
-  }, [orders, selectedDate]);
+  }, [orders, dateFrom, dateTo]);
 
   const tableRows = datedOrders.map(orderToTableRowAction);
   
@@ -168,7 +169,7 @@ export default function OrdersTable({
   }
   
   const emptyMessage = datedOrders.length === 0
-    ? (selectedDate ? tTable('emptyOnDate') : tTable('empty'))
+    ? (dateFrom || dateTo ? tTable('emptyOnDate') : tTable('empty'))
     : tTable('noMatchingResults');
 
   const totalRows = filteredOrders.length;
@@ -533,21 +534,14 @@ export default function OrdersTable({
         </div>
 
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center">
-          <label className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 @4xl/main:w-auto">
-            <Calendar className="h-4 w-4 shrink-0 text-gray-500" />
-            <span className="shrink-0">{tTable('dateFilter')}</span>
-            <input
-              type="date"
-              value={selectedDate}
-              aria-label={tTable('dateFilterAria')}
-              onChange={(event) => {
-                setSelectedDate(event.target.value);
-                setSelectedOrders([]);
-                setPage(1);
-              }}
-              className="bg-transparent text-sm text-black focus:outline-none"
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700">
+            <Calendar className="h-4 w-4 text-gray-500" />
+            <label htmlFor="orders-date-from">From</label>
+            <input id="orders-date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={e => { setDateFrom(e.target.value); setSelectedOrders([]); setPage(1); }} className="bg-transparent text-sm text-black focus:outline-none" />
+            <span className="text-gray-400">–</span>
+            <label htmlFor="orders-date-to">To</label>
+            <input id="orders-date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={e => { setDateTo(e.target.value); setSelectedOrders([]); setPage(1); }} className="bg-transparent text-sm text-black focus:outline-none" />
+          </div>
 
           {/* Payment Status Filter */}
           <div className="relative w-full @4xl/main:w-auto">
