@@ -5,10 +5,15 @@ import type { Order } from '@/types/order';
 
 export type LoadingRow = { sku: string; productName: string; variant: string; unit: string; quantity: number; orders: number; firstOrderedAt: number };
 const eligible = new Set(['Pending', 'Confirmed', 'Packed']);
-export type LoadingSort = 'alphabetical' | 'orderDate';
-export function sortLoadingRows(rows: LoadingRow[], sort: LoadingSort): LoadingRow[] {
-  const byName = (a: LoadingRow, b: LoadingRow) => a.productName.localeCompare(b.productName, undefined, { sensitivity: 'base', numeric: true }) || a.sku.localeCompare(b.sku);
-  return [...rows].sort((a, b) => sort === 'orderDate' ? a.firstOrderedAt - b.firstOrderedAt || byName(a, b) : byName(a, b));
+/** Keep all variants of the same product together in warehouse picking order. */
+export function groupLoadingRowsByProduct(rows: LoadingRow[]): LoadingRow[] {
+  const compare = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+  return [...rows].sort((a, b) =>
+    compare(a.productName, b.productName) ||
+    compare(a.variant, b.variant) ||
+    compare(a.sku, b.sku) ||
+    compare(a.unit, b.unit)
+  );
 }
 export const inDateRange = (order: Order, from: string, to: string) => {
   const date = new Date(order.orderDate);
@@ -43,7 +48,7 @@ export function buildLoadingRows(orders: Order[], from: string, to: string): { r
       result.set(key, row);
     }
   }
-  return { rows: [...result.values()], orderCount: matched.length, missingSkus };
+  return { rows: groupLoadingRowsByProduct([...result.values()]), orderCount: matched.length, missingSkus };
 }
 const esc = (s: unknown) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const xmlText = (s: unknown) => `<w:r><w:t xml:space="preserve">${esc(s)}</w:t></w:r>`;
