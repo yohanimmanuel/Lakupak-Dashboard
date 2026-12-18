@@ -446,7 +446,7 @@ export default function TeamList({
         });
       }
 
-      notifySaveSuccess();
+      notifySaveSuccess('Sales team has been saved successfully.');
       setShowTeamModal(false);
       setEditingTeam(null);
       setTeamName('');
