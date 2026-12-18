@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircle2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type SaveSuccessToastProps = {
   title: string;
@@ -11,12 +11,17 @@ type SaveSuccessToastProps = {
 /** Shared non-blocking save confirmation, positioned with DashboardRefresh. */
 export default function SaveSuccessToast({ title, description }: SaveSuccessToastProps) {
   const [dismissed, setDismissed] = useState(false);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setVisible(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   if (dismissed) return null;
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-6 top-20 z-[100] w-[min(360px,calc(100vw-3rem))] animate-in slide-in-from-right-4 fade-in duration-300"
+      className={`fixed right-6 top-20 z-[100] w-[min(360px,calc(100vw-3rem))] transform-gpu transition-[transform,opacity] duration-500 ease-out ${visible ? "translate-x-0 opacity-100" : "translate-x-[calc(100%+2rem)] opacity-0"}`}
     >
       <div className="flex items-start gap-2.5 rounded-lg border border-green-500 bg-green-600 px-3 py-3 text-white shadow-lg">
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
