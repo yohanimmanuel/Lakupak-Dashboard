@@ -1751,22 +1751,67 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
                 </tbody>
               </table>
             </div>
-            {editing && (savedReturnCredit > 0 || savedReturnRequests.length > 0) && (
-              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-gray-50 p-4 text-xs text-gray-900">
-                <h3 className="mb-3 text-sm font-semibold text-gray-900">Return information</h3>
-                {savedReturnRequests.map(request => (
-                  <div key={request.id} className="mb-3 border-b border-gray-200 pb-2">
-                    <div className="mb-1 font-medium text-gray-900">{request.reason} · {request.status}</div>
-                    {(request.items ?? []).map(item => (
-                      <div key={item.id} className="flex justify-between gap-3 py-1 text-gray-900">
-                        <span>{item.productNameSnapshot}{item.variantNameSnapshot ? ` — ${item.variantNameSnapshot}` : ''} · {item.quantityReturned} returned</span>
-                        <span>{formatCurrency(Number(item.lineCreditAmount || 0), currency)}</span>
+            {editing && (
+              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-white p-4 text-xs text-gray-900">
+                <h3 className="mb-3 text-base font-semibold text-black">Return information</h3>
+                {savedReturnRequests.length === 0 ? (
+                  <p className="text-sm text-gray-500">No return requests.</p>
+                ) : savedReturnRequests.map((request, index) => (
+                  <div key={request.id} className="mb-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="font-medium text-gray-900">Return {index + 1}: {request.reason}{request.reasonDetail ? ` — ${request.reasonDetail}` : ''}</span>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${request.status === 'Accepted' ? 'bg-green-100 text-green-700' : request.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{request.status}</span>
+                    </div>
+                    {request.createdAt && <p className="mb-2 text-gray-500">{new Date(request.createdAt).toLocaleString()}</p>}
+                    {!!request.imageUrls?.length && (
+                      <div className="my-2 flex flex-wrap gap-2">
+                        {request.imageUrls.slice(0, 5).map((url, index) => (
+                          <a key={index} href={url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-md border border-gray-200">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={url} alt={`Return evidence ${index + 1}`} className="h-full w-full object-cover" />
+                          </a>
+                        ))}
                       </div>
-                    ))}
+                    )}
+                    {!!request.items?.length && (
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full text-[11px] text-black">
+                          <thead><tr className="border-b border-gray-200 text-gray-500">
+                            {['PRODUCT', 'STOCK TYPE', 'QTY', 'UNIT PRICE', 'CREDIT'].map(label => <th key={label} className="py-1.5 text-left font-medium uppercase">{label}</th>)}
+                          </tr></thead>
+                          <tbody>{request.items.map(item => (
+                            <tr key={item.id} className="border-b border-gray-200">
+                              <td className="py-1.5"><span className="font-medium">{item.productNameSnapshot}</span>{item.variantNameSnapshot && <span className="block text-gray-500">{item.variantNameSnapshot}</span>}</td>
+                              <td className="py-1.5">{item.packageType || '—'}</td>
+                              <td className="py-1.5">{item.quantityReturned}</td>
+                              <td className="py-1.5">{formatCurrency(Number(item.unitPriceSnapshot || 0), currency)}</td>
+                              <td className="py-1.5 text-right">{formatCurrency(Number(item.lineCreditAmount || 0), currency)}</td>
+                            </tr>
+                          ))}</tbody>
+                        </table>
+                        <div className="mt-2 flex justify-between font-semibold text-black"><span>Return credit</span><span>{formatCurrency(Number(request.creditAmount ?? request.items.reduce((sum, item) => sum + Number(item.lineCreditAmount || 0), 0)), currency)}</span></div>
+                      </div>
+                    )}
+                    {request.status === 'Pending' && (
+                      <div className="mt-3 flex gap-2">
+                        <button type="button" disabled={returnProcessing} onClick={() => void updateReturnRequest(request.id, 'Accepted')} className="rounded-md bg-green-600 px-3 py-1.5 font-semibold text-white hover:bg-green-700 disabled:opacity-50">Accept</button>
+                        <button type="button" disabled={returnProcessing} onClick={() => void updateReturnRequest(request.id, 'Rejected')} className="rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:opacity-50">Reject</button>
+                      </div>
+                    )}
                   </div>
                 ))}
-                <div className="flex justify-between font-semibold text-gray-900"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
-                <div className="mt-2 flex justify-between font-semibold text-gray-900"><span>Net order total after return</span><span>{formatCurrency(netTotalAfterReturn, currency)}</span></div>
+                {savedReturnRequests.some(request => request.status === 'Accepted') && orderStatus === 'Returned' && (
+                  <div className="mb-3 border-t border-gray-200 pt-3">
+                    <h4 className="mb-2 text-sm font-semibold text-black">Returned items received</h4>
+                    {returnItemsReceivedAt ? <p className="text-green-700">Received on {new Date(returnItemsReceivedAt).toLocaleString()}</p>
+                      : returnFleetId && !returnCollectedAt ? <p className="text-amber-700">Waiting for the driver to collect returned items.</p>
+                      : <button type="button" disabled={returnProcessing} onClick={() => void confirmReturnedItems()} className="rounded-md bg-[#0a61d7] px-3 py-1.5 font-semibold text-white hover:bg-[#084ba6] disabled:opacity-50">Confirm returned items received</button>}
+                  </div>
+                )}
+                {savedReturnCredit > 0 && <>
+                  <div className="flex justify-between font-semibold text-gray-900"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
+                  <div className="mt-2 flex justify-between font-semibold text-gray-900"><span>Net order total after return</span><span>{formatCurrency(netTotalAfterReturn, currency)}</span></div>
+                </>}
               </div>
             )}
           </section>
