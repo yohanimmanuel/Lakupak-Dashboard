@@ -9,7 +9,7 @@ import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { Order, OrderTableRow } from '@/types/order';
 import { useOrdersTranslations } from '@/hooks/useOrdersTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
-import { buildLoadingRows, downloadLoadingDocx, downloadLoadingPdf, sortLoadingRows, type LoadingSort } from '@/utils/orderedItemsLoadingExport';
+import { buildLoadingRows, downloadLoadingDocx, downloadLoadingPdf } from '@/utils/orderedItemsLoadingExport';
 
 /** Order totals arrive from the API as numeric decimal values, not locale-formatted input. */
 function formatOrderTableTotal(value: number | string | null | undefined, currency: string): string {
@@ -107,8 +107,6 @@ export default function OrdersTable({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [showLoadingModal, setShowLoadingModal] = useState(false);
-  const [loadingSort, setLoadingSort] = useState<LoadingSort>("alphabetical");
-  const [loadingSortOpen, setLoadingSortOpen] = useState(false);
   const [loadingFrom, setLoadingFrom] = useState("");
   const [loadingTo, setLoadingTo] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -135,7 +133,6 @@ export default function OrdersTable({
 
   const companyName = useUserStore(state => state.user?.company?.name) || 'Distributor';
   const loadingManifest = useMemo(() => buildLoadingRows(orders, loadingFrom, loadingTo), [orders, loadingFrom, loadingTo]);
-  const sortedLoadingRows = useMemo(() => sortLoadingRows(loadingManifest.rows, loadingSort), [loadingManifest.rows, loadingSort]);
   const validLoadingDates = Boolean(loadingFrom && loadingTo && loadingFrom <= loadingTo);
   const tableRows = datedOrders.map(orderToTableRowAction);
   
@@ -499,27 +496,13 @@ export default function OrdersTable({
                 <label className="flex flex-col gap-1 text-sm">From date<input type="date" value={loadingFrom} max={loadingTo || undefined} onChange={e=>setLoadingFrom(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
                 <label className="flex flex-col gap-1 text-sm">To date<input type="date" value={loadingTo} min={loadingFrom || undefined} onChange={e=>setLoadingTo(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
               </div>
-              <div className="relative">
-                <p className="mb-1 text-sm text-gray-700">Sort ordered items</p>
-                <button type="button" aria-expanded={loadingSortOpen} aria-haspopup="listbox" onClick={() => setLoadingSortOpen(open => !open)} className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                  <span className="flex items-center gap-2"><Filter className="h-4 w-4" />{loadingSort === 'alphabetical' ? 'Alphabetical (A–Z)' : 'Order Date & Time (Earliest–Latest)'}</span>
-                  <ChevronDown className="h-4 w-4 text-gray-500" />
-                </button>
-                {loadingSortOpen && (
-                  <div role="listbox" aria-label="Sort ordered items" className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white shadow-lg">
-                    {([{ value: 'alphabetical', label: 'Alphabetical (A–Z)' }, { value: 'orderDate', label: 'Order Date & Time (Earliest–Latest)' }] as const).map(option => (
-                      <button key={option.value} type="button" role="option" aria-selected={loadingSort === option.value} onClick={() => { setLoadingSort(option.value); setLoadingSortOpen(false); }} className={`block w-full px-3 py-2 text-left text-sm hover:bg-gray-100 ${loadingSort === option.value ? 'text-[#0a61d7]' : 'text-gray-700'}`}>{option.label}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
               <p className="text-sm text-gray-600">{validLoadingDates ? `${loadingManifest.orderCount} orders · ${loadingManifest.rows.length} SKU rows` : 'Select a valid date range, including the same start and end date.'}</p>
               {loadingManifest.missingSkus > 0 && validLoadingDates && <p className="text-sm text-amber-700">{loadingManifest.missingSkus} order lines have no SKU snapshot; fallback identifiers will be shown.</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-4">
               <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button>
-              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => void downloadLoadingDocx(companyName,loadingFrom,loadingTo,sortedLoadingRows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50"><Download className="h-4 w-4"/>Download DOCX</button>
-              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => downloadLoadingPdf(companyName,loadingFrom,loadingTo,sortedLoadingRows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
+              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => void downloadLoadingDocx(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50"><Download className="h-4 w-4"/>Download DOCX</button>
+              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => downloadLoadingPdf(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
             </div>
           </div>
         </div>
