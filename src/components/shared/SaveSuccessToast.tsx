@@ -21,7 +21,7 @@ export default function SaveSuccessToast({ title, description }: SaveSuccessToas
     <div
       role="status"
       aria-live="polite"
-      className={`fixed right-6 top-20 z-[100] w-[min(360px,calc(100vw-3rem))] transform-gpu transition-[transform,opacity] duration-500 ease-out ${visible ? "translate-x-0 opacity-100" : "translate-x-[calc(100%+2rem)] opacity-0"}`}
+      className={`fixed right-6 top-20 z-[100] w-[min(360px,calc(100vw-3rem))] transform-gpu transition-transform duration-500 ease-out ${visible ? "translate-x-0" : "translate-x-[calc(100%+2rem)]"}`}
     >
       <div className="flex items-start gap-2.5 rounded-lg border border-green-500 bg-green-600 px-3 py-3 text-white shadow-lg">
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
