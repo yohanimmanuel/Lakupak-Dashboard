@@ -1,3 +1,4 @@
+import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 'use client';
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -2123,19 +2124,8 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
 
       {/* Success Modal */}
       {showSuccessModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
-          <div className="bg-green-600 text-white rounded-lg shadow-2xl p-4 flex items-center gap-4 animate-fade-in pointer-events-auto">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <CheckCircle className="w-8 h-8" />
-            </div>
-            <div>
-              <h3 className="text-md font-semibold">{tCatalog('successModal.title')}</h3>
-              <p className="text-xs text-white/90">{tCatalog('successModal.description')}</p>
-            </div>
-          </div>
-        </div>
+        <SaveSuccessToast title={tCatalog('successModal.title')} description={tCatalog('successModal.description')} />
       )}
-
       {/* Variant guard modal (no browser confirm) */}
       {variantGuardModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
