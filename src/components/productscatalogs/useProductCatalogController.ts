@@ -567,7 +567,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges, mode]);
-  const showSuccessNotice = (durationMs = 1200) => {
+  const showSuccessNotice = (durationMs = 7000) => {
     setShowSuccessModal(true);
     window.setTimeout(() => setShowSuccessModal(false), durationMs);
   };
@@ -1767,7 +1767,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
                 ],
           );
           prevProductStatusRef.current = status;
-          showSuccessNotice(status === 'Published' ? 1200 : 800);
+          showSuccessNotice();
         } else if (onSave) {
           onSave(savedProduct);
         } else {
