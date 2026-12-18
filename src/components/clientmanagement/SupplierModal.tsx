@@ -1,3 +1,4 @@
+import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 'use client';
 import SupplierProductsCards from '@/components/clientmanagement/SupplierProductsCards';
 import { SkeletonSupplierProducts } from '@/components/skeleton/SkeletonClientProfilePage';
@@ -2238,21 +2239,8 @@ export default function SupplierModal({ initialData, mode = 'add', onSave }: Sup
       )}
 
       {showSuccessModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-[60] pointer-events-none">
-          <div className="bg-green-600 text-white rounded-lg shadow-2xl p-4 flex items-center gap-4 animate-fade-in pointer-events-auto">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <CheckCircle className="w-8 h-8" />
-            </div>
-            <div>
-              <h3 className="text-md font-semibold">{tSuppliersModal('saveSuccessTitle')}</h3>
-              <p className="text-xs text-white/90">
-                {isEditMode ? tSuppliersModal('saveSuccessEdit') : tSuppliersModal('saveSuccessCreate')}
-              </p>
-            </div>
-          </div>
-        </div>
+        <SaveSuccessToast title={tSuppliersModal('saveSuccessTitle')} description={(isEditMode ? tSuppliersModal('saveSuccessEdit') : tSuppliersModal('saveSuccessCreate'))} />
       )}
-
       {showDeleteHistoryModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
           <div className="w-full max-w-sm rounded-lg border border-[#e6e6e6] bg-white p-4">
