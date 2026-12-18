@@ -337,7 +337,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
   );
   const showPaymentProof =
     isBankTransferPaymentTerms(order.paymentTerms) && paymentProofUrls.length > 0;
-  const orderTotal = calculateTotalAmount();
+  const orderTotal = Math.max(0, calculateTotalAmount() - Math.max(0, Number(order.returnCreditAmount || 0)));
   const recordedPaid =
     order.amountPaid != null && Number.isFinite(Number(order.amountPaid))
       ? Math.min(orderTotal, Math.max(0, Math.round(Number(order.amountPaid) * 100) / 100))
@@ -556,7 +556,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
             <div>
               <div className="text-md font-semibold text-black mb-2">{tDetails('totalOrder.title')}</div>
               <div className="text-2xl font-bold text-[#0a61d7] mb-3">
-                {formatMoney(calculateTotalAmount())}
+                {formatMoney(orderTotal)}
               </div>
             </div>
 
