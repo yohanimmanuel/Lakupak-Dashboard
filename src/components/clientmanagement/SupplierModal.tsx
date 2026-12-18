@@ -1,5 +1,5 @@
-import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 'use client';
+import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 import SupplierProductsCards from '@/components/clientmanagement/SupplierProductsCards';
 import { SkeletonSupplierProducts } from '@/components/skeleton/SkeletonClientProfilePage';
 import React, { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from 'react';
