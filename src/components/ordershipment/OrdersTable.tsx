@@ -108,6 +108,8 @@ export default function OrdersTable({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [showLoadingModal, setShowLoadingModal] = useState(false);
+  const [loadingExportBusy, setLoadingExportBusy] = useState(false);
+  const [loadingExportError, setLoadingExportError] = useState("");
   const [loadingFrom, setLoadingFrom] = useState("");
   const [loadingTo, setLoadingTo] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -133,8 +135,43 @@ export default function OrdersTable({
   }, [orders, dateFrom, dateTo]);
 
   const companyName = useUserStore(state => state.user?.company?.name) || 'Distributor';
-  const loadingManifest = useMemo(() => buildLoadingRows(orders, loadingFrom, loadingTo), [orders, loadingFrom, loadingTo]);
   const validLoadingDates = Boolean(loadingFrom && loadingTo && loadingFrom <= loadingTo);
+  const exportFreshLoadingManifest = async (format: 'pdf' | 'docx') => {
+    if (!validLoadingDates || loadingExportBusy) return;
+    setLoadingExportBusy(true);
+    setLoadingExportError('');
+    try {
+      // Never export the potentially stale dashboard snapshot. Fetch current
+      // statuses and order lines from the authenticated Orders API.
+      const freshOrders: Order[] = [];
+      let pageNumber = 1;
+      let pageCount = 1;
+      do {
+        const params = new URLSearchParams({ page: String(pageNumber), limit: '1000', _: String(Date.now()) });
+        if (user?.id) params.set('userId', String(user.id));
+        const response = await fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Unable to load current orders (${response.status})`);
+        const payload = await response.json();
+        const batch = Array.isArray(payload) ? payload : payload.orders;
+        if (!Array.isArray(batch)) throw new Error('Unexpected Orders API response');
+        freshOrders.push(...batch as Order[]);
+        pageCount = Math.ceil(Number(payload.pagination?.total ?? freshOrders.length) / 1000);
+        pageNumber++;
+      } while (pageNumber <= pageCount);
+      const manifest = buildLoadingRows(freshOrders, loadingFrom, loadingTo);
+      if (!manifest.rows.length) {
+        setLoadingExportError('No eligible ordered items in this date range. Refresh or choose different dates.');
+        return;
+      }
+      if (format === 'pdf') downloadLoadingPdf(companyName, loadingFrom, loadingTo, manifest.rows, manifest.orderCount, manifest.missingSkus);
+      else await downloadLoadingDocx(companyName, loadingFrom, loadingTo, manifest.rows, manifest.orderCount, manifest.missingSkus);
+    } catch (error) {
+      setLoadingExportError(error instanceof Error ? error.message : 'Unable to generate loading list');
+    } finally {
+      setLoadingExportBusy(false);
+    }
+  };
+
   const netTotalByOrderId = new Map(datedOrders.map(order => [order.orderId, calculateNetOrderAmount(order)]));
   const tableRows = datedOrders.map(orderToTableRowAction);
   
@@ -498,13 +535,13 @@ export default function OrdersTable({
                 <label className="flex flex-col gap-1 text-sm">From date<input type="date" value={loadingFrom} max={loadingTo || undefined} onChange={e=>setLoadingFrom(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
                 <label className="flex flex-col gap-1 text-sm">To date<input type="date" value={loadingTo} min={loadingFrom || undefined} onChange={e=>setLoadingTo(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
               </div>
-              <p className="text-sm text-gray-600">{validLoadingDates ? `${loadingManifest.orderCount} orders · ${loadingManifest.rows.length} SKU rows` : 'Select a valid date range, including the same start and end date.'}</p>
-              {loadingManifest.missingSkus > 0 && validLoadingDates && <p className="text-sm text-amber-700">{loadingManifest.missingSkus} order lines have no SKU snapshot; fallback identifiers will be shown.</p>}
+              <p className="text-sm text-gray-600">{validLoadingDates ? "Current order statuses and items will be verified when downloading." : "Select a valid date range, including the same start and end date."}</p>
+              {loadingExportError && <p role="alert" className="text-sm text-red-600">{loadingExportError}</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-4">
               <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button>
-              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => void downloadLoadingDocx(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50"><Download className="h-4 w-4"/>Download DOCX</button>
-              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => downloadLoadingPdf(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
+              <button type="button" disabled={!validLoadingDates || loadingExportBusy} onClick={() => void exportFreshLoadingManifest('docx')} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50"><Download className="h-4 w-4"/>Download DOCX</button>
+              <button type="button" disabled={!validLoadingDates || loadingExportBusy} onClick={() => void exportFreshLoadingManifest('pdf')} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
             </div>
           </div>
         </div>
