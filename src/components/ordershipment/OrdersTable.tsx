@@ -497,7 +497,7 @@ export default function OrdersTable({
                 <label className="flex flex-col gap-1 text-sm">To date<input type="date" value={loadingTo} min={loadingFrom || undefined} onChange={e=>setLoadingTo(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
               </div>
               <p className="text-sm text-gray-600">{validLoadingDates ? `${loadingManifest.orderCount} orders · ${loadingManifest.rows.length} SKU rows` : 'Select a valid date range, including the same start and end date.'}</p>
-              {loadingManifest.missingSkus > 0 && validLoadingDates && <p className="text-sm text-amber-700">{loadingManifest.missingSkus} order lines without SKU will be excluded.</p>}
+              {loadingManifest.missingSkus > 0 && validLoadingDates && <p className="text-sm text-amber-700">{loadingManifest.missingSkus} order lines have no SKU snapshot; fallback identifiers will be shown.</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-4">
               <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button>
