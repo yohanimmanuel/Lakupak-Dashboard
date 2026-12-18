@@ -253,7 +253,7 @@ export default function CreateSalesAgentPage() {
       });
 
       if (result.createSalesAgent) {
-        notifySaveSuccess();
+        notifySaveSuccess('Sales agent has been created successfully.');
         router.push('/sales/team');
       }
     } catch (error) {
