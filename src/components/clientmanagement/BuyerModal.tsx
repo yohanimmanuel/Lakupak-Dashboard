@@ -1,4 +1,5 @@
 'use client';
+import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Trash, Plus, User, Upload, Download, AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Save, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -2429,20 +2430,7 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
       )}
 
       {showSuccessModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-[60] pointer-events-none">
-          <div className="bg-green-600 text-white rounded-lg shadow-2xl p-4 flex items-center gap-4 animate-fade-in pointer-events-auto">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <CheckCircle className="w-8 h-8" />
-            </div>
-            <div>
-              <h3 className="text-md font-semibold">{tBuyersModal('saveSuccessTitle')}</h3>
-              <p className="text-xs text-white/90">
-                {isEditMode ? tBuyersModal('saveSuccessEdit') : tBuyersModal('saveSuccessCreate')}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+        <SaveSuccessToast title={tBuyersModal('saveSuccessTitle')} description={(isEditMode ? tBuyersModal('saveSuccessEdit') : tBuyersModal('saveSuccessCreate'))} />
+      )}    </>
   );
 }
