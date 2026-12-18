@@ -261,7 +261,7 @@ export default function OfferEditorForm({
         if (!applyServerFieldError(message)) alert(message);
         return;
       }
-      notifySaveSuccess();
+      notifySaveSuccess('Campaign has been saved successfully.');
       router.push(backHref);
       router.refresh();
     } finally {
