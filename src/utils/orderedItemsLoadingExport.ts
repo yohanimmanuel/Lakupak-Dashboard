@@ -17,17 +17,20 @@ export function buildLoadingRows(orders: Order[], from: string, to: string): { r
   let missingSkus = 0;
   for (const order of matched) {
     for (const item of order.orderItems ?? []) {
-      const sku = String(item.productSkuSnapshot ?? '').trim();
-      if (!sku) { missingSkus++; continue; }
+      // Preserve order lines even when historical SKU snapshots are missing.
+      const snapshot = String(item.productSkuSnapshot ?? '').trim();
+      const sku = snapshot || (item.variantOptionId != null ? `VARIANT-${item.variantOptionId}` : item.productId ? `PRODUCT-${item.productId}` : `ORDER-${order.orderId}-ITEM-${item.id ?? missingSkus}`);
+      if (!snapshot) missingSkus++;
       const variant = String(item.variantNameSnapshot ?? item.productNameSnapshot ?? item.productName ?? '');
-      const unit = String(item.packageType ?? 'Pieces');
-      const quantity = Number(item.packageQuantity ?? 0);
-      if (!Number.isFinite(quantity) || quantity <= 0) continue;
-      const key = JSON.stringify([sku, variant, unit]);
-      const row = result.get(key) ?? { sku, variant, unit, quantity: 0, orders: 0 };
+      const packageQty = Number(item.packageQuantity ?? 0);
+      const piecesPerPackage = Number(item.piecesPerPackage ?? 1);
+      if (!Number.isFinite(packageQty) || packageQty <= 0 || !Number.isFinite(piecesPerPackage) || piecesPerPackage <= 0) continue;
+      // One SKU per row: normalize different package units into pieces before summing.
+      const quantity = packageQty * piecesPerPackage;
+      const row = result.get(sku) ?? { sku, variant, unit: 'Pieces', quantity: 0, orders: 0 };
       row.quantity += quantity;
       row.orders++;
-      result.set(key, row);
+      result.set(sku, row);
     }
   }
   return { rows: [...result.values()].sort((a,b) => a.sku.localeCompare(b.sku)), orderCount: matched.length, missingSkus };
@@ -43,7 +46,7 @@ export async function downloadLoadingDocx(company: string, from: string, to: str
   zip.folder('_rels')?.file('.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
   const header = ['SKU','Variant / Item','Unit','Quantity','Order Lines'];
   const table = `<w:tbl><w:tblPr><w:tblBorders><w:bottom w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>${[header, ...rows.map(r => [r.sku,r.variant,r.unit,r.quantity,r.orders])].map(r => `<w:tr>${r.map(cell).join('')}</w:tr>`).join('')}</w:tbl>`;
-  const note = `Loading preparation only. Verify SKU, quantities and package units before dispatch. ${missingSkus} line(s) without SKU excluded.`;
+  const note = `Loading preparation only. Verify SKU, quantities and package units before dispatch. ${missingSkus} line(s) use a fallback identifier instead of a SKU.`;
   const body = para(company, true) + para('ORDERED ITEMS - LOADING LIST', true) + para(`Order dates: ${from} to ${to} | ${orderCount} eligible orders`) + para('Aggregated SKU-level quantities for pending, confirmed and packed orders.') + table + para(note);
   zip.folder('word')?.file('document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr/></w:body></w:document>`);
   download(await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), `ordered-items-${from}-to-${to}.docx`);
@@ -69,7 +72,7 @@ export function downloadLoadingPdf(company: string, from: string, to: string, ro
       stream += draw(45, y, row.sku) + draw(185, y, row.variant) + draw(390, y, row.unit) + draw(460, y, row.quantity) + draw(510, y, row.orders);
       stream += `0.3 w 45 ${y - 5} m 555 ${y - 5} l S\n`;
     });
-    stream += draw(45, 55, `Verify SKU and quantities before dispatch. Missing SKU lines: ${missingSkus}`, 8);
+    stream += draw(45, 55, `Verify SKU and quantities before dispatch. Missing SKU snapshots: ${missingSkus}`, 8);
     stream += draw(475, 40, `Page ${page + 1} / ${chunks.length}`, 8);
     const pageId = objects.length;
     const streamId = pageId + 1;
