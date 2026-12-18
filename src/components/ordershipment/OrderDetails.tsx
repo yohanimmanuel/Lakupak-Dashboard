@@ -337,7 +337,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
   );
   const showPaymentProof =
     isBankTransferPaymentTerms(order.paymentTerms) && paymentProofUrls.length > 0;
-  const orderTotal = calculateTotalAmount();
+  const orderTotal = Math.max(0, calculateTotalAmount() - Math.max(0, Number(order.returnCreditAmount || 0)));
   const recordedPaid =
     order.amountPaid != null && Number.isFinite(Number(order.amountPaid))
       ? Math.min(orderTotal, Math.max(0, Math.round(Number(order.amountPaid) * 100) / 100))
@@ -556,7 +556,7 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
             <div>
               <div className="text-md font-semibold text-black mb-2">{tDetails('totalOrder.title')}</div>
               <div className="text-2xl font-bold text-[#0a61d7] mb-3">
-                {formatMoney(calculateTotalAmount())}
+                {formatMoney(orderTotal)}
               </div>
             </div>
 
@@ -1342,160 +1342,14 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
                 </div>
               )}
 
-              {visiblePendingReturnRequest && (
-                <div className="mt-1 flex gap-2">
-                  <button
-                    onClick={async () => {
-                      if (!visiblePendingReturnRequest?.id || !user?.id || isProcessingReturn) return;
-                      setIsProcessingReturn(true);
-                      try {
-                        const res = await fetch('/api/orders', {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            returnRequestId: visiblePendingReturnRequest.id,
-                            returnRequestStatus: 'Accepted',
-                            userId: user.id,
-                          }),
-                        });
-                        if (!res.ok) {
-                          const text = await res.text().catch(() => '');
-                          alert(tDetails('alerts.acceptReturnFailed', { detail: text || String(res.status) }));
-                          return;
-                        }
-                        const updated = await res.json().catch(() => null);
-                        if (updated?.status === 'Accepted') {
-                          visiblePendingReturnRequest.status = 'Accepted';
-                          setOrderStatus('Returned');
-                        }
-                        window.location.reload();
-                      } catch {
-                        alert(tDetails('alerts.acceptReturnRetry'));
-                      } finally {
-                        setIsProcessingReturn(false);
-                      }
-                    }}
-                    disabled={isProcessingReturn}
-                    className={`px-3 py-1 rounded-md text-white text-xs font-semibold ${
-                      isProcessingReturn
-                        ? 'bg-green-400 cursor-not-allowed opacity-70'
-                        : 'bg-green-600 hover:bg-green-700'
-                    }`}
-                  >
-                    {isProcessingReturn ? tDetails('return.processing') : tDetails('return.accept')}
-                  </button>
-                  <button
-                    onClick={async () => {
-                      if (!visiblePendingReturnRequest?.id || !user?.id || isProcessingReturn) return;
-                      setIsProcessingReturn(true);
-                      try {
-                        const res = await fetch('/api/orders', {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            returnRequestId: visiblePendingReturnRequest.id,
-                            returnRequestStatus: 'Rejected',
-                            userId: user.id,
-                          }),
-                        });
-                        if (!res.ok) {
-                          const text = await res.text().catch(() => '');
-                          alert(tDetails('alerts.rejectReturnFailed', { detail: text || String(res.status) }));
-                          return;
-                        }
-                        const updated = await res.json().catch(() => null);
-                        if (updated?.status === 'Rejected') {
-                          visiblePendingReturnRequest.status = 'Rejected';
-                        }
-                        window.location.reload();
-                      } catch {
-                        alert(tDetails('alerts.rejectReturnRetry'));
-                      } finally {
-                        setIsProcessingReturn(false);
-                      }
-                    }}
-                    disabled={isProcessingReturn}
-                    className={`px-3 py-1 rounded-md text-white text-xs font-semibold ${
-                      isProcessingReturn
-                        ? 'bg-red-400 cursor-not-allowed opacity-70'
-                        : 'bg-red-600 hover:bg-red-700'
-                    }`}
-                  >
-                    {isProcessingReturn ? tDetails('return.processing') : tDetails('return.reject')}
-                  </button>
-                </div>
-              )}
-
               {orderStatus === 'Returned' && hasAcceptedReturnRequest && (
-                <div className="mt-2 pt-3 border-t border-gray-200">
-                  <div className="text-sm font-semibold text-black mb-2">
-                    {tDetails('return.itemsReceivedTitle')}
-                  </div>
-                  {returnItemsReceivedAt ? (
-                    <p className="text-xs text-green-700 font-medium">
-                      {tDetails('return.itemsReceivedConfirmed', {
-                        date: new Date(returnItemsReceivedAt).toLocaleString(),
-                      })}
-                    </p>
-                  ) : orderWithReturnFlow.fleetId && !orderWithReturnFlow.returnCollectedAt ? (
-                    <p className="text-xs text-amber-700">
-                      {tDetails('return.itemsReceivedWaitingDriver')}
-                    </p>
-                  ) : (
-                    <>
-                      <p className="text-xs text-gray-700 mb-2">
-                        {tDetails('return.itemsReceivedQuestion')}
-                      </p>
-                      <button
-                        type="button"
-                        disabled={!canConfirmReturnItemsReceived || isConfirmingReturnReceived}
-                        onClick={async () => {
-                          if (!user?.id || isConfirmingReturnReceived) return;
-                          setIsConfirmingReturnReceived(true);
-                          try {
-                            const res = await fetch('/api/orders', {
-                              method: 'PUT',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                orderId: order.orderId,
-                                confirmReturnItemsReceived: true,
-                                userId: user.id,
-                              }),
-                            });
-                            if (!res.ok) {
-                              const text = await res.text().catch(() => '');
-                              alert(
-                                tDetails('return.itemsReceivedFailed', {
-                                  detail: text || String(res.status),
-                                }),
-                              );
-                              return;
-                            }
-                            const data = await res.json().catch(() => null);
-                            const confirmedAt = data?.order?.returnItemsReceivedAt;
-                            if (confirmedAt) {
-                              setReturnItemsReceivedAt(confirmedAt);
-                            } else {
-                              window.location.reload();
-                            }
-                          } catch {
-                            alert(tDetails('return.itemsReceivedFailed', { detail: '' }));
-                          } finally {
-                            setIsConfirmingReturnReceived(false);
-                          }
-                        }}
-                        className={`px-3 py-1.5 rounded-md text-white text-xs font-semibold ${
-                          isConfirmingReturnReceived
-                            ? 'bg-[#0a61d7]/60 cursor-not-allowed'
-                            : 'bg-[#0a61d7] hover:bg-[#084ba6]'
-                        }`}
-                      >
-                        {isConfirmingReturnReceived
-                          ? tDetails('return.processing')
-                          : tDetails('return.itemsReceivedConfirm')}
-                      </button>
-                    </>
-                  )}
+                <div className="mt-2 border-t border-gray-200 pt-3">
+                  <div className="mb-2 text-sm font-semibold text-black">{tDetails('return.itemsReceivedTitle')}</div>
+                  <p className="text-xs text-gray-700">
+                    {returnItemsReceivedAt
+                      ? tDetails('return.itemsReceivedConfirmed', { date: new Date(returnItemsReceivedAt).toLocaleString() })
+                      : tDetails('return.itemsReceivedQuestion')}
+                  </p>
                 </div>
               )}
             </div>

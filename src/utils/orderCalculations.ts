@@ -16,13 +16,22 @@ export const calculateOrderTotalAmount = (order: Order): number => {
   return Math.max(0, subtotal + order.shippingFee - order.discounts);
 };
 
+/** Accepted return credits reduce the net commercial value of an order.
+ * Keep the original item subtotals intact for historical reconciliation. */
+export const orderReturnCredit = (order: Order): number => {
+  const credit = Number(order.returnCreditAmount ?? 0);
+  return Number.isFinite(credit) ? Math.max(0, credit) : 0;
+};
+export const calculateNetOrderAmount = (order: Order): number =>
+  Math.max(0, Math.round((calculateOrderTotalAmount(order) - orderReturnCredit(order)) * 100) / 100);
+
 /** Same order-volume total the orders page cards use. */
 export const sumOrderVolume = (orders: Order[]): number =>
-  orders.reduce((sum, order) => sum + calculateOrderTotalAmount(order), 0);
+  orders.reduce((sum, order) => sum + calculateNetOrderAmount(order), 0);
 
 /** Amount received on the order. A missing amount follows Paid or Unpaid for the whole total. */
 export const orderAmountPaid = (order: Order): number => {
-  const total = calculateOrderTotalAmount(order);
+  const total = calculateNetOrderAmount(order);
   if (order.amountPaid != null && Number.isFinite(Number(order.amountPaid))) {
     return Math.min(total, Math.max(0, Math.round(Number(order.amountPaid) * 100) / 100));
   }
@@ -31,7 +40,7 @@ export const orderAmountPaid = (order: Order): number => {
 
 /** Remainder of the order total after the amount already received. */
 export const orderAmountUnpaid = (order: Order): number =>
-  Math.max(0, Math.round((calculateOrderTotalAmount(order) - orderAmountPaid(order)) * 100) / 100);
+  Math.max(0, Math.round((calculateNetOrderAmount(order) - orderAmountPaid(order)) * 100) / 100);
 
 // Calculate total quantity from order items (total pieces)
 export const calculateOrderTotalQuantity = (order: Order): number => {

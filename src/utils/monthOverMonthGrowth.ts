@@ -1,5 +1,5 @@
 import { Order } from '@/types/order';
-import { calculateOrderTotalAmount, orderAmountPaid } from '@/utils/orderCalculations';
+import { calculateNetOrderAmount, orderAmountPaid } from '@/utils/orderCalculations';
 import { isDeliveryStopComplete } from '@/utils/deliveryCompletion';
 import {
   AnalyticsTimeRange,
@@ -249,7 +249,7 @@ function aggregateOrdersIntoBuckets(
       byKey[key] = emptyOrderGrowthBucket();
     }
     const bucket = byKey[key];
-    const amount = calculateOrderTotalAmount(order);
+    const amount = calculateNetOrderAmount(order);
     bucket.orders += 1;
     bucket.orderVolume += amount;
     bucket.pieces += orderPieces(order);
@@ -323,7 +323,7 @@ export function computeOrderPeriodGrowth(
   const toBucket = (list: Order[]): OrderGrowthBucket => {
     const bucket = emptyOrderGrowthBucket();
     list.forEach((order) => {
-      const amount = calculateOrderTotalAmount(order);
+      const amount = calculateNetOrderAmount(order);
       bucket.orders += 1;
       bucket.orderVolume += amount;
       bucket.pieces += orderPieces(order);

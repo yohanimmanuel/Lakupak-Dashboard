@@ -7,6 +7,7 @@ import { Download, Archive, Eye, Check, RefreshCw, Plus, LayoutGrid } from 'luci
 import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { parseNumberByCurrency } from '@/config/currencyConfig';
 import OrdersCards from '@/components/ordershipment/OrdersCards';
+import { calculateNetOrderAmount } from '@/utils/orderCalculations';
 import OrdersGPS from '@/components/ordershipment/OrdersGPS';
 import OrdersTable from '@/components/ordershipment/OrdersTable';
 import { Order, OrderTableRow } from '@/types/order';
@@ -332,7 +333,7 @@ export default function OrdersPage() {
                         </div>
                         <div className="flex items-center gap-3">
                           <div className="text-sm font-semibold text-[#0a61d7]">
-                            {formatCurrency(parseNumberByCurrency(String(o.totalAmount), userCurrency), userCurrency)}
+                            {formatCurrency(parseNumberByCurrency(String(calculateNetOrderAmount(o)), userCurrency), userCurrency)}
                           </div>
                           <button
                             onClick={() => window.location.href = `/orders/details/${o.orderId}`}

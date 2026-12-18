@@ -127,6 +127,11 @@ type LoadedOrder = {
   orderStatus?: string;
   paymentStatus?: string;
   amountPaid?: number | null;
+  returnCreditAmount?: number | null;
+  fleetId?: number | null;
+  returnCollectedAt?: string | null;
+  returnItemsReceivedAt?: string | null;
+  returnRequests?: Array<{ id: number; status: string; reason: string; reasonDetail?: string | null; createdAt?: string | null; imageUrls?: string[]; creditAmount?: number | null; items?: Array<{ id: number; productNameSnapshot: string; variantNameSnapshot?: string | null; packageType?: string | null; quantityReturned: number; unitPriceSnapshot?: number; lineCreditAmount: number }> }>;
   deliveryMethod?: string;
   paymentTerms?: string;
   shippingFee?: number;
@@ -514,6 +519,12 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   const [offers, setOffers] = useState<OfferNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [orderLoading, setOrderLoading] = useState(editing);
+  const [savedReturnCredit, setSavedReturnCredit] = useState(0);
+  const [returnProcessing, setReturnProcessing] = useState(false);
+  const [returnItemsReceivedAt, setReturnItemsReceivedAt] = useState<string | null>(null);
+  const [returnCollectedAt, setReturnCollectedAt] = useState<string | null>(null);
+  const [returnFleetId, setReturnFleetId] = useState<number | null>(null);
+  const [savedReturnRequests, setSavedReturnRequests] = useState<NonNullable<LoadedOrder['returnRequests']>>([]);
   const [loadError, setLoadError] = useState('');
   const [clientQuery, setClientQuery] = useState('');
   const [buyerId, setBuyerId] = useState('');
@@ -728,6 +739,11 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
           setPaidInput(formatNumberByCurrency(0, user.currency));
         }
         setUnpaidDraft(null);
+        setSavedReturnCredit(Math.max(0, Number(order.returnCreditAmount ?? 0)));
+        setReturnItemsReceivedAt(order.returnItemsReceivedAt ?? null);
+        setReturnCollectedAt(order.returnCollectedAt ?? null);
+        setReturnFleetId(order.fleetId ?? null);
+        setSavedReturnRequests(order.returnRequests ?? []);
         setShippingFee(String(order.shippingFee ?? 0));
         setPickupDate(dateInput(order.preferredPickupDate));
         setPickupTime(order.preferredPickupTime || '');
@@ -1028,6 +1044,46 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   // Order item package prices are already net of client offers. Do not subtract
   // order.discounts again or the edit total double-counts the same discount.
   const total = Math.max(0, roundMoney(subtotal + (Number.isFinite(shipping) ? shipping : 0), currency));
+  const updateReturnRequest = async (requestId: number, status: 'Accepted' | 'Rejected') => {
+    if (!user?.id || returnProcessing) return;
+    setReturnProcessing(true);
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnRequestId: requestId, returnRequestStatus: status, userId: user.id }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      setSavedReturnRequests(current => current.map(request => request.id === requestId ? { ...request, status } : request));
+      if (status === 'Accepted') setOrderStatus('Returned');
+      // Refresh the authoritative credit from the API rather than guessing the accepted amount.
+      if (orderId) {
+        const updated = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}&userId=${user.id}`, { cache: 'no-store' });
+        if (updated.ok) {
+          const next = await updated.json() as LoadedOrder;
+          setSavedReturnCredit(Math.max(0, Number(next.returnCreditAmount ?? 0)));
+          setSavedReturnRequests(next.returnRequests ?? []);
+        }
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to update return request');
+    } finally { setReturnProcessing(false); }
+  };
+  const confirmReturnedItems = async () => {
+    if (!user?.id || !orderId || returnProcessing) return;
+    setReturnProcessing(true);
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, confirmReturnItemsReceived: true, userId: user.id }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const updated = await response.json();
+      setReturnItemsReceivedAt(updated?.order?.returnItemsReceivedAt ?? new Date().toISOString());
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to confirm returned items');
+    } finally { setReturnProcessing(false); }
+  };
+  const netTotalAfterReturn = editing ? Math.max(0, roundMoney(total - savedReturnCredit, currency)) : total;
   const recordNett = isCodPaymentTerms(paymentTerms) || isBankTransferPaymentTerms(paymentTerms);
   const paidAmount = Math.min(total, Math.max(0, Math.round((parseNumberByCurrency(paidInput || '0', currency) || 0) * 100) / 100));
   const unpaidAmount = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
@@ -1696,11 +1752,75 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
                 </tbody>
               </table>
             </div>
+            {editing && (
+              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-white p-4 text-xs text-gray-900">
+                <h3 className="mb-3 text-base font-semibold text-black">Return information</h3>
+                {savedReturnRequests.length === 0 ? (
+                  <p className="text-sm text-gray-500">No return requests.</p>
+                ) : savedReturnRequests.map((request, index) => (
+                  <div key={request.id} className="mb-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="font-medium text-gray-900">Return {index + 1}: {request.reason}{request.reasonDetail ? ` — ${request.reasonDetail}` : ''}</span>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${request.status === 'Accepted' ? 'bg-green-100 text-green-700' : request.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{request.status}</span>
+                    </div>
+                    {request.createdAt && <p className="mb-2 text-gray-500">{new Date(request.createdAt).toLocaleString()}</p>}
+                    {!!request.imageUrls?.length && (
+                      <div className="my-2 flex flex-wrap gap-2">
+                        {request.imageUrls.slice(0, 5).map((url, index) => (
+                          <a key={index} href={url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-md border border-gray-200">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={url} alt={`Return evidence ${index + 1}`} className="h-full w-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {!!request.items?.length && (
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full text-[11px] text-black">
+                          <thead><tr className="border-b border-gray-200 text-gray-500">
+                            {['PRODUCT', 'STOCK TYPE', 'QTY', 'UNIT PRICE', 'CREDIT'].map(label => <th key={label} className="py-1.5 text-left font-medium uppercase">{label}</th>)}
+                          </tr></thead>
+                          <tbody>{request.items.map(item => (
+                            <tr key={item.id} className="border-b border-gray-200">
+                              <td className="py-1.5"><span className="font-medium">{item.productNameSnapshot}</span>{item.variantNameSnapshot && <span className="block text-gray-500">{item.variantNameSnapshot}</span>}</td>
+                              <td className="py-1.5">{item.packageType || '—'}</td>
+                              <td className="py-1.5">{item.quantityReturned}</td>
+                              <td className="py-1.5">{formatCurrency(Number(item.unitPriceSnapshot || 0), currency)}</td>
+                              <td className="py-1.5 text-right">{formatCurrency(Number(item.lineCreditAmount || 0), currency)}</td>
+                            </tr>
+                          ))}</tbody>
+                        </table>
+                        <div className="mt-2 flex justify-between font-semibold text-black"><span>Return credit</span><span>{formatCurrency(Number(request.creditAmount ?? request.items.reduce((sum, item) => sum + Number(item.lineCreditAmount || 0), 0)), currency)}</span></div>
+                      </div>
+                    )}
+                    {request.status === 'Pending' && (
+                      <div className="mt-3 flex gap-2">
+                        <button type="button" disabled={returnProcessing} onClick={() => void updateReturnRequest(request.id, 'Accepted')} className="rounded-md bg-green-600 px-3 py-1.5 font-semibold text-white hover:bg-green-700 disabled:opacity-50">Accept</button>
+                        <button type="button" disabled={returnProcessing} onClick={() => void updateReturnRequest(request.id, 'Rejected')} className="rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:opacity-50">Reject</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {savedReturnRequests.some(request => request.status === 'Accepted') && orderStatus === 'Returned' && (
+                  <div className="mb-3 border-t border-gray-200 pt-3">
+                    <h4 className="mb-2 text-sm font-semibold text-black">Returned items received</h4>
+                    {returnItemsReceivedAt ? <p className="text-green-700">Received on {new Date(returnItemsReceivedAt).toLocaleString()}</p>
+                      : returnFleetId && !returnCollectedAt ? <p className="text-amber-700">Waiting for the driver to collect returned items.</p>
+                      : <button type="button" disabled={returnProcessing} onClick={() => void confirmReturnedItems()} className="rounded-md bg-[#0a61d7] px-3 py-1.5 font-semibold text-white hover:bg-[#084ba6] disabled:opacity-50">Confirm returned items received</button>}
+                  </div>
+                )}
+                {savedReturnCredit > 0 && <>
+                  <div className="mb-2 flex justify-between font-semibold text-gray-900"><span>Total cost before return</span><span>{formatCurrency(total, currency)}</span></div>
+                  <div className="flex justify-between font-semibold text-gray-900"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
+                  <div className="mt-2 flex justify-between font-semibold text-gray-900"><span>Net order total after return</span><span>{formatCurrency(netTotalAfterReturn, currency)}</span></div>
+                </>}
+              </div>
+            )}
           </section>
 
           <section className="border-b border-[#e6e6e6] p-4">
             <h2 className="mb-4 text-sm font-semibold text-black">{tDetails('totalOrder.title')}</h2>
-            <p className="mb-4 text-2xl font-bold text-[#0a61d7]">{formatCurrency(total, currency)}</p>
+            <p className="mb-4 text-2xl font-bold text-[#0a61d7]">{formatCurrency(netTotalAfterReturn, currency)}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               {editing && orderId && (
                 <div className="sm:col-span-2">
