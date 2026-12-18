@@ -1,5 +1,5 @@
-import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 'use client';
+import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
