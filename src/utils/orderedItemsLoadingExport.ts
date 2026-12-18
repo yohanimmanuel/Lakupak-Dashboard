@@ -50,22 +50,43 @@ export async function downloadLoadingDocx(company: string, from: string, to: str
 }
 const pdfSafe = (s: unknown) => String(s ?? '').normalize('NFKD').replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g, '\\$&');
 export function downloadLoadingPdf(company: string, from: string, to: string, rows: LoadingRow[], orderCount: number, missingSkus: number) {
-  const pages: string[][] = [[]];
-  const lines = [company.toUpperCase(), 'ORDERED ITEMS - LOADING LIST', `Order dates: ${from} to ${to} | ${orderCount} eligible orders`, 'SKU | Variant | Unit | Qty | Lines', ...rows.map(r => `${r.sku} | ${r.variant} | ${r.unit} | ${r.quantity} | ${r.orders}`), `Check quantities before dispatch. Missing SKU lines excluded: ${missingSkus}`];
-  for (const line of lines) { if (pages[pages.length-1].length >= 46) pages.push([]); pages[pages.length-1].push(line); }
-  const objects: string[] = ['','<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const pageRows = 35;
+  const chunks: LoadingRow[][] = [];
+  for (let i = 0; i < rows.length; i += pageRows) chunks.push(rows.slice(i, i + pageRows));
+  if (!chunks.length) chunks.push([]);
+  const objects: string[] = ['', '<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const kids: number[] = [];
-  for (const page of pages) {
-    const stream = 'BT /F1 10 Tf 45 790 Td 13 TL ' + page.map((line,i) => `${i ? 'T* ' : ''}(${pdfSafe(line).slice(0,105)}) Tj`).join(' ') + ' ET';
-    const pageId = objects.length; const streamId = pageId + 1; kids.push(pageId);
+  const draw = (x: number, y: number, text: unknown, size = 9) =>
+    `BT /F1 ${size} Tf ${x} ${y} Td (${pdfSafe(text).slice(0, 72)}) Tj ET\n`;
+  for (let page = 0; page < chunks.length; page++) {
+    let stream = draw(180, 793, company.toUpperCase(), 14);
+    stream += draw(180, 768, 'ORDERED ITEMS - LOADING LIST', 12);
+    stream += draw(45, 742, `Order dates: ${from} to ${to} | ${orderCount} eligible orders`);
+    stream += draw(45, 719, 'SKU', 9) + draw(185, 719, 'Variant / Item') + draw(390, 719, 'Unit') + draw(460, 719, 'Qty') + draw(510, 719, 'Lines');
+    stream += '0.7 w 45 711 m 555 711 l S\n';
+    chunks[page].forEach((row, index) => {
+      const y = 692 - index * 17;
+      stream += draw(45, y, row.sku) + draw(185, y, row.variant) + draw(390, y, row.unit) + draw(460, y, row.quantity) + draw(510, y, row.orders);
+      stream += `0.3 w 45 ${y - 5} m 555 ${y - 5} l S\n`;
+    });
+    stream += draw(45, 55, `Verify SKU and quantities before dispatch. Missing SKU lines: ${missingSkus}`, 8);
+    stream += draw(475, 40, `Page ${page + 1} / ${chunks.length}`, 8);
+    const pageId = objects.length;
+    const streamId = pageId + 1;
+    kids.push(pageId);
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${streamId} 0 R >>`);
-    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
   }
-  objects[2] = `<< /Type /Pages /Kids [${kids.map(n=>n+' 0 R').join(' ')}] /Count ${kids.length} >>`;
-  let output = '%PDF-1.4\n'; const offsets = [0];
-  for (let i=1;i<objects.length;i++) { offsets[i] = output.length; output += `${i} 0 obj\n${objects[i]}\nendobj\n`; }
-  const xref = output.length; output += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let i=1;i<objects.length;i++) output += String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  objects[2] = `<< /Type /Pages /Kids [${kids.map(n => n + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let output = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let i = 1; i < objects.length; i++) {
+    offsets[i] = output.length;
+    output += `${i} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xref = output.length;
+  output += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objects.length; i++) output += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
   output += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  download(new Blob([output], { type:'application/pdf' }), `ordered-items-${from}-to-${to}.pdf`);
+  download(new Blob([output], { type: 'application/pdf' }), `ordered-items-${from}-to-${to}.pdf`);
 }
