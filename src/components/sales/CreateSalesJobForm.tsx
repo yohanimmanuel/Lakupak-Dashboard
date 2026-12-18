@@ -552,7 +552,7 @@ export default function CreateSalesJobForm({
           ...(editing ? { replaceIds: editing.replaceIds } : {}),
         },
       );
-      notifySaveSuccess();
+      notifySaveSuccess('Sales jobs have been saved successfully.');
       router.push('/sales/jobs');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Request failed';
