@@ -1154,20 +1154,6 @@ export default function OrderDetails({ order, onBack }: OrderDetailsProps) {
               </table>
             </div>
 
-            {Number(order.returnCreditAmount) > 0 && (
-              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-gray-50 p-3 text-xs">
-                <h4 className="mb-2 text-sm font-semibold text-gray-900">Return information</h4>
-                {(order.returnRequests ?? []).filter(request => request.status === 'Accepted').flatMap(request => request.items ?? []).map(item => (
-                  <div key={item.id} className="flex justify-between gap-3 border-b border-gray-200 py-1.5">
-                    <span>{item.productNameSnapshot}{item.variantNameSnapshot ? ` — ${item.variantNameSnapshot}` : ''} · {item.quantityReturned} returned</span>
-                    <span>{formatMoney(item.lineCreditAmount)}</span>
-                  </div>
-                ))}
-                <div className="mt-2 flex justify-between font-medium"><span>Return credit</span><span className="text-red-600">−{formatMoney(Number(order.returnCreditAmount))}</span></div>
-                <div className="mt-2 flex justify-between font-semibold"><span>Net after return</span><span>{formatMoney(orderTotal)}</span></div>
-              </div>
-            )}
-
             {/* Pagination Controls */}
               {totalEarningsPages > 1 && (
                 <div className="flex justify-center items-center gap-2 mt-4">
