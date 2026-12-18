@@ -51,7 +51,7 @@ export default function OrdersCards({ orders }: OrdersCardsProps) {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 @3xl/main:grid-cols-2 @5xl/main:grid-cols-3">
+    <div className="grid h-full grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-rows-3 [&>*]:min-h-0">
       <AnalyticsMetricCard
         title={tCards('totalOrders')}
         value={totalOrders.toLocaleString()}

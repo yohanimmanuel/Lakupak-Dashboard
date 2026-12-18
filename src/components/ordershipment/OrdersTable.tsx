@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from 'next/navigation';
-import { Search, Edit, Filter, ChevronDown, ChevronLeft, ChevronRight, Archive, Trash, Trash2, ShoppingCart, AlertCircle, Loader2, Calendar } from "lucide-react";
+import { Search, Edit, Filter, ChevronDown, ChevronLeft, ChevronRight, Archive, Trash, Trash2, ShoppingCart, AlertCircle, Loader2, Calendar, Download, X } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { useUserStore } from '@/store/userStore';
 import { formatDateLong } from '@/utils/dateUtils';
@@ -9,6 +9,7 @@ import { formatCurrency, getDefaultCurrency } from '@/utils/currencyUtils';
 import { Order, OrderTableRow } from '@/types/order';
 import { useOrdersTranslations } from '@/hooks/useOrdersTranslations';
 import { TABLE_PAGE_SIZE, getVisiblePageNumbers } from '@/utils/tablePagination';
+import { buildLoadingRows, downloadLoadingDocx, downloadLoadingPdf } from '@/utils/orderedItemsLoadingExport';
 
 /** Order totals arrive from the API as numeric decimal values, not locale-formatted input. */
 function formatOrderTableTotal(value: number | string | null | undefined, currency: string): string {
@@ -105,7 +106,11 @@ export default function OrdersTable({
   
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [selectedDate, setSelectedDate] = useState("");
+  const [showLoadingModal, setShowLoadingModal] = useState(false);
+  const [loadingFrom, setLoadingFrom] = useState("");
+  const [loadingTo, setLoadingTo] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [selectedStatusTab, setSelectedStatusTab] = useState("All");
   const [selectedPaymentTab, setSelectedPaymentTab] = useState("All");
   const [selectedDeliveryMethod, setSelectedDeliveryMethod] = useState("All Methods");
@@ -120,12 +125,15 @@ export default function OrdersTable({
 
   const datedOrders = useMemo(() => {
     const list = Array.isArray(orders) ? orders : [];
-    if (!selectedDate) return list;
+    if (!dateFrom && !dateTo) return list;
     return list
-      .filter((order) => orderDay(order) === selectedDate)
+      .filter((order) => { const day = orderDay(order); return day !== null && (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo); })
       .sort((a, b) => (orderTimestamp(a) ?? 0) - (orderTimestamp(b) ?? 0));
-  }, [orders, selectedDate]);
+  }, [orders, dateFrom, dateTo]);
 
+  const companyName = useUserStore(state => state.user?.company?.name) || 'Distributor';
+  const loadingManifest = useMemo(() => buildLoadingRows(orders, loadingFrom, loadingTo), [orders, loadingFrom, loadingTo]);
+  const validLoadingDates = Boolean(loadingFrom && loadingTo && loadingFrom <= loadingTo);
   const tableRows = datedOrders.map(orderToTableRowAction);
   
   let filteredOrders = tableRows;
@@ -168,7 +176,7 @@ export default function OrdersTable({
   }
   
   const emptyMessage = datedOrders.length === 0
-    ? (selectedDate ? tTable('emptyOnDate') : tTable('empty'))
+    ? (dateFrom || dateTo ? tTable('emptyOnDate') : tTable('empty'))
     : tTable('noMatchingResults');
 
   const totalRows = filteredOrders.length;
@@ -475,9 +483,34 @@ export default function OrdersTable({
 
   return (
     <div className="mx-auto mt-3 w-full min-w-0 rounded-lg border border-[#e6e6e6] bg-white p-4" data-tour="orders-table">
+      {showLoadingModal && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4" role="presentation">
+          <div role="dialog" aria-modal="true" aria-labelledby="ordered-items-modal-title" className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white text-gray-900 shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+              <h2 id="ordered-items-modal-title" className="text-lg font-semibold">Ordered Items for Loading</h2>
+              <button type="button" aria-label="Close" onClick={() => setShowLoadingModal(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <div className="space-y-4 px-5 py-5">
+              <p className="text-sm text-gray-600">Generate a SKU-level loading list for orders awaiting dispatch (Pending, Confirmed or Packed). Dates are inclusive.</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-sm">From date<input type="date" value={loadingFrom} max={loadingTo || undefined} onChange={e=>setLoadingFrom(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
+                <label className="flex flex-col gap-1 text-sm">To date<input type="date" value={loadingTo} min={loadingFrom || undefined} onChange={e=>setLoadingTo(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
+              </div>
+              <p className="text-sm text-gray-600">{validLoadingDates ? `${loadingManifest.orderCount} orders · ${loadingManifest.rows.length} SKU rows` : 'Select a valid date range, including the same start and end date.'}</p>
+              {loadingManifest.missingSkus > 0 && validLoadingDates && <p className="text-sm text-amber-700">{loadingManifest.missingSkus} order lines have no SKU snapshot; fallback identifiers will be shown.</p>}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-4">
+              <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button>
+              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => void downloadLoadingDocx(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50"><Download className="h-4 w-4"/>Download DOCX</button>
+              <button type="button" disabled={!validLoadingDates || !loadingManifest.rows.length} onClick={() => downloadLoadingPdf(companyName,loadingFrom,loadingTo,loadingManifest.rows,loadingManifest.orderCount,loadingManifest.missingSkus)} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Download className="h-4 w-4"/>Download PDF</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Status Tabs - compact to label width; scroll horizontally when AI panel narrows the card */}
       <div className="mb-4 w-full min-w-0">
-        <div className="w-full overflow-x-auto">
+        <div className="flex w-full min-w-0 items-center gap-3">
+        <div className="min-w-0 flex-1 overflow-x-auto">
           <div className="relative inline-flex w-max overflow-hidden rounded-lg bg-gray-100">
             {/* Sliding Indicator */}
             <div
@@ -515,6 +548,10 @@ export default function OrdersTable({
             ))}
           </div>
         </div>
+        <button type="button" onClick={() => { setLoadingFrom(dateFrom); setLoadingTo(dateTo); setShowLoadingModal(true); }} className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
+          <Download className="h-4 w-4" /> Ordered Items
+        </button>
+        </div>
       </div>
       
       {/* Search full width; filters stack below */}
@@ -533,21 +570,14 @@ export default function OrdersTable({
         </div>
 
         <div className="flex w-full min-w-0 flex-col gap-2 @4xl/main:flex-row @4xl/main:flex-wrap @4xl/main:items-center">
-          <label className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700 @4xl/main:w-auto">
-            <Calendar className="h-4 w-4 shrink-0 text-gray-500" />
-            <span className="shrink-0">{tTable('dateFilter')}</span>
-            <input
-              type="date"
-              value={selectedDate}
-              aria-label={tTable('dateFilterAria')}
-              onChange={(event) => {
-                setSelectedDate(event.target.value);
-                setSelectedOrders([]);
-                setPage(1);
-              }}
-              className="bg-transparent text-sm text-black focus:outline-none"
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm text-gray-700">
+            <Calendar className="h-4 w-4 text-gray-500" />
+            <label htmlFor="orders-date-from">From</label>
+            <input id="orders-date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={e => { setDateFrom(e.target.value); setSelectedOrders([]); setPage(1); }} className="bg-transparent text-sm text-black focus:outline-none" />
+            <span className="text-gray-400">–</span>
+            <label htmlFor="orders-date-to">To</label>
+            <input id="orders-date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={e => { setDateTo(e.target.value); setSelectedOrders([]); setPage(1); }} className="bg-transparent text-sm text-black focus:outline-none" />
+          </div>
 
           {/* Payment Status Filter */}
           <div className="relative w-full @4xl/main:w-auto">

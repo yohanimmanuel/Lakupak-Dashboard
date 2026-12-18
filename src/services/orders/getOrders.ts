@@ -446,6 +446,19 @@ async function getOrdersHandlerWithActor(
 
     const orders = initialOrders;
 
+    // Resolve historical order lines to their actual variant SKU, in one batched query.
+    // Snapshot SKU remains the fallback when the original variant has been deleted.
+    const variantIds = [...new Set(orders.flatMap(order =>
+      order.orderItemsRel.map(item => item.variantOptionId).filter((id): id is number => id != null),
+    ))];
+    const variantSkuRows = variantIds.length
+      ? await prisma.variantOption.findMany({
+          where: { id: { in: variantIds } },
+          select: { id: true, sku: true },
+        })
+      : [];
+    const skuByVariantId = new Map(variantSkuRows.map(variant => [variant.id, variant.sku]));
+
     // Persist live rates onto Pending POs (same as order detail) for marketplace buyers.
     const previewByOrderId = await loadPendingOrderPricePreviews(orders);
 
@@ -475,7 +488,7 @@ async function getOrdersHandlerWithActor(
             : [],
         productDeleted: !oi.product,
         productNameSnapshot: oi.productNameSnapshot || null,
-        productSkuSnapshot: oi.productSkuSnapshot || null,
+        productSkuSnapshot: (oi.variantOptionId != null ? skuByVariantId.get(oi.variantOptionId) : null) || oi.productSkuSnapshot || null,
         productTypeSnapshot: oi.productTypeSnapshot || null,
         variantNameSnapshot: oi.variantNameSnapshot || null,
         variantId: oi.variantId || null,
