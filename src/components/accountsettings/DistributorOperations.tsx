@@ -1,4 +1,5 @@
 'use client';
+import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Building2, Upload, X, Edit3, Save, AlertCircle, CheckCircle, MapPin, Phone, Mail, Shield, Clock, Truck, ChevronDown } from 'lucide-react';
@@ -646,24 +647,7 @@ export default function DistributorOperations() {
             <Edit3 className="w-4 h-4" />
             {tDistributor('edit')}
           </button>
-        ) : (
-          <div className="flex gap-2">
-            <button
-              onClick={handleSave}
-              disabled={isLoading || !hasChanges}
-              className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 flex items-center gap-2 transition-colors disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              {isLoading ? tDistributor('saving') : tDistributor('save')}
-            </button>
-            <button
-              onClick={handleCancel}
-              className="px-4 py-2 bg-white border border-gray-200 text-black text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors"
-            >
-              {tDistributor('cancel')}
-            </button>
-          </div>
-        )}
+        ) : null}
       </div>
 
       {/* Error/Success Messages */}
@@ -674,19 +658,7 @@ export default function DistributorOperations() {
         </div>
       )}
 
-      {success && (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
-          <CheckCircle className="w-5 h-5 text-green-500" />
-          <span className="text-green-700 text-sm flex-1">{success}</span>
-          <button
-            onClick={() => setSuccess('')}
-            className="text-green-500 hover:text-green-700 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
+      {success && <SaveSuccessToast title={success} />}
       {/* Company Profile Section */}
       <div className="bg-white rounded-lg border border-gray-200 p-4">
         <h2 className="text-md font-semibold text-gray-900 mb-4 flex items-center gap-2">
@@ -1328,6 +1300,12 @@ export default function DistributorOperations() {
           </div>
         </div>
       </div>
+      {isEditing && (
+        <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex items-center justify-end gap-2 border-t border-gray-200 bg-white px-4 py-4">
+          <button type="button" onClick={handleCancel} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">{tDistributor('cancel')}</button>
+          <button type="button" onClick={handleSave} disabled={isLoading || !hasChanges} className="flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-semibold text-white hover:bg-[#084ba6] disabled:opacity-50"><Save className="h-4 w-4" />{isLoading ? tDistributor('saving') : tDistributor('save')}</button>
+        </div>
+      )}
     </div>
   );
 }
