@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -594,6 +595,7 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
         status: formData.status === 'active' ? 'active' : 'draft',
         allowIncomplete: false,
       });
+      notifySaveSuccess('Rate has been saved successfully.');
       router.push('/offers/rates');
     } catch (err) {
       setError(err instanceof Error ? err.message : tCreatePage('saveFailed'));
