@@ -372,7 +372,7 @@ export default function EditSalesAgentPage() {
       });
 
       if (result.updateSalesAgent) {
-        notifySaveSuccess();
+        notifySaveSuccess('Sales agent has been updated successfully.');
         router.push(`/sales/team/details?id=${agentId}`);
       }
     } catch (error) {
