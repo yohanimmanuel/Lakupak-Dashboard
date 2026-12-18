@@ -3,6 +3,7 @@
 import React, { useState, createContext, useContext, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Menu from '@/components/Menu';
+import SaveSuccessToastHost from '@/components/shared/SaveSuccessToastHost';
 import Navbar from '@/components/Navbar';
 import { useUserStore } from '@/store/userStore';
 import { useAuthHydration } from '@/hooks/useAuthHydration';
@@ -153,6 +154,7 @@ export default function DashboardClientLayout({ children }: { children: React.Re
           </div>
         </div>
         <ApplyingOverlayLayer />
+        <SaveSuccessToastHost />
       </div>
       </ApplyingOverlayProvider>
       </LakuAiPanelProvider>
