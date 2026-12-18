@@ -141,7 +141,7 @@ export default function OrdersGPS({ orders }: OrdersGPSProps) {
 
   return (
     <>
-      <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-4">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-4">
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h3 className="text-lg font-semibold text-gray-900">{tGps('title')}</h3>
           <div className="flex items-center gap-3">
@@ -188,7 +188,7 @@ export default function OrdersGPS({ orders }: OrdersGPSProps) {
         
         {/* Map */}
         {isGeocoding && mapMarkers.length === 0 ? (
-          <div className="flex h-[360px] items-center justify-center rounded-lg bg-gray-100">
+          <div className="flex min-h-[360px] flex-1 items-center justify-center rounded-lg bg-gray-100">
               <div className="text-center">
               <Loader2 className="w-12 h-12 text-gray-400 mx-auto mb-3 animate-spin" />
               <p className="text-gray-500 font-medium">{tGps('loadingMap')}</p>
@@ -196,16 +196,19 @@ export default function OrdersGPS({ orders }: OrdersGPSProps) {
             </div>
           </div>
         ) : mapMarkers.length > 0 ? (
-          <MapComponent
-            accessToken={mapboxToken}
-            markers={mapMarkers}
-            center={mapCenter}
-            height="360px"
-            showControls={true}
-            onMarkerClick={handleMarkerClick}
-          />
+          <div className="min-h-[360px] flex-1">
+            <MapComponent
+              accessToken={mapboxToken}
+              markers={mapMarkers}
+              center={mapCenter}
+              height="100%"
+              className="h-full min-h-[360px]"
+              showControls={true}
+              onMarkerClick={handleMarkerClick}
+            />
+          </div>
           ) : (
-          <div className="bg-gray-100 rounded-lg h-[360px] flex items-center justify-center">
+          <div className="flex min-h-[360px] flex-1 items-center justify-center rounded-lg bg-gray-100">
             <div className="text-center w-full">
               <MapPin className="w-10 h-10 text-gray-400 mx-auto mb-3" />
               <p className="text-gray-500 font-medium">{emptyMapMessage}</p>
