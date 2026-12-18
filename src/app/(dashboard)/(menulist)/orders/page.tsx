@@ -267,13 +267,10 @@ export default function OrdersPage() {
         {/* Orders Content — keep mounted while loading so product-tour anchors exist */}
         {!error && (
           <>
-            {/* Stat cards above full-width map */}
-            <div className="mb-3" data-tour="orders-cards">
-              <OrdersCards orders={orders} />
-            </div>
-
-            <div className="mb-3 w-full" data-tour="orders-map">
-              <OrdersGPS orders={orders} />
+            {/* Map and metrics share one responsive row with matching height. */}
+            <div className="mb-3 grid min-w-0 grid-cols-1 items-stretch gap-3 @5xl/main:grid-cols-2">
+              <div className="min-w-0" data-tour="orders-map"><OrdersGPS orders={orders} /></div>
+              <div className="min-w-0" data-tour="orders-cards"><OrdersCards orders={orders} /></div>
             </div>
 
             {/* Orders Table Section */}
