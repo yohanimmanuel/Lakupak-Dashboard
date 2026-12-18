@@ -3,7 +3,7 @@
 import JSZip from 'jszip';
 import type { Order } from '@/types/order';
 
-export type LoadingRow = { sku: string; variant: string; unit: string; quantity: number; orders: number };
+export type LoadingRow = { sku: string; productName: string; variant: string; unit: string; quantity: number; orders: number };
 const eligible = new Set(['Pending', 'Confirmed', 'Packed']);
 export const inDateRange = (order: Order, from: string, to: string) => {
   const date = new Date(order.orderDate);
