@@ -260,7 +260,7 @@ export default function EditFleetPage() {
     if (driverPassword) {
       setFormData((prev) => ({ ...prev, driverPassword: undefined }));
     }
-    notifySaveSuccess();
+    notifySaveSuccess('Fleet information has been updated successfully.');
     router.push(`/logistics/details?id=${fleetId}`);
   };
 
