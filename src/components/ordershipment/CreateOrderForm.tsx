@@ -1810,6 +1810,7 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
                   </div>
                 )}
                 {savedReturnCredit > 0 && <>
+                  <div className="mb-2 flex justify-between font-semibold text-gray-900"><span>Total cost before return</span><span>{formatCurrency(total, currency)}</span></div>
                   <div className="flex justify-between font-semibold text-gray-900"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
                   <div className="mt-2 flex justify-between font-semibold text-gray-900"><span>Net order total after return</span><span>{formatCurrency(netTotalAfterReturn, currency)}</span></div>
                 </>}
