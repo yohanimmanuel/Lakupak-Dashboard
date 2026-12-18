@@ -135,6 +135,7 @@ export default function OrdersTable({
   const companyName = useUserStore(state => state.user?.company?.name) || 'Distributor';
   const loadingManifest = useMemo(() => buildLoadingRows(orders, loadingFrom, loadingTo), [orders, loadingFrom, loadingTo]);
   const validLoadingDates = Boolean(loadingFrom && loadingTo && loadingFrom <= loadingTo);
+  const netTotalByOrderId = new Map(datedOrders.map(order => [order.orderId, calculateNetOrderAmount(order)]));
   const tableRows = datedOrders.map(orderToTableRowAction);
   
   let filteredOrders = tableRows;
@@ -821,7 +822,7 @@ export default function OrdersTable({
                      {translateOrderStatus(order.orderStatus)}
                    </span>
                  </td>
-                 <td className="py-3 px-4 text-[#0a61d7] font-semibold">{formatOrderTableTotal(calculateNetOrderAmount(order), userCurrency)}</td>
+                 <td className="py-3 px-4 text-[#0a61d7] font-semibold">{formatOrderTableTotal(netTotalByOrderId.get(order.orderId) ?? order.totalAmount, userCurrency)}</td>
                  <td className="py-3 px-4 text-black">{order.items}</td>
                  <td className="py-3 px-4 text-black">{translateDeliveryMethod(order.deliveryMethod)}</td>
                  <td className="py-3 px-4 text-black">{order.trackingNumber || tShared('notAvailable')}</td>
@@ -959,7 +960,7 @@ export default function OrdersTable({
               </div>
                              <div className="text-xs text-gray-500">{tTable('mobileLabels.date')} <span className="text-black font-medium">{formatDateLong(order.orderDate)}</span></div>
                <div className="text-xs text-gray-500">{tTable('mobileLabels.status')} <span className={`inline-block px-2 py-1 rounded-full font-bold ${getStatusColor(order.orderStatus)}`}>{translateOrderStatus(order.orderStatus)}</span></div>
-                               <div className="text-xs text-gray-500">{tTable('mobileLabels.total')} <span className="text-[#0a61d7] font-semibold">{formatOrderTableTotal(calculateNetOrderAmount(order), userCurrency)}</span></div>
+                               <div className="text-xs text-gray-500">{tTable('mobileLabels.total')} <span className="text-[#0a61d7] font-semibold">{formatOrderTableTotal(netTotalByOrderId.get(order.orderId) ?? order.totalAmount, userCurrency)}</span></div>
                <div className="text-xs text-gray-500">{tTable('mobileLabels.items')} <span className="text-black font-medium">{order.items}</span></div>
                <div className="text-xs text-gray-500">{tTable('mobileLabels.delivery')} <span className="text-black font-medium">{translateDeliveryMethod(order.deliveryMethod)}</span></div>
                <div className="text-xs text-gray-500">{tTable('mobileLabels.tracking')} <span className="text-black font-medium">{order.trackingNumber || tShared('notAvailable')}</span></div>
