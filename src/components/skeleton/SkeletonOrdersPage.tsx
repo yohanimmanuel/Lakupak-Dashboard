@@ -1,12 +1,12 @@
 /**
  * Skeleton for the Orders page.
- * Matches layout: header → stat cards → GPS map → orders table
+ * Matches layout: header → GPS map left + six metric cards right → orders table
  */
 import { Skeleton } from '@/components/ui/Skeleton';
 
 function StatCard() {
   return (
-    <div className="rounded-lg border border-[#e6e6e6] bg-white p-4 flex flex-col gap-3">
+    <div className="flex min-h-[155px] flex-col gap-3 rounded-lg border border-[#e6e6e6] bg-white p-4">
       <div className="flex items-center gap-3 pb-3 border-b border-[#e6e6e6]">
         <Skeleton className="h-12 w-12 rounded-lg shrink-0" />
         <div className="flex flex-col gap-1.5">
@@ -55,32 +55,35 @@ export function SkeletonOrdersPage() {
           </div>
         </div>
 
-        {/* Stat cards */}
-        <div className="grid grid-cols-2 @5xl/main:grid-cols-4 gap-3 mb-3">
-          {[...Array(4)].map((_, i) => <StatCard key={i} />)}
-        </div>
-
-        {/* GPS Map placeholder */}
-        <div className="rounded-lg border border-[#e6e6e6] bg-white overflow-hidden mb-3">
-          {/* Map header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[#e6e6e6]">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-5 w-5 rounded" />
-              <Skeleton className="h-4 w-36" />
+        {/* Match Orders page: map on left, six metric cards in a 2x3 grid on right. */}
+        <div className="mb-3 grid min-w-0 grid-cols-1 items-stretch gap-3 @5xl/main:grid-cols-2">
+          <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-4">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <Skeleton className="h-6 w-48" />
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-9 w-36 rounded-lg" />
+                <Skeleton className="h-9 w-9 rounded-lg" />
+              </div>
             </div>
-            <Skeleton className="h-7 w-24 rounded-lg" />
+            <Skeleton className="min-h-[360px] w-full flex-1 rounded-lg" />
           </div>
-          {/* Map canvas area */}
-          <Skeleton className="w-full h-64" />
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-rows-3">
+            {Array.from({ length: 6 }, (_, i) => <StatCard key={i} />)}
+          </div>
         </div>
 
-        {/* Orders table */}
-        <div className="rounded-lg border border-[#e6e6e6] bg-white overflow-hidden">
-          {/* Table search/filter bar */}
-          <div className="flex items-center gap-3 p-4 border-b border-[#e6e6e6]">
-            <Skeleton className="h-9 flex-1 max-w-xs rounded-lg" />
-            <Skeleton className="h-9 w-28 rounded-lg" />
-            <Skeleton className="h-9 w-24 rounded-lg hidden sm:block" />
+        {/* Orders table: status tabs, ordered-items action, search, date range and filters. */}
+        <div className="overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-4">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <Skeleton className="h-10 w-full max-w-[850px] rounded-lg" />
+            <Skeleton className="h-10 w-36 shrink-0 rounded-lg" />
+          </div>
+          <Skeleton className="mb-3 h-10 w-full rounded-lg" />
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <Skeleton className="h-10 w-72 rounded-lg" />
+            <Skeleton className="h-10 w-28 rounded-lg" />
+            <Skeleton className="h-10 w-32 rounded-lg" />
+            <Skeleton className="h-10 w-32 rounded-lg" />
           </div>
           {/* Column headers */}
           <div className="flex items-center gap-4 px-4 py-3 bg-gray-50 border-b border-[#e6e6e6]">
