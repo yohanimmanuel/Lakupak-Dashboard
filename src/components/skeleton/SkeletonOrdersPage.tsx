@@ -56,8 +56,8 @@ export function SkeletonOrdersPage() {
         </div>
 
         {/* Match Orders page: map on left, six metric cards in a 2x3 grid on right. */}
-        <div className="mb-3 grid min-w-0 grid-cols-1 items-start gap-3 @5xl/main:grid-cols-2">
-          <div className="min-w-0 overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-4">
+        <div className="mb-3 grid min-w-0 grid-cols-1 items-stretch gap-3 @5xl/main:grid-cols-2">
+          <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-[#e6e6e6] bg-white p-4">
             <div className="mb-4 flex items-center justify-between gap-3">
               <Skeleton className="h-6 w-48" />
               <div className="flex items-center gap-2">
@@ -65,7 +65,7 @@ export function SkeletonOrdersPage() {
                 <Skeleton className="h-9 w-9 rounded-lg" />
               </div>
             </div>
-            <Skeleton className="h-[360px] w-full rounded-lg" />
+            <Skeleton className="min-h-[360px] w-full flex-1 rounded-lg" />
           </div>
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-rows-3">
             {Array.from({ length: 6 }, (_, i) => <StatCard key={i} />)}
