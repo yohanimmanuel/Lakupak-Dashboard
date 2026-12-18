@@ -128,7 +128,10 @@ type LoadedOrder = {
   paymentStatus?: string;
   amountPaid?: number | null;
   returnCreditAmount?: number | null;
-  returnRequests?: Array<{ id: number; status: string; reason: string; creditAmount?: number | null; items?: Array<{ id: number; productNameSnapshot: string; variantNameSnapshot?: string | null; quantityReturned: number; lineCreditAmount: number }> }>;
+  fleetId?: number | null;
+  returnCollectedAt?: string | null;
+  returnItemsReceivedAt?: string | null;
+  returnRequests?: Array<{ id: number; status: string; reason: string; reasonDetail?: string | null; createdAt?: string | null; imageUrls?: string[]; creditAmount?: number | null; items?: Array<{ id: number; productNameSnapshot: string; variantNameSnapshot?: string | null; packageType?: string | null; quantityReturned: number; unitPriceSnapshot?: number; lineCreditAmount: number }> }>;
   deliveryMethod?: string;
   paymentTerms?: string;
   shippingFee?: number;
@@ -517,6 +520,10 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   const [loading, setLoading] = useState(true);
   const [orderLoading, setOrderLoading] = useState(editing);
   const [savedReturnCredit, setSavedReturnCredit] = useState(0);
+  const [returnProcessing, setReturnProcessing] = useState(false);
+  const [returnItemsReceivedAt, setReturnItemsReceivedAt] = useState<string | null>(null);
+  const [returnCollectedAt, setReturnCollectedAt] = useState<string | null>(null);
+  const [returnFleetId, setReturnFleetId] = useState<number | null>(null);
   const [savedReturnRequests, setSavedReturnRequests] = useState<NonNullable<LoadedOrder['returnRequests']>>([]);
   const [loadError, setLoadError] = useState('');
   const [clientQuery, setClientQuery] = useState('');
@@ -733,6 +740,9 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
         }
         setUnpaidDraft(null);
         setSavedReturnCredit(Math.max(0, Number(order.returnCreditAmount ?? 0)));
+        setReturnItemsReceivedAt(order.returnItemsReceivedAt ?? null);
+        setReturnCollectedAt(order.returnCollectedAt ?? null);
+        setReturnFleetId(order.fleetId ?? null);
         setSavedReturnRequests(order.returnRequests ?? []);
         setShippingFee(String(order.shippingFee ?? 0));
         setPickupDate(dateInput(order.preferredPickupDate));
@@ -1034,6 +1044,45 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   // Order item package prices are already net of client offers. Do not subtract
   // order.discounts again or the edit total double-counts the same discount.
   const total = Math.max(0, roundMoney(subtotal + (Number.isFinite(shipping) ? shipping : 0), currency));
+  const updateReturnRequest = async (requestId: number, status: 'Accepted' | 'Rejected') => {
+    if (!user?.id || returnProcessing) return;
+    setReturnProcessing(true);
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnRequestId: requestId, returnRequestStatus: status, userId: user.id }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      setSavedReturnRequests(current => current.map(request => request.id === requestId ? { ...request, status } : request));
+      if (status === 'Accepted') setOrderStatus('Returned');
+      // Refresh the authoritative credit from the API rather than guessing the accepted amount.
+      if (orderId) {
+        const updated = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}&userId=${user.id}`, { cache: 'no-store' });
+        if (updated.ok) {
+          const next = await updated.json() as LoadedOrder;
+          setSavedReturnCredit(Math.max(0, Number(next.returnCreditAmount ?? 0)));
+          setSavedReturnRequests(next.returnRequests ?? []);
+        }
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to update return request');
+    } finally { setReturnProcessing(false); }
+  };
+  const confirmReturnedItems = async () => {
+    if (!user?.id || !orderId || returnProcessing) return;
+    setReturnProcessing(true);
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, confirmReturnItemsReceived: true, userId: user.id }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const updated = await response.json();
+      setReturnItemsReceivedAt(updated?.order?.returnItemsReceivedAt ?? new Date().toISOString());
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to confirm returned items');
+    } finally { setReturnProcessing(false); }
+  };
   const recordNett = isCodPaymentTerms(paymentTerms) || isBankTransferPaymentTerms(paymentTerms);
   const paidAmount = Math.min(total, Math.max(0, Math.round((parseNumberByCurrency(paidInput || '0', currency) || 0) * 100) / 100));
   const unpaidAmount = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
