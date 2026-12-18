@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -259,6 +260,7 @@ export default function EditFleetPage() {
     if (driverPassword) {
       setFormData((prev) => ({ ...prev, driverPassword: undefined }));
     }
+    notifySaveSuccess();
     router.push(`/logistics/details?id=${fleetId}`);
   };
 
