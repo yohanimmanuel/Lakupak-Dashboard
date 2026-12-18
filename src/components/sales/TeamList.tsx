@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -445,6 +446,7 @@ export default function TeamList({
         });
       }
 
+      notifySaveSuccess();
       setShowTeamModal(false);
       setEditingTeam(null);
       setTeamName('');
