@@ -127,6 +127,8 @@ type LoadedOrder = {
   orderStatus?: string;
   paymentStatus?: string;
   amountPaid?: number | null;
+  returnCreditAmount?: number | null;
+  returnRequests?: Array<{ id: number; status: string; reason: string; creditAmount?: number | null; items?: Array<{ id: number; productNameSnapshot: string; variantNameSnapshot?: string | null; quantityReturned: number; lineCreditAmount: number }> }>;
   deliveryMethod?: string;
   paymentTerms?: string;
   shippingFee?: number;
@@ -514,6 +516,8 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   const [offers, setOffers] = useState<OfferNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [orderLoading, setOrderLoading] = useState(editing);
+  const [savedReturnCredit, setSavedReturnCredit] = useState(0);
+  const [savedReturnRequests, setSavedReturnRequests] = useState<NonNullable<LoadedOrder['returnRequests']>>([]);
   const [loadError, setLoadError] = useState('');
   const [clientQuery, setClientQuery] = useState('');
   const [buyerId, setBuyerId] = useState('');
@@ -728,6 +732,8 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
           setPaidInput(formatNumberByCurrency(0, user.currency));
         }
         setUnpaidDraft(null);
+        setSavedReturnCredit(Math.max(0, Number(order.returnCreditAmount ?? 0)));
+        setSavedReturnRequests(order.returnRequests ?? []);
         setShippingFee(String(order.shippingFee ?? 0));
         setPickupDate(dateInput(order.preferredPickupDate));
         setPickupTime(order.preferredPickupTime || '');
@@ -1696,6 +1702,24 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
                 </tbody>
               </table>
             </div>
+            {editing && (savedReturnCredit > 0 || savedReturnRequests.length > 0) && (
+              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-gray-50 p-4 text-xs">
+                <h3 className="mb-3 text-sm font-semibold text-gray-900">Return information</h3>
+                {savedReturnRequests.map(request => (
+                  <div key={request.id} className="mb-3 border-b border-gray-200 pb-2">
+                    <div className="mb-1 font-medium">{request.reason} · {request.status}</div>
+                    {(request.items ?? []).map(item => (
+                      <div key={item.id} className="flex justify-between gap-3 py-1">
+                        <span>{item.productNameSnapshot}{item.variantNameSnapshot ? ` — ${item.variantNameSnapshot}` : ''} · {item.quantityReturned} returned</span>
+                        <span>{formatCurrency(Number(item.lineCreditAmount || 0), currency)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                <div className="flex justify-between font-semibold"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
+                <div className="mt-2 flex justify-between font-semibold"><span>Net order total after return</span><span>{formatCurrency(Math.max(0, total - savedReturnCredit), currency)}</span></div>
+              </div>
+            )}
           </section>
 
           <section className="border-b border-[#e6e6e6] p-4">
