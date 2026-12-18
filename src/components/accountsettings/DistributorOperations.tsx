@@ -658,7 +658,7 @@ export default function DistributorOperations() {
         </div>
       )}
 
-      {success && <SaveSuccessToast title={success} />}
+      {success && <SaveSuccessToast title="Changes Saved Successfully!" description="Distributor information has been updated successfully." />}
       {/* Company Profile Section */}
       <div className="bg-white rounded-lg border border-gray-200 p-4">
         <h2 className="text-md font-semibold text-gray-900 mb-4 flex items-center gap-2">
