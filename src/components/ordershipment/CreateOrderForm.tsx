@@ -1703,28 +1703,28 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
               </table>
             </div>
             {editing && (savedReturnCredit > 0 || savedReturnRequests.length > 0) && (
-              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-gray-50 p-4 text-xs">
+              <div className="mt-4 rounded-lg border border-[#e6e6e6] bg-gray-50 p-4 text-xs text-gray-900">
                 <h3 className="mb-3 text-sm font-semibold text-gray-900">Return information</h3>
                 {savedReturnRequests.map(request => (
                   <div key={request.id} className="mb-3 border-b border-gray-200 pb-2">
-                    <div className="mb-1 font-medium">{request.reason} · {request.status}</div>
+                    <div className="mb-1 font-medium text-gray-900">{request.reason} · {request.status}</div>
                     {(request.items ?? []).map(item => (
-                      <div key={item.id} className="flex justify-between gap-3 py-1">
+                      <div key={item.id} className="flex justify-between gap-3 py-1 text-gray-900">
                         <span>{item.productNameSnapshot}{item.variantNameSnapshot ? ` — ${item.variantNameSnapshot}` : ''} · {item.quantityReturned} returned</span>
                         <span>{formatCurrency(Number(item.lineCreditAmount || 0), currency)}</span>
                       </div>
                     ))}
                   </div>
                 ))}
-                <div className="flex justify-between font-semibold"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
-                <div className="mt-2 flex justify-between font-semibold"><span>Net order total after return</span><span>{formatCurrency(Math.max(0, total - savedReturnCredit), currency)}</span></div>
+                <div className="flex justify-between font-semibold text-gray-900"><span>Return credit</span><span className="text-red-600">−{formatCurrency(savedReturnCredit, currency)}</span></div>
+                <div className="mt-2 flex justify-between font-semibold text-gray-900"><span>Net order total after return</span><span>{formatCurrency(netTotalAfterReturn, currency)}</span></div>
               </div>
             )}
           </section>
 
           <section className="border-b border-[#e6e6e6] p-4">
             <h2 className="mb-4 text-sm font-semibold text-black">{tDetails('totalOrder.title')}</h2>
-            <p className="mb-4 text-2xl font-bold text-[#0a61d7]">{formatCurrency(total, currency)}</p>
+            <p className="mb-4 text-2xl font-bold text-[#0a61d7]">{formatCurrency(netTotalAfterReturn, currency)}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               {editing && orderId && (
                 <div className="sm:col-span-2">
