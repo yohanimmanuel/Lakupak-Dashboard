@@ -595,7 +595,7 @@ export function OfferFormPage({ mode }: { mode: 'create' | 'edit' }) {
         status: formData.status === 'active' ? 'active' : 'draft',
         allowIncomplete: false,
       });
-      notifySaveSuccess();
+      notifySaveSuccess('Rate has been saved successfully.');
       router.push('/offers/rates');
     } catch (err) {
       setError(err instanceof Error ? err.message : tCreatePage('saveFailed'));
