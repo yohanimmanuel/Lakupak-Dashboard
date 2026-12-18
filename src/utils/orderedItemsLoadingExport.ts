@@ -21,13 +21,14 @@ export function buildLoadingRows(orders: Order[], from: string, to: string): { r
       const snapshot = String(item.productSkuSnapshot ?? '').trim();
       const sku = snapshot || (item.variantOptionId != null ? `VARIANT-${item.variantOptionId}` : item.productId ? `PRODUCT-${item.productId}` : `ORDER-${order.orderId}-ITEM-${item.id ?? missingSkus}`);
       if (!snapshot) missingSkus++;
-      const variant = String(item.variantNameSnapshot ?? item.productNameSnapshot ?? item.productName ?? '');
+      const productName = String(item.productNameSnapshot ?? item.productName ?? 'Unknown Product');
+      const variant = String(item.variantNameSnapshot ?? '');
       const packageQty = Number(item.packageQuantity ?? 0);
       const piecesPerPackage = Number(item.piecesPerPackage ?? 1);
       if (!Number.isFinite(packageQty) || packageQty <= 0 || !Number.isFinite(piecesPerPackage) || piecesPerPackage <= 0) continue;
       // One SKU per row: normalize different package units into pieces before summing.
       const quantity = packageQty * piecesPerPackage;
-      const row = result.get(sku) ?? { sku, variant, unit: 'Pieces', quantity: 0, orders: 0 };
+      const row = result.get(sku) ?? { sku, productName, variant, unit: 'Pieces', quantity: 0, orders: 0 };
       row.quantity += quantity;
       row.orders++;
       result.set(sku, row);
@@ -44,8 +45,8 @@ export async function downloadLoadingDocx(company: string, from: string, to: str
   const zip = new JSZip();
   zip.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
   zip.folder('_rels')?.file('.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-  const header = ['SKU','Variant / Item','Unit','Quantity','Order Lines'];
-  const table = `<w:tbl><w:tblPr><w:tblBorders><w:bottom w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>${[header, ...rows.map(r => [r.sku,r.variant,r.unit,r.quantity,r.orders])].map(r => `<w:tr>${r.map(cell).join('')}</w:tr>`).join('')}</w:tbl>`;
+  const header = ['SKU','Product Name','Variant','Unit','Quantity','Order Lines'];
+  const table = `<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>${[header, ...rows.map(r => [r.sku,r.productName,r.variant,r.unit,r.quantity,r.orders])].map(r => `<w:tr>${r.map(cell).join('')}</w:tr>`).join('')}</w:tbl>`;
   const note = `Loading preparation only. Verify SKU, quantities and package units before dispatch. ${missingSkus} line(s) use a fallback identifier instead of a SKU.`;
   const body = para(company, true) + para('ORDERED ITEMS - LOADING LIST', true) + para(`Order dates: ${from} to ${to} | ${orderCount} eligible orders`) + para('Aggregated SKU-level quantities for pending, confirmed and packed orders.') + table + para(note);
   zip.folder('word')?.file('document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr/></w:body></w:document>`);
@@ -53,24 +54,36 @@ export async function downloadLoadingDocx(company: string, from: string, to: str
 }
 const pdfSafe = (s: unknown) => String(s ?? '').normalize('NFKD').replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g, '\\$&');
 export function downloadLoadingPdf(company: string, from: string, to: string, rows: LoadingRow[], orderCount: number, missingSkus: number) {
-  const pageRows = 35;
+  const pageRows = 31;
   const chunks: LoadingRow[][] = [];
   for (let i = 0; i < rows.length; i += pageRows) chunks.push(rows.slice(i, i + pageRows));
   if (!chunks.length) chunks.push([]);
   const objects: string[] = ['', '<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const kids: number[] = [];
-  const draw = (x: number, y: number, text: unknown, size = 9) =>
-    `BT /F1 ${size} Tf ${x} ${y} Td (${pdfSafe(text).slice(0, 72)}) Tj ET\n`;
+  const draw = (x: number, y: number, value: unknown, size = 8) =>
+    `BT /F1 ${size} Tf ${x} ${y} Td (${pdfSafe(value).slice(0, 55)}) Tj ET\n`;
+  const widths = [115, 125, 125, 65, 45, 35];
+  const positions = [45, 160, 285, 410, 475, 520, 555];
   for (let page = 0; page < chunks.length; page++) {
-    let stream = draw(180, 793, company.toUpperCase(), 14);
-    stream += draw(180, 768, 'ORDERED ITEMS - LOADING LIST', 12);
+    let stream = draw(170, 793, company.toUpperCase(), 14);
+    stream += draw(170, 768, 'ORDERED ITEMS - LOADING LIST', 12);
     stream += draw(45, 742, `Order dates: ${from} to ${to} | ${orderCount} eligible orders`);
-    stream += draw(45, 719, 'SKU', 9) + draw(185, 719, 'Variant / Item') + draw(390, 719, 'Unit') + draw(460, 719, 'Qty') + draw(510, 719, 'Lines');
-    stream += '0.7 w 45 711 m 555 711 l S\n';
+    const top = 725;
+    const headers = ['SKU', 'Product Name', 'Variant', 'Unit', 'Qty', 'Lines'];
+    stream += '0.6 w\n';
+    for (let i = 0; i < headers.length; i++) stream += draw(positions[i] + 4, top - 14, headers[i]);
+    const rowBottom = top - (chunks[page].length + 1) * 19;
+    for (let i = 0; i < positions.length; i++) stream += `${positions[i]} ${top} m ${positions[i]} ${rowBottom} l S\n`;
+    for (let i = 0; i <= chunks[page].length + 1; i++) {
+      const y = top - i * 19;
+      stream += `45 ${y} m 555 ${y} l S\n`;
+    }
     chunks[page].forEach((row, index) => {
-      const y = 692 - index * 17;
-      stream += draw(45, y, row.sku) + draw(185, y, row.variant) + draw(390, y, row.unit) + draw(460, y, row.quantity) + draw(510, y, row.orders);
-      stream += `0.3 w 45 ${y - 5} m 555 ${y - 5} l S\n`;
+      const y = top - (index + 2) * 19 + 6;
+      [row.sku, row.productName, row.variant, row.unit, row.quantity, row.orders].forEach((value, i) => {
+        const maxChars = Math.floor((widths[i] - 8) / 4.5);
+        stream += draw(positions[i] + 4, y, String(value).slice(0, maxChars));
+      });
     });
     stream += draw(45, 55, `Verify SKU and quantities before dispatch. Missing SKU snapshots: ${missingSkus}`, 8);
     stream += draw(475, 40, `Page ${page + 1} / ${chunks.length}`, 8);
