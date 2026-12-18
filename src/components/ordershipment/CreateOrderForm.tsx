@@ -1083,6 +1083,7 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
       setError(error instanceof Error ? error.message : 'Unable to confirm returned items');
     } finally { setReturnProcessing(false); }
   };
+  const netTotalAfterReturn = editing ? Math.max(0, roundMoney(total - savedReturnCredit, currency)) : total;
   const recordNett = isCodPaymentTerms(paymentTerms) || isBankTransferPaymentTerms(paymentTerms);
   const paidAmount = Math.min(total, Math.max(0, Math.round((parseNumberByCurrency(paidInput || '0', currency) || 0) * 100) / 100));
   const unpaidAmount = Math.max(0, Math.round((total - paidAmount) * 100) / 100);
