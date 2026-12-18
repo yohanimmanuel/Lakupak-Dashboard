@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -1306,6 +1307,7 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
           return;
         }
       }
+      notifySaveSuccess('Order has been saved successfully.');
       router.push(`/orders/details/${data.orderId}`);
     } catch {
       setError(tCreate('saveFailed'));
