@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -371,6 +372,7 @@ export default function EditSalesAgentPage() {
       });
 
       if (result.updateSalesAgent) {
+        notifySaveSuccess('Sales agent has been updated successfully.');
         router.push(`/sales/team/details?id=${agentId}`);
       }
     } catch (error) {

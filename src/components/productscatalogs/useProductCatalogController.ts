@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { exportProductSkus } from '@/utils/productSkuExport';
@@ -358,7 +359,6 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [originalFormData, setOriginalFormData] = useState<ProductFormData | null>(null);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [variantGuardModal, setVariantGuardModal] = useState<{
     title: string;
     intro?: string;
@@ -567,9 +567,8 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges, mode]);
-  const showSuccessNotice = (durationMs = 1200) => {
-    setShowSuccessModal(true);
-    window.setTimeout(() => setShowSuccessModal(false), durationMs);
+  const showSuccessNotice = () => {
+    notifySaveSuccess(tCatalog('successModal.description'), tCatalog('successModal.title'));
   };
   const catalogCategoryRef = useRef<HTMLDivElement>(null);
   // Generate LKP product ID format: LKP-8 random numbers
@@ -1767,7 +1766,7 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
                 ],
           );
           prevProductStatusRef.current = status;
-          showSuccessNotice(status === 'Published' ? 1200 : 800);
+          showSuccessNotice();
         } else if (onSave) {
           onSave(savedProduct);
         } else {
@@ -1956,7 +1955,6 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
     setVariationRowHeights,
     showCatalogCategoryDropdown,
     showGeneralCategoryDropdown,
-    showSuccessModal,
     showSupplierDropdown,
     showVariationImport,
     stockLevelRatioDrafts,

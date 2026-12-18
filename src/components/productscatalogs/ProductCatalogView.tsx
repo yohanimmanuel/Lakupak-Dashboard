@@ -1,5 +1,4 @@
 'use client';
-import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -111,7 +110,6 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
     setVariationRefreshTick,
     showCatalogCategoryDropdown,
     showGeneralCategoryDropdown,
-    showSuccessModal,
     showSupplierDropdown,
     showVariationImport,
     stockLevelRatioDrafts,
@@ -2123,9 +2121,7 @@ export default function ProductCatalogView(props: ProductCatalogViewProps) {
       )}
 
       {/* Success Modal */}
-      {showSuccessModal && (
-        <SaveSuccessToast title={tCatalog('successModal.title')} description={tCatalog('successModal.description')} />
-      )}
+
       {/* Variant guard modal (no browser confirm) */}
       {variantGuardModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

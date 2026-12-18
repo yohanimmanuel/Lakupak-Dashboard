@@ -1,5 +1,5 @@
 'use client';
-import SaveSuccessToast from '@/components/shared/SaveSuccessToast';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Trash, Plus, User, Upload, Download, AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Save, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -1334,7 +1334,8 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
       }
 
       const routeId = savedBuyer?.buyerId || String(payload.buyerId || '');
-          setShowSuccessModal(true);
+          notifySaveSuccess(isEditMode ? tBuyersModal('saveSuccessEdit') : tBuyersModal('saveSuccessCreate'), tBuyersModal('saveSuccessTitle'));
+      setShowSuccessModal(true);
             setTimeout(() => {
               setShowSuccessModal(false);
         if (routeId) {
@@ -2429,8 +2430,6 @@ export default function BuyerModal({ initialData, mode = 'add', onSave }: BuyerM
         />
       )}
 
-      {showSuccessModal && (
-        <SaveSuccessToast title={tBuyersModal('saveSuccessTitle')} description={(isEditMode ? tBuyersModal('saveSuccessEdit') : tBuyersModal('saveSuccessCreate'))} />
-      )}    </>
+    </>
   );
 }

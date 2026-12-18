@@ -1,4 +1,5 @@
 'use client';
+import { notifySaveSuccess } from '@/components/shared/SaveSuccessToastHost';
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -252,6 +253,7 @@ export default function CreateSalesAgentPage() {
       });
 
       if (result.createSalesAgent) {
+        notifySaveSuccess('Sales agent has been created successfully.');
         router.push('/sales/team');
       }
     } catch (error) {
