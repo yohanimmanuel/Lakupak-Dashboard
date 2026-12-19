@@ -1,6 +1,7 @@
 // WebSocket broadcast utility for real-time updates
 import { wsServer, WS_SERVER_GLOBAL_KEY } from '../server/websocket';
 import { WS_INTERNAL_SECRET_HEADER, getWsInternalSecret } from '@/lib/wsInternalAuth';
+import { isUnsafeProductionServiceUrl } from '@/lib/externalServiceConfig';
 
 type WsBroadcaster = typeof wsServer;
 
@@ -30,6 +31,8 @@ function getAttachedWsServer(): WsBroadcaster | null {
 async function postWsBroadcast(body: Record<string, unknown>): Promise<Response | null> {
   const wsPort = process.env.WS_PORT || '3001';
   const wsHost = process.env.WS_HOST || 'localhost';
+  const url = process.env.WS_BROADCAST_URL?.trim() || `http://${wsHost}:${wsPort}/api/marketplace/broadcast`;
+  if (isUnsafeProductionServiceUrl(url)) return null;
   const secret = getWsInternalSecret();
   if (!secret) {
     if (process.env.NODE_ENV === 'development') {
@@ -38,7 +41,7 @@ async function postWsBroadcast(body: Record<string, unknown>): Promise<Response 
     return null;
   }
   try {
-    return await fetch(`http://${wsHost}:${wsPort}/api/marketplace/broadcast`, {
+    return await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
