@@ -78,7 +78,7 @@ export async function upsertMarketplaceProductsToMeili(
 
   if (options?.waitForIndex) {
     await Promise.all(
-      pending.map((task) => task.waitTask({ timeout: 10_000 }).catch(() => undefined)),
+      pending.map((task) => task.waitTask({ timeout: 10_000 })),
     );
   } else {
     await Promise.all(pending);
