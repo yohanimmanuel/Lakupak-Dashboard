@@ -430,10 +430,10 @@
     "hero": {
       "badge": "AI-native B2B commerce for Indonesian FMCG",
       "titleBefore": "A Smarter Future",
-      "titleAccent": "For Every Distributor.",
-      "subtitle": "Bring your operations, products, sales & commercial intelligence, and retailer relationships together. A more connected and intelligent ecosystem to distribute, grow, and move forward.",
-      "subtitlePausedMarketplace": "Bring your operations, products, sales & commercial intelligence, and retailer relationships together. Discover a more connected and intelligent way to distribute, grow, and move forward.",
-      "cta": "Start free trial",
+      "titleAccent": "For Your Business.",
+      "subtitle": "Bring your operations, clients, products, sales & commerce, to find and develop better and connected commercial insights and intelligence. A more connected and intelligent ecosystem helps distribute, grow, be confident, and move forward.",
+        "subtitlePausedMarketplace": "Bring your operations, clients, products, sales & commerce, to find and develop better and connected commercial insights and intelligence. A more connected and intelligent ecosystem helps distribute, grow, be confident, and move forward.",
+        "cta": "Start free trial",
       "learnmore": "Explore marketplace",
       "productPlaceholder": "Dashboard preview. Replace with product image"
     },
