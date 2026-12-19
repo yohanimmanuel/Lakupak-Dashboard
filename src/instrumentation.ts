@@ -3,10 +3,7 @@ export async function register() {
     const { validateDashboardEnv } = await import('./lib/validateEnv');
     validateDashboardEnv();
 
-    const phase = process.env.NEXT_PHASE ?? '';
-    if (!phase.startsWith('phase-') && process.env.VERCEL !== '1') {
-      const { startAutomationScheduler } = await import('./lib/automations/scheduler');
-      startAutomationScheduler();
-    }
+    // Sales Jobs and Automations are not launched yet. Keep their scheduler
+    // dormant in development and long-lived Node processes as well as Vercel.
   }
 }
