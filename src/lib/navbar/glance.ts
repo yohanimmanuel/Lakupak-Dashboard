@@ -18,8 +18,17 @@ export type NavbarGlance = {
 const REVIEW_JOB_STATUSES = ['pending', 'suggested', 'approved'] as const;
 
 const WHATSAPP_TTL_MS = 2 * 60 * 1000;
+const GLANCE_COUNT_TTL_MS = 45_000;
 
 let whatsappApiCache: { at: number; status: 'connected' | 'disconnected' } | null = null;
+const glanceCountCache = new Map<
+  number,
+  { at: number; salesJobs: number; clientMatches: number; draftAutomations: number }
+>();
+
+export function invalidateNavbarGlanceCache(userId: number): void {
+  glanceCountCache.delete(userId);
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -103,9 +112,20 @@ async function whatsappApiStatus(): Promise<'connected' | 'disconnected'> {
   }
 }
 
-/** Counts that need a distributor decision, plus WhatsApp and Gmail health. */
-export async function loadNavbarGlance(userId: number): Promise<NavbarGlance> {
-  const [salesJobs, clientMatches, draftAutomations, workflowApps] = await Promise.all([
+async function loadGlanceCounts(
+  userId: number,
+  fresh: boolean,
+): Promise<{ salesJobs: number; clientMatches: number; draftAutomations: number }> {
+  const cached = glanceCountCache.get(userId);
+  if (!fresh && cached && Date.now() - cached.at < GLANCE_COUNT_TTL_MS) {
+    return {
+      salesJobs: cached.salesJobs,
+      clientMatches: cached.clientMatches,
+      draftAutomations: cached.draftAutomations,
+    };
+  }
+
+  const [salesJobs, clientMatches, draftAutomations] = await Promise.all([
     prisma.salesJob.count({
       where: {
         distributorId: userId,
@@ -117,6 +137,24 @@ export async function loadNavbarGlance(userId: number): Promise<NavbarGlance> {
     prisma.automationWorkflow.count({
       where: { userId, status: 'draft' },
     }),
+  ]);
+
+  glanceCountCache.set(userId, {
+    at: Date.now(),
+    salesJobs,
+    clientMatches,
+    draftAutomations,
+  });
+  return { salesJobs, clientMatches, draftAutomations };
+}
+
+/** Counts that need a distributor decision, plus WhatsApp and Gmail health. */
+export async function loadNavbarGlance(
+  userId: number,
+  options?: { fresh?: boolean },
+): Promise<NavbarGlance> {
+  const [{ salesJobs, clientMatches, draftAutomations }, workflowApps] = await Promise.all([
+    loadGlanceCounts(userId, Boolean(options?.fresh)),
     appsOnWorkflows(userId),
   ]);
 

@@ -1337,17 +1337,20 @@ export function useProductCatalogController({ mode = 'add', product, onSave, onC
         : 'border-gray-300 focus:ring-[#0a61d7]'
     }`;
   const handleSubmitWithStatus = async (status: 'Draft' | 'Published') => {
+    if (productSaveInFlightRef.current) return;
+    productSaveInFlightRef.current = true;
     if (!user?.id) {
+      productSaveInFlightRef.current = false;
       alert(tCatalog('alerts.userNotAuthenticated'));
       return;
     }
     const errors = collectProductErrors(status);
     if (Object.keys(errors).length > 0) {
+      productSaveInFlightRef.current = false;
       setFieldErrors(errors);
       return;
     }
     setFieldErrors({});
-    productSaveInFlightRef.current = true;
     setSaving(true);
     try {
       // First-time publish: persist the form as Draft, then go live only via

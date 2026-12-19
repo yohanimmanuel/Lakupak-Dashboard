@@ -905,7 +905,7 @@ const fetchBuyersConnection = async (args: {
   const withSnapshots = buyers.map((buyer) =>
     withBuyerOrderLineSnapshots(buyer as BuyerWithRecords, orderLineSnapshots),
   );
-  const nodes = await Promise.all(withSnapshots.map((buyer) => fillBuyerRecordSkusFromVariants(buyer)));
+  const nodes = await fillBuyerRecordSkusFromVariantsBatch(withSnapshots);
   return {
     nodes: nodes.map((buyer) => mapBuyer(buyer)),
     pagination: buildPaginationInfo(safePage, safeLimit, totalCount),
@@ -996,23 +996,11 @@ const fetchSingleBuyer = async (args: { userId: number; id: string }) => {
   return mapBuyer(await fillBuyerRecordSkusFromVariants(withSnapshots));
 };
 
-/** When a row has a variant but a blank SKU snapshot, show the same SKU the edit page resolves. */
-async function fillBuyerRecordSkusFromVariants(buyer: BuyerWithRecords): Promise<BuyerWithRecords> {
+function applyBuyerRecordSkusFromVariants(
+  buyer: BuyerWithRecords,
+  byId: Map<number, { id: number; sku: string | null; variantName: string | null }>,
+): BuyerWithRecords {
   const records = buyer.buyerRecords || [];
-  const missingIds = [
-    ...new Set(
-      records
-        .filter((record) => !String(record.skuSnapshot || '').trim() && record.variantOptionId != null)
-        .map((record) => record.variantOptionId as number),
-    ),
-  ];
-  if (!missingIds.length) return buyer;
-  const options = await prisma.variantOption.findMany({
-    where: { id: { in: missingIds } },
-    select: { id: true, sku: true, variantName: true },
-  });
-  if (!options.length) return buyer;
-  const byId = new Map(options.map((option) => [option.id, option]));
   return {
     ...buyer,
     buyerRecords: records.map((record) => {
@@ -1026,6 +1014,38 @@ async function fillBuyerRecordSkusFromVariants(buyer: BuyerWithRecords): Promise
       };
     }),
   };
+}
+
+function missingBuyerRecordVariantIds(buyers: BuyerWithRecords[]): number[] {
+  return [
+    ...new Set(
+      buyers.flatMap((buyer) =>
+        (buyer.buyerRecords || [])
+          .filter((record) => !String(record.skuSnapshot || '').trim() && record.variantOptionId != null)
+          .map((record) => record.variantOptionId as number),
+      ),
+    ),
+  ];
+}
+
+/** When a row has a variant but a blank SKU snapshot, show the same SKU the edit page resolves. */
+async function fillBuyerRecordSkusFromVariants(buyer: BuyerWithRecords): Promise<BuyerWithRecords> {
+  const [filled] = await fillBuyerRecordSkusFromVariantsBatch([buyer]);
+  return filled ?? buyer;
+}
+
+async function fillBuyerRecordSkusFromVariantsBatch(
+  buyers: BuyerWithRecords[],
+): Promise<BuyerWithRecords[]> {
+  const missingIds = missingBuyerRecordVariantIds(buyers);
+  if (!missingIds.length) return buyers;
+  const options = await prisma.variantOption.findMany({
+    where: { id: { in: missingIds } },
+    select: { id: true, sku: true, variantName: true },
+  });
+  if (!options.length) return buyers;
+  const byId = new Map(options.map((option) => [option.id, option]));
+  return buyers.map((buyer) => applyBuyerRecordSkusFromVariants(buyer, byId));
 }
 
 const fetchSingleSupplier = async (args: { userId: number; id: string }) => {

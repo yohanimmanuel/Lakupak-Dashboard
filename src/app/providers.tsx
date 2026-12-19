@@ -24,8 +24,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   return (
-    <SessionProvider 
-      refetchInterval={isAdmin ? 0 : 10} // Only refetch quickly on dashboard pages
+    <SessionProvider
+      refetchInterval={isAdmin ? 0 : 300} // 5 minutes on dashboard; admin does not poll
       refetchOnWindowFocus={false} // Disable automatic refetch on window focus to reduce requests
     >
       <DashboardOnlyOverlays />

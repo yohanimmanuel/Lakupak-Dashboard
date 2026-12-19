@@ -493,6 +493,11 @@ function isDashboardOperation(query: string): boolean {
 
 // Wrapper to handle errors and rate limiting
 async function handler(request: NextRequest) {
+  const requestId =
+    request.headers.get('x-request-id')?.trim() ||
+    (typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}`);
   try {
     const isPost = request.method === 'POST';
     let parsedBody: unknown = null;
@@ -506,6 +511,9 @@ async function handler(request: NextRequest) {
 
     // Extract GraphQL operation details from the single body read (POST only)
     const operation = isPost ? extractGraphQLOperation(parsedBody) : null;
+    if (operation?.operationName || operation?.query) {
+      console.info(`[graphql] requestId=${requestId} op=${operation.operationName || 'anonymous'}`);
+    }
     let rlsContextForRequest: Awaited<ReturnType<typeof buildDbSecurityContextFromRequest>> | null =
       null;
     /** Same principal as RLS — reused by Apollo context so buyer JWT is not re-resolved under a wrong GUC. */

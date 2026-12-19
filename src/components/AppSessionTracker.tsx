@@ -1,38 +1,64 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useSession } from 'next-auth/react';
 
 function nowIso() {
   return new Date().toISOString();
 }
 
 export default function AppSessionTracker() {
+  const { status } = useSession();
   const startedAtRef = useRef<string | null>(null);
   const visibleRef = useRef<boolean>(false);
+  const stoppedRef = useRef(false);
 
   useEffect(() => {
+    if (status !== 'authenticated') return;
+
+    stoppedRef.current = false;
     let flushId: number | null = null;
     const beforeUnloadHandler = () => void end('beforeunload');
 
+    const stopFlushing = () => {
+      stoppedRef.current = true;
+      if (flushId != null) {
+        window.clearInterval(flushId);
+        flushId = null;
+      }
+    };
+
+    const postSession = async (startedAt: string, endedAt: string, durationSec: number) => {
+      if (stoppedRef.current) return;
+      try {
+        const res = await fetch('/api/telemetry/session', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ startedAt, endedAt, durationSec }),
+        });
+        if (res.status === 401 || res.status === 403) {
+          stopFlushing();
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+
     const begin = () => {
-      if (visibleRef.current) return;
+      if (stoppedRef.current || visibleRef.current) return;
       visibleRef.current = true;
       startedAtRef.current = nowIso();
 
       if (flushId == null) {
         flushId = window.setInterval(() => {
-          if (!visibleRef.current) return;
+          if (stoppedRef.current || !visibleRef.current) return;
           const startedAt = startedAtRef.current;
           if (!startedAt) return;
           const endedAt = nowIso();
           const durationSec = Math.floor((Date.parse(endedAt) - Date.parse(startedAt)) / 1000);
           if (!Number.isFinite(durationSec) || durationSec <= 5) return;
           startedAtRef.current = endedAt; // rolling window
-          void fetch('/api/telemetry/session', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ startedAt, endedAt, durationSec }),
-          }).catch(() => {});
+          void postSession(startedAt, endedAt, durationSec);
         }, 60_000);
       }
     };
@@ -44,7 +70,7 @@ export default function AppSessionTracker() {
       const startedAt = startedAtRef.current;
       const endedAt = nowIso();
       startedAtRef.current = null;
-      if (!startedAt) return;
+      if (!startedAt || stoppedRef.current) return;
 
       const durationSec = Math.floor((Date.parse(endedAt) - Date.parse(startedAt)) / 1000);
       if (!Number.isFinite(durationSec) || durationSec <= 2) return; // ignore tiny blips
@@ -63,15 +89,7 @@ export default function AppSessionTracker() {
         return;
       }
 
-      try {
-        await fetch(url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body,
-        });
-      } catch {
-        // ignore
-      }
+      await postSession(startedAt, endedAt, durationSec);
     };
 
     const onVis = () => {
@@ -91,8 +109,7 @@ export default function AppSessionTracker() {
       window.removeEventListener('beforeunload', beforeUnloadHandler);
       void end();
     };
-  }, []);
+  }, [status]);
 
   return null;
 }
-

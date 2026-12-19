@@ -49,6 +49,7 @@ export default function ProductsListPage() {
   const overlayEnterTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const hasLoadedProductsRef = useRef(false);
   const refreshInFlightRef = useRef(false);
+  const refreshQueuedRef = useRef(false);
   const suppressSocketRefreshRef = useRef(false);
 
   const withSuppressedAutoRefresh = useCallback(async (action: () => Promise<void>) => {
@@ -128,10 +129,13 @@ export default function ProductsListPage() {
   // Fetch products from GraphQL API
   const fetchProducts = useCallback(async (forceRefresh = false, silent = false) => {
     if (!user?.id) return;
+    if (refreshInFlightRef.current) {
+      refreshQueuedRef.current = true;
+      return;
+    }
+    refreshInFlightRef.current = true;
 
     if (!silent) {
-      if (refreshInFlightRef.current) return;
-      refreshInFlightRef.current = true;
       if (!hasLoadedProductsRef.current) setLoading(true);
       else setRefreshing(true);
 
@@ -186,7 +190,6 @@ export default function ProductsListPage() {
         setLoading(false);
         setRefreshing(false);
 
-        refreshInFlightRef.current = false;
         overlayEnterTimeoutRef.current = setTimeout(() => {
           setIsSlidingIn(false);
           setShowOverlay(true);
@@ -199,6 +202,11 @@ export default function ProductsListPage() {
             setIsSlidingOut(false);
           }, 500);
         }, 2500);
+      }
+      refreshInFlightRef.current = false;
+      if (refreshQueuedRef.current) {
+        refreshQueuedRef.current = false;
+        void fetchProducts(true, true);
       }
     }
   }, [user?.id]);

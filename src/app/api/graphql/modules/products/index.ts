@@ -2451,6 +2451,8 @@ export const bulkPublishMarketplaceProducts = async (args: {
       variantOptions: {
         select: { sku: true, purchasePrice: true, sellingPrice: true, stockQuantity: true },
       },
+      marketplaceStatus: true,
+      status: true,
     },
   });
 
@@ -2497,10 +2499,15 @@ export const bulkPublishMarketplaceProducts = async (args: {
       successful,
       isPublish,
       isPublish
-        ? successful.map((productId) => ({
-            productId,
-            name: productsById.get(productId)?.name ?? productId,
-          }))
+        ? successful
+            .filter((productId) => {
+              const previous = productsById.get(productId);
+              return !(previous?.marketplaceStatus === 'Published' && previous?.status === 'Published');
+            })
+            .map((productId) => ({
+              productId,
+              name: productsById.get(productId)?.name ?? productId,
+            }))
         : [],
     );
   }
@@ -2544,6 +2551,9 @@ export const publishMarketplaceProduct = async (args: {
   if (!product) {
     throw new Error('Product not found');
   }
+
+  const wasAlreadyPublished =
+    product.marketplaceStatus === 'Published' && product.status === 'Published';
 
   if (normalizedAction === 'publish') {
     const blocker = findMarketplacePublishBlocker(product);
@@ -2589,7 +2599,7 @@ export const publishMarketplaceProduct = async (args: {
     userId,
     [updatedProduct.productId],
     isNowPublished,
-    isNowPublished
+    isNowPublished && !wasAlreadyPublished
       ? [{ productId: updatedProduct.productId, name: updatedProduct.name }]
       : [],
   );

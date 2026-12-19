@@ -63,6 +63,7 @@ export default function CreateSalesAgentPage() {
   const user = useUserStore(state => state.user);
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [isCreating, setIsCreating] = useState(false);
+  const saveInFlightRef = useRef(false);
   
   // Form state
   const [formData, setFormData] = useState<Partial<SalesAgent>>({
@@ -193,6 +194,7 @@ export default function CreateSalesAgentPage() {
   const isReadyToCreate = validateForm();
 
   const handleSave = async () => {
+    if (saveInFlightRef.current) return;
     if (!isReadyToCreate) {
       alert(tAgentForm('validation.completeBeforeCreate'));
       return;
@@ -203,6 +205,7 @@ export default function CreateSalesAgentPage() {
       return;
     }
 
+    saveInFlightRef.current = true;
     setIsCreating(true);
     try {
       const salesTargets = (formData.salesTargets || [])
@@ -260,6 +263,7 @@ export default function CreateSalesAgentPage() {
       console.error('Error creating agent:', error);
       alert(error instanceof Error ? error.message : tAgentForm('alerts.createFailed'));
     } finally {
+      saveInFlightRef.current = false;
       setIsCreating(false);
     }
   };

@@ -8,7 +8,7 @@ import { Ban, Loader2 } from 'lucide-react';
 
 export function SuspendedAccountModal() {
   const router = useRouter();
-  const { data: session, status, update } = useSession();
+  const { data: session, status } = useSession();
   const clearUser = useUserStore((s) => s.clearUser);
   const [blocking, setBlocking] = useState(false);
   const [countdown, setCountdown] = useState(60);
@@ -51,15 +51,7 @@ export function SuspendedAccountModal() {
     });
   };
 
-  // Poll session so suspensions apply within seconds (without waiting minutes).
-  useEffect(() => {
-    if (status !== 'authenticated') return;
-    const t = setInterval(() => {
-      void update();
-    }, 10_000);
-    return () => clearInterval(t);
-  }, [status, update]);
-
+  // Suspension still comes from the slower session refetch and existing API checks.
   useEffect(() => {
     if (status !== 'authenticated') return;
     if (!isSuspended) return;

@@ -259,13 +259,16 @@ export default function NewAutomationPage() {
     lastDataHistoryAtRef.current = 0;
   }, [history]);
 
+  const saveInFlightRef = useRef(false);
   const save = async (status: 'draft' | 'paused' | 'active'): Promise<boolean> => {
+    if (saveInFlightRef.current) return false;
     if (!user?.id) return false;
     if (!draft.name.trim()) {
       setNameError(tBuilder('nameRequired'));
       setFormError(null);
       return false;
     }
+    saveInFlightRef.current = true;
     setSaving(true);
     setNameError(null);
     setFormError(null);
@@ -318,6 +321,7 @@ export default function NewAutomationPage() {
       setFormError(e instanceof Error ? e.message : tBuilder('saveFailed'));
       return false;
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
     }
   };

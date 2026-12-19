@@ -217,6 +217,101 @@ export async function getOfferForClientAndProduct(
   return categoryOffer ? mapOffer(categoryOffer) : null;
 }
 
+type OfferRow = Parameters<typeof mapOffer>[0] & {
+  updatedAt?: Date;
+  eligibleStockLevels: unknown;
+};
+
+/**
+ * Same resolution order as getOfferForClientAndProduct, using offers already
+ * loaded for this buyer. Callers keep the original JSON; this only avoids
+ * repeating the same lookups per order line.
+ */
+export function resolveOfferFromLoadedOffers(
+  offers: OfferRow[],
+  product: { productId: string; merchandisingCategorySlug?: string | null },
+  opts?: {
+    variantOptionId?: number | null;
+    stockLevelName?: string | null;
+  },
+): ResolvedOffer | null {
+  const pid = String(product.productId || '').trim();
+  if (!pid) return null;
+
+  const variantOptionId =
+    opts?.variantOptionId != null && Number.isFinite(Number(opts.variantOptionId))
+      ? Number(opts.variantOptionId)
+      : null;
+
+  const eligible = (row: { eligibleStockLevels: unknown }): boolean => {
+    if (row.eligibleStockLevels == null) return true;
+    return Array.isArray(row.eligibleStockLevels) &&
+      typeof opts?.stockLevelName === 'string' &&
+      row.eligibleStockLevels.includes(opts.stockLevelName);
+  };
+
+  const sorted = [...offers].sort((left, right) => {
+    const leftAt = left.updatedAt ? left.updatedAt.getTime() : 0;
+    const rightAt = right.updatedAt ? right.updatedAt.getTime() : 0;
+    return rightAt - leftAt;
+  });
+
+  if (variantOptionId != null) {
+    const variantOffer = sorted.find(
+      (row) =>
+        row.productId === pid &&
+        row.variantOptionId === variantOptionId &&
+        eligible(row),
+    );
+    if (variantOffer) return mapOffer(variantOffer);
+  }
+
+  const productOffer = sorted.find(
+    (row) => row.productId === pid && (row.variantOptionId ?? null) == null && eligible(row),
+  );
+  if (productOffer) return mapOffer(productOffer);
+
+  const categorySlug = product.merchandisingCategorySlug?.trim();
+  if (!categorySlug) return null;
+
+  const categoryOffer = sorted.find(
+    (row) =>
+      (row.productId == null || row.productId === '') &&
+      row.categoryId === categorySlug &&
+      (row.variantOptionId ?? null) == null &&
+      eligible(row),
+  );
+  return categoryOffer ? mapOffer(categoryOffer) : null;
+}
+
+export async function loadActiveOffersForBuyer(
+  buyerId: string,
+  opts?: {
+    userId?: number;
+    at?: Date;
+    db?: DbClient;
+  },
+): Promise<OfferRow[]> {
+  const id = String(buyerId || '').trim();
+  if (!id) return [];
+
+  const db = opts?.db ?? defaultPrisma;
+  const at = opts?.at ?? new Date();
+  const atStart = getStartOfDay(at);
+  const atEnd = getEndOfDay(at);
+
+  return db.offer.findMany({
+    where: {
+      buyerId: id,
+      status: 'active',
+      startDate: { lte: atEnd },
+      OR: [{ endDate: null }, { endDate: { gte: atStart } }],
+      ...(opts?.userId != null ? { userId: opts.userId } : {}),
+    },
+    orderBy: { updatedAt: 'desc' },
+  });
+}
+
 function resolveFreeQuantity(
   offer: Pick<ResolvedOffer, 'discountType' | 'discountValue' | 'buyQuantity' | 'freeQuantity'>,
 ): number | null {

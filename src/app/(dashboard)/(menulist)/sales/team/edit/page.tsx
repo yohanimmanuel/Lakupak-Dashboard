@@ -47,6 +47,7 @@ export default function EditSalesAgentPage() {
   
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [isSaving, setIsSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
   const [loading, setLoading] = useState(true);
   
   const user = useUserStore(state => state.user);
@@ -301,6 +302,7 @@ export default function EditSalesAgentPage() {
   `;
 
   const handleSave = async () => {
+    if (saveInFlightRef.current) return;
     if (!isReadyToSave) {
       alert(tAgentForm('validation.completeBeforeSave'));
       return;
@@ -311,6 +313,7 @@ export default function EditSalesAgentPage() {
       return;
     }
 
+    saveInFlightRef.current = true;
     setIsSaving(true);
     try {
       const salesTargets = (formData.salesTargets || [])
@@ -379,6 +382,7 @@ export default function EditSalesAgentPage() {
       console.error('Error updating agent:', error);
       alert(error instanceof Error ? error.message : tAgentForm('alerts.updateFailed'));
     } finally {
+      saveInFlightRef.current = false;
       setIsSaving(false);
     }
   };

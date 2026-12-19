@@ -16,6 +16,8 @@ import { DashboardSearchBar } from '@/components/dashboard/DashboardSearchBar';
 import { useTranslations } from 'next-intl';
 import { subscribeGlanceRefresh } from '@/lib/navbar/glanceRefresh';
 import { useLakuAiPanelOptional } from '@/components/lakuAi/LakuAiPanelContext';
+import { useVisibleTabPoll } from '@/hooks/useVisibleTabPoll';
+import { createInFlightCoalescer } from '@/lib/inflight';
 
 const DROPDOWN_WIDTH = 300;
 
@@ -175,6 +177,9 @@ const Navbar = () => {
   const pathname = usePathname();
   const lakuAiPanel = useLakuAiPanelOptional();
   const aiOpen = Boolean(lakuAiPanel?.open);
+  const notificationsFetchRef = useRef(createInFlightCoalescer<void>());
+  const glanceFetchRef = useRef(createInFlightCoalescer<void>());
+  const glanceSeqRef = useRef(0);
 
   useEffect(() => {
     setHasMounted(true);
@@ -207,26 +212,28 @@ const Navbar = () => {
   // Fetch notifications
   const fetchNotifications = useCallback(async () => {
     if (!user?.id) return;
-    setIsLoadingNotifications(true);
-    try {
-      const data = await fetchGraphQL<{
-        notifications: {
-          nodes: Notification[];
-          unreadCount: number;
-        };
-      }>(NOTIFICATIONS_QUERY, {
-        page: 1,
-        limit: 10,
-      });
-      setNotifications(data.notifications.nodes);
-      setUnreadCount(data.notifications.unreadCount);
-    } catch (error) {
-      console.error('Error fetching notifications:', error);
-      setNotifications([]);
-      setUnreadCount(0);
-    } finally {
-      setIsLoadingNotifications(false);
-    }
+    await notificationsFetchRef.current(async () => {
+      setIsLoadingNotifications(true);
+      try {
+        const data = await fetchGraphQL<{
+          notifications: {
+            nodes: Notification[];
+            unreadCount: number;
+          };
+        }>(NOTIFICATIONS_QUERY, {
+          page: 1,
+          limit: 10,
+        });
+        setNotifications(data.notifications.nodes);
+        setUnreadCount(data.notifications.unreadCount);
+      } catch (error) {
+        console.error('Error fetching notifications:', error);
+        setNotifications([]);
+        setUnreadCount(0);
+      } finally {
+        setIsLoadingNotifications(false);
+      }
+    });
   }, [user?.id]);
 
   // Fetch all notifications for the View All modal
@@ -268,48 +275,55 @@ const Navbar = () => {
     }
   }, [showNotifDropdown, user?.id, fetchNotifications]);
 
-  // Poll for new notifications every 60 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (user?.id && !isLoadingNotifications) {
-        fetchNotifications();
-      }
-    }, 60000);
-    return () => clearInterval(interval);
-  }, [user?.id, isLoadingNotifications, fetchNotifications]);
+  // Poll for new notifications every 60 seconds while the tab is visible
+  useVisibleTabPoll(Boolean(user?.id), () => {
+    void fetchNotifications();
+  }, 60000);
 
   // Real-time: WebSocket pushes new notifications so we refetch without reload
   useDashboardNotificationSocket(user?.id ?? undefined, fetchNotifications);
 
-  const fetchGlance = useCallback(async () => {
+  const fetchGlance = useCallback(async (opts?: { fresh?: boolean }) => {
     if (!user?.id) return;
-    try {
-      const res = await fetch('/api/navbar/glance', { cache: 'no-store' });
-      if (!res.ok) return;
-      const payload = (await res.json()) as NavbarGlance;
-      if (
-        typeof payload.salesJobs !== 'number' ||
-        typeof payload.clientMatches !== 'number' ||
-        typeof payload.draftAutomations !== 'number'
-      ) {
-        return;
+    const seq = ++glanceSeqRef.current;
+    const load = async () => {
+      try {
+        const url = opts?.fresh ? '/api/navbar/glance?fresh=1' : '/api/navbar/glance';
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return;
+        const payload = (await res.json()) as NavbarGlance;
+        if (
+          typeof payload.salesJobs !== 'number' ||
+          typeof payload.clientMatches !== 'number' ||
+          typeof payload.draftAutomations !== 'number'
+        ) {
+          return;
+        }
+        if (seq !== glanceSeqRef.current) return;
+        setGlance(payload);
+      } catch {
+        // Keep the last glance. A failed refresh should not clear the badge.
       }
-      setGlance(payload);
-    } catch {
-      // Keep the last glance. A failed refresh should not clear the badge.
+    };
+    if (opts?.fresh) {
+      await load();
+      return;
     }
+    await glanceFetchRef.current(load);
   }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
     void fetchGlance();
-    const interval = setInterval(() => void fetchGlance(), 60000);
-    const unsubscribe = subscribeGlanceRefresh(() => void fetchGlance());
+    const unsubscribe = subscribeGlanceRefresh(() => void fetchGlance({ fresh: true }));
     return () => {
-      clearInterval(interval);
       unsubscribe();
     };
   }, [user?.id, fetchGlance]);
+
+  useVisibleTabPoll(Boolean(user?.id), () => {
+    void fetchGlance();
+  }, 60000);
 
   // Mark notification as read
   const handleMarkAsRead = async (notificationId: string) => {

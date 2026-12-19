@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import type { Prisma, PrismaClient } from './prisma-generated';
+import { recordRlsGucBind, recordRlsQuery, recordRlsTransaction } from './rlsDiagnostics';
 
 export type DbSecurityContext = {
   userId?: number | null;
@@ -122,6 +123,7 @@ export async function applyDbRlsGuc(
       set_config('app.principal_type', ${principalType}, true),
       set_config('app.bypass_rls', ${bypass}, true)
   `;
+  recordRlsGucBind();
 }
 
 function prismaModelDelegateKey(model: string): string {
@@ -182,10 +184,17 @@ export async function runInRlsTransaction<T>(
   }
 
   return rlsTxDepth.run(getRlsTxDepth() + 1, async () => {
-    return basePrisma.$transaction(async (tx) => {
-      await applyDbRlsGuc(tx, context);
-      return rlsTxClient.run(tx, () => fn(tx));
-    }, txOptions);
+    const startedAt = Date.now();
+    let acquiredAt = startedAt;
+    try {
+      return await basePrisma.$transaction(async (tx) => {
+        acquiredAt = Date.now();
+        await applyDbRlsGuc(tx, context);
+        return rlsTxClient.run(tx, () => fn(tx));
+      }, txOptions);
+    } finally {
+      recordRlsTransaction(Date.now() - startedAt, Math.max(0, acquiredAt - startedAt));
+    }
   });
 }
 
@@ -213,6 +222,8 @@ export async function runWithOptionalRlsTransaction<T>(
     );
     throw new Error('Database security context missing');
   }
+
+  recordRlsQuery();
 
   const existingTx = rlsTxClient.getStore();
   if (existingTx) {

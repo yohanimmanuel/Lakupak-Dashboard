@@ -1,7 +1,8 @@
 import { prisma, type Prisma } from '@/lib/db';
 import {
   applyOfferToPrice,
-  getOfferForClientAndProduct,
+  loadActiveOffersForBuyer,
+  resolveOfferFromLoadedOffers,
   type ResolvedOffer,
 } from '@/lib/offers/getOfferForClientAndProduct';
 import { calculateOrderTotalAmount } from '@/utils/orderCalculations';
@@ -198,16 +199,33 @@ export async function syncOrderItemPricingFromCatalog(params: {
     : null;
   const buyerBusinessType = buyerStillLinked?.businessType?.trim() || null;
 
+  const productIds = [
+    ...new Set(
+      items
+        .map((item) => (item.productId ? String(item.productId) : ''))
+        .filter(Boolean),
+    ),
+  ];
+  const [products, buyerOffers] = await Promise.all([
+    productIds.length > 0
+      ? db.product.findMany({
+          where: { productId: { in: productIds }, userId: params.userId },
+          include: { variantOptions: orderFlowVariantOptionsInclude },
+        })
+      : Promise.resolve([]),
+    buyerStillLinked
+      ? loadActiveOffersForBuyer(buyerId, { userId: params.userId, db })
+      : Promise.resolve([]),
+  ]);
+  const productById = new Map(products.map((product) => [product.productId, product]));
+
   const updates: PendingOrderPriceUpdate[] = [];
 
   for (const item of items) {
     if (!item.productId) continue;
 
     const productId = String(item.productId);
-    const product = await db.product.findFirst({
-      where: { productId, userId: params.userId },
-      include: { variantOptions: orderFlowVariantOptionsInclude },
-    });
+    const product = productById.get(productId);
     if (!product) continue;
 
     const variantOption = pickVariantOption(
@@ -219,11 +237,9 @@ export async function syncOrderItemPricingFromCatalog(params: {
       : 0;
 
     const offer = buyerStillLinked
-      ? await getOfferForClientAndProduct(buyerId, productId, {
-          userId: params.userId,
+      ? resolveOfferFromLoadedOffers(buyerOffers, product, {
           variantOptionId: item.variantOptionId ?? null,
           stockLevelName: item.packageType,
-          db,
         })
       : null;
 

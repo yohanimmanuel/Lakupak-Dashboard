@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma, type Prisma } from '@/lib/db';
 import { runInteractiveTransaction } from '@/lib/interactiveTransaction';
 import { getAuthenticatedUserId } from '@/utils/auth-helpers';
-import { generateSecureOrderId, getOrderSecurityHeaders } from '@/utils/order-security';
+import { generateSecureOrderId, getOrderSecurityHeaders, validateOrderId } from '@/utils/order-security';
 import {
   applyOfferToPrice,
   getOfferForClientAndProduct,
@@ -414,6 +414,7 @@ export async function createDistributorOrderHandler(request: NextRequest) {
   const podRaw = clip(body.pod, 2048);
   const pod =
     deliveryMethod === 'Seller/Distributor Delivery' && podRaw ? podRaw : '';
+  const requestedOrderId = clip(body.orderId, 80);
 
   if (!buyerId || !contactPerson || !contactPhone || !storeName || !deliveryAddress) {
     return NextResponse.json(
@@ -526,10 +527,23 @@ export async function createDistributorOrderHandler(request: NextRequest) {
   const totalAmount = money(subtotal + shippingFee, currency);
   const now = new Date();
 
+  if (requestedOrderId) {
+    if (!validateOrderId(requestedOrderId)) {
+      return NextResponse.json({ error: 'Invalid order ID format', code: 'invalid' }, { status: 400, headers });
+    }
+    const existing = await prisma.order.findFirst({
+      where: { orderId: requestedOrderId, userId },
+      select: { orderId: true },
+    });
+    if (existing) {
+      return NextResponse.json({ orderId: existing.orderId }, { status: 200, headers });
+    }
+  }
+
   let orderId = '';
   let activeBuyerId = '';
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    orderId = generateSecureOrderId();
+    orderId = requestedOrderId || generateSecureOrderId();
     activeBuyerId = `LKB-${Math.floor(10000000 + Math.random() * 90000000)}`;
     try {
       await runInteractiveTransaction(async (tx) => {
@@ -606,6 +620,15 @@ export async function createDistributorOrderHandler(request: NextRequest) {
         return NextResponse.json({ error: error.message, code: 'insufficient_stock' }, { status: 409, headers });
       }
       const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+      if (code === 'P2002' && requestedOrderId) {
+        const raced = await prisma.order.findFirst({
+          where: { orderId: requestedOrderId, userId },
+          select: { orderId: true },
+        });
+        if (raced) {
+          return NextResponse.json({ orderId: raced.orderId }, { status: 200, headers });
+        }
+      }
       if (code === 'P2002' && attempt < 2) continue;
       throw error;
     }

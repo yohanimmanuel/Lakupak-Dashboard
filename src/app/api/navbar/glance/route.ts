@@ -25,7 +25,8 @@ export async function GET(request: NextRequest) {
   });
 
   try {
-    const glance = await loadNavbarGlance(userId);
+    const fresh = request.nextUrl.searchParams.get('fresh') === '1';
+    const glance = await loadNavbarGlance(userId, { fresh });
     return NextResponse.json(glance);
   } catch (err) {
     console.error('[navbar-glance]', err instanceof Error ? err.message : err);

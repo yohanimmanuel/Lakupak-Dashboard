@@ -41,6 +41,8 @@ import { applyFieldUpdates, buildCopilotDraftFromPlan, buildCopilotDraftFromReci
 import { takeCopilotReviewPlan } from '@/lib/lakuAi/copilotReviewPlan';
 import { planFromCanvasNodes, type WorkflowCanvasEdit } from '@/lib/lakuAi/workflowPlan';
 import { requestGlanceRefresh } from '@/lib/navbar/glanceRefresh';
+import { isTabHidden } from '@/lib/tabVisibility';
+import { createInFlightCoalescer } from '@/lib/inflight';
 const WORKFLOW_QUERY = `
   query GetAutomationWorkflow($id: String!) {
     automationWorkflow(id: $id) {
@@ -172,6 +174,7 @@ function DetailsInner() {
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
   const [aiApplying, setAiApplying] = useState(false);
   const [clearingRuns, setClearingRuns] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -433,23 +436,32 @@ function DetailsInner() {
     if (!user?.id || !id) return;
     const requestedId = id;
     let cancelled = false;
+    const coalesce = createInFlightCoalescer<void>();
     const tick = async () => {
-      try {
-        const data = await fetchGraphQL<{ automationRuns: AutomationRun[] }>(RUNS_QUERY, {
-          id: requestedId,
-        });
-        if (cancelled || latestIdRef.current !== requestedId) return;
-        setRuns(data.automationRuns ?? []);
-      } catch {
-        // Keep the last known history if a poll fails.
-      }
+      if (isTabHidden()) return;
+      await coalesce(async () => {
+        try {
+          const data = await fetchGraphQL<{ automationRuns: AutomationRun[] }>(RUNS_QUERY, {
+            id: requestedId,
+          });
+          if (cancelled || latestIdRef.current !== requestedId) return;
+          setRuns(data.automationRuns ?? []);
+        } catch {
+          // Keep the last known history if a poll fails.
+        }
+      });
     };
     const timer = window.setInterval(() => {
       void tick();
     }, 10_000);
+    const onVisibility = () => {
+      if (!isTabHidden()) void tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [user?.id, id]);
 
@@ -542,6 +554,7 @@ function DetailsInner() {
     statusOverride?: 'draft' | 'paused' | 'active',
     opts?: { manageSaving?: boolean },
   ): Promise<boolean> => {
+    if (saveInFlightRef.current && opts?.manageSaving !== false) return false;
     if (!user?.id || !id || !draft) return false;
     if (!draft.name.trim()) {
       setNameError(tBuilder('nameRequired'));
@@ -549,6 +562,7 @@ function DetailsInner() {
       return false;
     }
     const manageSaving = opts?.manageSaving !== false;
+    saveInFlightRef.current = true;
     if (manageSaving) setSaving(true);
     setNameError(null);
     setFormError(null);
@@ -597,6 +611,7 @@ function DetailsInner() {
       setFormError(e instanceof Error ? e.message : tBuilder('saveFailed'));
       return false;
     } finally {
+      saveInFlightRef.current = false;
       if (manageSaving) setSaving(false);
     }
   };

@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { Maximize2, MessageCircle, RefreshCw, Send, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { BuyerCsChatTurn } from '@/lib/automations/buyerCsSession';
+import { isTabHidden } from '@/lib/tabVisibility';
+import { createInFlightCoalescer } from '@/lib/inflight';
 
 type ConversationSummary = {
   buyerPhone: string;
@@ -227,13 +229,26 @@ export function WhatsAppCsInboxPanel({
     [workflowId],
   );
 
+  const inboxPollRef = useRef(createInFlightCoalescer<void>());
+
   useEffect(() => {
-    void loadConversations();
-    const timer = window.setInterval(() => {
-      void loadConversations();
-      if (selectedPhone) void loadSession(selectedPhone);
-    }, 8000);
-    return () => window.clearInterval(timer);
+    const tick = () => {
+      if (isTabHidden()) return;
+      void inboxPollRef.current(async () => {
+        await loadConversations();
+        if (selectedPhone) await loadSession(selectedPhone);
+      });
+    };
+    tick();
+    const timer = window.setInterval(tick, 8000);
+    const onVisibility = () => {
+      if (!isTabHidden()) tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [loadConversations, loadSession, selectedPhone]);
 
   const sendReply = async () => {

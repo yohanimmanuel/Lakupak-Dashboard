@@ -27,6 +27,13 @@ function getAttachedWsServer(): WsBroadcaster | null {
   return null;
 }
 
+export function shouldSkipUnreachableWsBroadcast(attached: boolean): boolean {
+  if (attached) return false;
+  if (!process.env.VERCEL) return false;
+  const wsHost = process.env.WS_HOST || 'localhost';
+  return wsHost === 'localhost' || wsHost === '127.0.0.1';
+}
+
 async function postWsBroadcast(body: Record<string, unknown>): Promise<Response | null> {
   const wsPort = process.env.WS_PORT || '3001';
   const wsHost = process.env.WS_HOST || 'localhost';
@@ -61,6 +68,11 @@ async function dispatchBroadcast(
   const attached = getAttachedWsServer();
   if (attached) {
     directBroadcast(attached);
+    return;
+  }
+
+  if (shouldSkipUnreachableWsBroadcast(false)) {
+    console.warn('[WebSocket] Skipping HTTP broadcast on Vercel; no WS server is attached');
     return;
   }
 

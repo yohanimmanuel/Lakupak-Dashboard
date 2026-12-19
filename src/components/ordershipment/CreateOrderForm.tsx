@@ -562,6 +562,8 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   const [lines, setLines] = useState<Line[]>([blankLine(1)]);
   const [nextKey, setNextKey] = useState(2);
   const [saving, setSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
+  const createOrderIdRef = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [aiApplying, setAiApplying] = useState(false);
   const applySeqRef = useRef(0);
@@ -1213,16 +1215,21 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
   }
 
   async function save() {
+    if (saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
     setError('');
     if (podUploading) {
+      saveInFlightRef.current = false;
       setError(tDetails('editModal.podUploading'));
       return;
     }
     if (!buyerId) {
+      saveInFlightRef.current = false;
       setError(tCreate('needClient'));
       return;
     }
     if (!contactPerson.trim() || !contactPhone.trim() || !deliveryAddress.trim() || !deliveryMethod) {
+      saveInFlightRef.current = false;
       setError(tCreate('needFields'));
       return;
     }
@@ -1236,6 +1243,7 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
       return row.qty < minQty;
     });
     if (belowMoq) {
+      saveInFlightRef.current = false;
       setError(tCreate('fixBelowMoq'));
       return;
     }
@@ -1267,12 +1275,14 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
         };
       });
     if (items.length === 0) {
+      saveInFlightRef.current = false;
       setError(tCreate('needProduct'));
       return;
     }
     const min = minDays.trim() === '' ? null : Number(minDays);
     const max = maxDays.trim() === '' ? null : Number(maxDays);
     if ((min != null && (!Number.isInteger(min) || min < 0)) || (max != null && (!Number.isInteger(max) || max < 0)) || (min != null && max != null && min > max)) {
+      saveInFlightRef.current = false;
       setError(tCreate('errors.invalid_duration'));
       return;
     }
@@ -1301,12 +1311,19 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
       pod: deliveryMethod === 'Seller/Distributor Delivery' ? pod || null : null,
     };
 
+    if (!editing && !createOrderIdRef.current) {
+      createOrderIdRef.current = `LKO-${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+    }
     setSaving(true);
     try {
       const response = await fetch('/api/orders', {
         method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing ? { ...payload, orderId, distributorEdit: true } : { ...payload, orderStatus, paymentStatus }),
+        body: JSON.stringify(
+          editing
+            ? { ...payload, orderId, distributorEdit: true }
+            : { ...payload, orderId: createOrderIdRef.current, orderStatus, paymentStatus },
+        ),
       });
       const data = (await response.json()) as { orderId?: string; code?: string; error?: string; detail?: string };
       if (!response.ok || !data.orderId) {
@@ -1368,6 +1385,7 @@ export default function CreateOrderForm({ orderId }: { orderId?: string }) {
     } catch {
       setError(tCreate('saveFailed'));
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
     }
   }
