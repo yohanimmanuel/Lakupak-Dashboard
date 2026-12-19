@@ -76,12 +76,14 @@ export async function upsertMarketplaceProductsToMeili(
     pending.push(index.deleteDocuments(unpublishedIds));
   }
 
+  // addDocuments/deleteDocuments return promises of task-enqueue responses.
+  // Resolve those promises before waiting on task completion; enqueue success
+  // alone does not mean that the index is ready for searching.
+  const tasks = await Promise.all(pending);
   if (options?.waitForIndex) {
     await Promise.all(
-      pending.map((task) => task.waitTask({ timeout: 10_000 })),
+      tasks.map((task) => client.waitForTask(task.taskUid, { timeOutMs: 10_000 })),
     );
-  } else {
-    await Promise.all(pending);
   }
 }
 
