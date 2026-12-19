@@ -152,23 +152,23 @@ export default function OrdersTable({
         const params = new URLSearchParams({ page: String(pageNumber), limit: '1000', _: String(Date.now()) });
         if (user?.id) params.set('userId', String(user.id));
         const response = await fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`Unable to load current orders (${response.status})`);
+        if (!response.ok) throw new Error(tTable('orderedItemsLoading.fetchFailed', { status: response.status }));
         const payload = await response.json();
         const batch = Array.isArray(payload) ? payload : payload.orders;
-        if (!Array.isArray(batch)) throw new Error('Unexpected Orders API response');
+        if (!Array.isArray(batch)) throw new Error(tTable('orderedItemsLoading.unexpectedResponse'));
         freshOrders.push(...batch as Order[]);
         pageCount = Math.ceil(Number(payload.pagination?.total ?? freshOrders.length) / 1000);
         pageNumber++;
       } while (pageNumber <= pageCount);
       const manifest = buildLoadingRows(freshOrders, loadingFrom, loadingTo);
       if (!manifest.rows.length) {
-        setLoadingExportError('No eligible ordered items in this date range. Refresh or choose different dates.');
+        setLoadingExportError(tTable('orderedItemsLoading.noEligibleItems'));
         return;
       }
       if (format === 'pdf') downloadLoadingPdf(companyName, loadingFrom, loadingTo, manifest.rows, manifest.orderCount, manifest.missingSkus);
       else await downloadLoadingDocx(companyName, loadingFrom, loadingTo, manifest.rows, manifest.orderCount, manifest.missingSkus);
     } catch (error) {
-      setLoadingExportError(error instanceof Error ? error.message : 'Unable to generate loading list');
+      setLoadingExportError(error instanceof Error ? error.message : tTable('orderedItemsLoading.generateFailed'));
     } finally {
       setLoadingExportBusy(false);
       setLoadingExportFormat(null);
@@ -529,22 +529,22 @@ export default function OrdersTable({
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4" role="presentation">
           <div role="dialog" aria-modal="true" aria-labelledby="ordered-items-modal-title" className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white text-gray-900 shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-              <h2 id="ordered-items-modal-title" className="text-lg font-semibold">Ordered Items for Loading</h2>
-              <button type="button" aria-label="Close" onClick={() => setShowLoadingModal(false)}><X className="h-5 w-5" /></button>
+              <h2 id="ordered-items-modal-title" className="text-lg font-semibold">{tTable('orderedItemsLoading.title')}</h2>
+              <button type="button" aria-label={tTable("orderedItemsLoading.close")} onClick={() => setShowLoadingModal(false)}><X className="h-5 w-5" /></button>
             </div>
             <div className="space-y-4 px-5 py-5">
-              <p className="text-sm text-gray-600">Generate a SKU-level loading list for orders awaiting dispatch (Pending, Confirmed or Packed). Dates are inclusive.</p>
+              <p className="text-sm text-gray-600">{tTable('orderedItemsLoading.description')}</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-sm">From date<input type="date" value={loadingFrom} max={loadingTo || undefined} onChange={e=>setLoadingFrom(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
-                <label className="flex flex-col gap-1 text-sm">To date<input type="date" value={loadingTo} min={loadingFrom || undefined} onChange={e=>setLoadingTo(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
+                <label className="flex flex-col gap-1 text-sm">{tTable('orderedItemsLoading.fromDate')}<input type="date" value={loadingFrom} max={loadingTo || undefined} onChange={e=>setLoadingFrom(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
+                <label className="flex flex-col gap-1 text-sm">{tTable('orderedItemsLoading.toDate')}<input type="date" value={loadingTo} min={loadingFrom || undefined} onChange={e=>setLoadingTo(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2" /></label>
               </div>
-              {!validLoadingDates && <p className="text-sm text-gray-600">Select a valid date range, including the same start and end date.</p>}
+              {!validLoadingDates && <p className="text-sm text-gray-600">{tTable('orderedItemsLoading.invalidDateRange')}</p>}
               {loadingExportError && <p role="alert" className="text-sm text-red-600">{loadingExportError}</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 px-5 py-4">
-              <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button>
-              <button type="button" disabled={!validLoadingDates || loadingExportBusy} onClick={() => void exportFreshLoadingManifest('docx')} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50">{loadingExportFormat === "docx" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> : <Download className="h-4 w-4"/>}{loadingExportFormat === "docx" ? "Preparing DOCX..." : "Download DOCX"}</button>
-              <button type="button" disabled={!validLoadingDates || loadingExportBusy} onClick={() => void exportFreshLoadingManifest('pdf')} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{loadingExportFormat === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> : <Download className="h-4 w-4"/>}{loadingExportFormat === "pdf" ? "Preparing PDF..." : "Download PDF"}</button>
+              <button type="button" onClick={() => setShowLoadingModal(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">{tTable('orderedItemsLoading.cancel')}</button>
+              <button type="button" disabled={!validLoadingDates || loadingExportBusy} onClick={() => void exportFreshLoadingManifest('docx')} className="inline-flex items-center gap-2 rounded-lg border border-[#0a61d7] px-4 py-2 text-sm font-medium text-[#0a61d7] disabled:opacity-50">{loadingExportFormat === "docx" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> : <Download className="h-4 w-4"/>}{loadingExportFormat === "docx" ? tTable("orderedItemsLoading.preparingDocx") : tTable("orderedItemsLoading.downloadDocx")}</button>
+              <button type="button" disabled={!validLoadingDates || loadingExportBusy} onClick={() => void exportFreshLoadingManifest('pdf')} className="inline-flex items-center gap-2 rounded-lg bg-[#0a61d7] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{loadingExportFormat === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> : <Download className="h-4 w-4"/>}{loadingExportFormat === "pdf" ? tTable("orderedItemsLoading.preparingPdf") : tTable("orderedItemsLoading.downloadPdf")}</button>
             </div>
           </div>
         </div>
@@ -591,7 +591,7 @@ export default function OrdersTable({
           </div>
         </div>
         <button type="button" onClick={() => { setLoadingFrom(dateFrom); setLoadingTo(dateTo); setShowLoadingModal(true); }} className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
-          <Download className="h-4 w-4" /> Ordered Items
+          <Download className="h-4 w-4" /> {tTable("orderedItemsLoading.button")}
         </button>
         </div>
       </div>
