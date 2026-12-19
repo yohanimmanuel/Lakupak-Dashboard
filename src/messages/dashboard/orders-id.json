@@ -123,7 +123,25 @@
       "warningBulk": "Ini akan menghapus pesanan secara permanen dari sistem.",
       "deleteButton": "Hapus"
     },
-    "deleteFailed": "Gagal menghapus pesanan. Silakan coba lagi."
+    "deleteFailed": "Gagal menghapus pesanan. Silakan coba lagi.",
+    "orderedItemsLoading": {
+      "button": "Barang Pesanan",
+      "title": "Daftar Barang untuk Pemuatan",
+      "description": "Buat daftar pemuatan per SKU untuk pesanan yang menunggu pengiriman (Pending, Confirmed, atau Packed). Tanggal awal dan akhir termasuk dalam rentang.",
+      "fromDate": "Dari tanggal",
+      "toDate": "Sampai tanggal",
+      "invalidDateRange": "Pilih rentang tanggal yang valid. Tanggal awal dan akhir boleh sama.",
+      "noEligibleItems": "Tidak ada barang pesanan yang memenuhi syarat dalam rentang tanggal ini. Muat ulang atau pilih tanggal lain.",
+      "fetchFailed": "Gagal memuat data pesanan terbaru ({status})",
+      "unexpectedResponse": "Respons API pesanan tidak sesuai",
+      "generateFailed": "Gagal membuat daftar pemuatan",
+      "close": "Tutup",
+      "cancel": "Batal",
+      "downloadDocx": "Unduh DOCX",
+      "downloadPdf": "Unduh PDF",
+      "preparingDocx": "Menyiapkan DOCX...",
+      "preparingPdf": "Menyiapkan PDF..."
+    }
   },
   "shared": {
     "actions": "Aksi",
