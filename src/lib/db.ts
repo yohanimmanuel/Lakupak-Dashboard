@@ -12,6 +12,7 @@ import {
   assertRlsConfigConsistency,
   createRlsAwareTransaction,
   isRlsGucEnabled,
+  getRlsTxDepth,
   runInRlsTransaction,
   runWithOptionalRlsTransaction as runQueryWithOptionalRls,
   type DbSecurityContext,
@@ -283,7 +284,7 @@ const prismaQueryExtended = basePrisma.$extends({
         
         // Log slow queries (> 5 seconds)
         if (duration > 5000 && process.env.NODE_ENV === 'production') {
-          console.warn(`[DB_SLOW_QUERY] ${model || 'unknown'}.${operation} took ${duration}ms`);
+          console.warn(`[DB_SLOW_QUERY] ${model || 'unknown'}.${operation} took ${duration}ms pool_total=${pool.totalCount} pool_idle=${pool.idleCount} pool_waiting=${pool.waitingCount} rls_tx_depth=${getRlsTxDepth()}`);
         }
         
         return result;
