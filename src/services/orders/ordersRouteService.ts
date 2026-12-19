@@ -52,19 +52,38 @@ async function withOrderMutationDb(
   return fn();
 }
 
+/** Route-level timing includes authentication, database work and serialization. */
+async function timedOrderRoute(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  handler: () => Promise<NextResponse>,
+): Promise<NextResponse> {
+  const startedAt = performance.now();
+  try {
+    const response = await handler();
+    const durationMs = Math.round(performance.now() - startedAt);
+    if (durationMs >= 1000 || process.env.ORDERS_PERF_LOG === 'true') {
+      console.info(`[ORDERS_PERF] method=${method} duration_ms=${durationMs} status=${response.status}`);
+    }
+    return response;
+  } catch (error) {
+    console.warn(`[ORDERS_PERF] method=${method} duration_ms=${Math.round(performance.now() - startedAt)} failed=true`);
+    throw error;
+  }
+}
+
 export async function GET(request: NextRequest) {
   // getOrdersHandler already wraps runWithDbSecurityContext.
-  return getOrdersHandler(request);
+  return timedOrderRoute('GET', () => getOrdersHandler(request));
 }
 
 export async function POST(request: NextRequest) {
-  return withOrderMutationDb(request, () => createDistributorOrderHandler(request));
+  return timedOrderRoute('POST', () => withOrderMutationDb(request, () => createDistributorOrderHandler(request)));
 }
 
 export async function PUT(request: NextRequest) {
-  return withOrderMutationDb(request, () => updateOrderHandler(request));
+  return timedOrderRoute('PUT', () => withOrderMutationDb(request, () => updateOrderHandler(request)));
 }
 
 export async function DELETE(request: NextRequest) {
-  return withOrderMutationDb(request, () => deleteOrderHandler(request));
+  return timedOrderRoute('DELETE', () => withOrderMutationDb(request, () => deleteOrderHandler(request)));
 }
