@@ -840,11 +840,28 @@ async function handler(request: NextRequest) {
 
     const handleApollo = () =>
       runWithGraphqlPreAuthUser(graphqlPreAuth, () => apolloHandler(requestForApollo));
-    // Keep ALS alive through Apollo resolvers / Prisma (enterWith alone can drop on Vercel).
-    if (rlsContextForRequest) {
-      return await runWithDbSecurityContext(rlsContextForRequest, handleApollo);
+    // Measure the Apollo execution path without logging queries, variables, or principals.
+    // Early rate-limit/auth responses are intentionally excluded from this measurement.
+    const startedAt = performance.now();
+    const safeOperationName =
+      operation?.operationName && /^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(operation.operationName)
+        ? operation.operationName
+        : 'anonymous';
+    try {
+      // Keep ALS alive through Apollo resolvers / Prisma (enterWith alone can drop on Vercel).
+      const response = rlsContextForRequest
+        ? await runWithDbSecurityContext(rlsContextForRequest, handleApollo)
+        : await handleApollo();
+      const durationMs = Math.round(performance.now() - startedAt);
+      if (durationMs >= 1000 || process.env.GRAPHQL_PERF_LOG === 'true') {
+        console.info(`[GRAPHQL_PERF] operation=${safeOperationName} duration_ms=${durationMs} status=${response.status}`);
+      }
+      return response;
+    } catch (error) {
+      const durationMs = Math.round(performance.now() - startedAt);
+      console.warn(`[GRAPHQL_PERF] operation=${safeOperationName} duration_ms=${durationMs} failed=true`);
+      throw error;
     }
-    return await handleApollo();
   } catch (error) {
     // Handle JSON parsing errors that escape Apollo Server
     const errorMessage = error instanceof Error ? error.message : String(error);
