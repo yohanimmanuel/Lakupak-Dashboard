@@ -22,6 +22,7 @@ export async function executeAssignSalesJob(args: {
   reminderMinute?: number;
   unscheduledReminder?: boolean;
 }): Promise<string> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return 'Sales Jobs background dispatch is currently disabled.';
   const job = await prisma.salesJob.findFirst({
     where: { id: args.jobId, distributorId: args.userId },
     include: {
