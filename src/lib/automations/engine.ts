@@ -934,6 +934,7 @@ function salesJobTriggerMatches(config: JsonRecord, jobType: string): boolean {
 
 /** Record a sales WhatsApp outbound on each active sales workflow, and notify the dashboard when that node is present. */
 export async function noteSalesWorkflowOutbound(userId: number, message: string): Promise<void> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return;
   const text = message.trim().slice(0, 1200);
   if (!userId || !text) return;
   let workflows: AutomationWorkflow[];
@@ -1065,8 +1066,8 @@ export async function dispatchDueCartIdleAutomations(opts?: {
   workflowId?: string;
   now?: Date;
 }): Promise<{ checked: number; fired: number }> {
-  const workflows = await prisma.automationWorkflow.findMany({
   if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return { checked: 0, fired: 0 };
+  const workflows = await prisma.automationWorkflow.findMany({
     where: {
       status: 'active',
       ...(opts?.workflowId ? { id: opts.workflowId } : {}),
