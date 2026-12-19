@@ -275,7 +275,16 @@ const Navbar = () => {
         fetchNotifications();
       }
     }, 60000);
-    return () => clearInterval(interval);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && user?.id && !isLoadingNotifications) {
+        fetchNotifications();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [user?.id, isLoadingNotifications, fetchNotifications]);
 
   // Real-time: WebSocket pushes new notifications so we refetch without reload
