@@ -3,8 +3,8 @@ export async function register() {
     const { validateDashboardEnv } = await import('./lib/validateEnv');
     validateDashboardEnv();
 
-    const phase = process.env.NEXT_PHASE ?? '';
-    if (!phase.startsWith('phase-') && process.env.VERCEL !== '1' && process.env.ENABLE_LOCAL_AUTOMATION_SCHEDULER === 'true') {
+    const { shouldStartLocalAutomationScheduler } = await import('./lib/automations/schedulerConfig');
+    if (shouldStartLocalAutomationScheduler(process.env)) {
       const { startAutomationScheduler } = await import('./lib/automations/scheduler');
       startAutomationScheduler();
     }
