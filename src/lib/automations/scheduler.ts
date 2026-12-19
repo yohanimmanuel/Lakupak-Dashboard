@@ -47,12 +47,25 @@ async function tickSalesJobReminders(): Promise<void> {
 /** Local `next dev` / long-lived Node. Vercel serverless uses /api/cron/automations instead. */
 export function startAutomationScheduler(): void {
   if (globalForScheduler.__lakuAutomationTimer) return;
+  // Do not launch the two database-heavy jobs concurrently on each tick.
+  // This also avoids competing for a single local PostgreSQL connection.
+  let running = false;
   const tick = () => {
-    void tickAutomations().catch((err) => {
-      console.error('[automations] scheduler tick failed', err);
-    });
-    void tickSalesJobReminders().catch((err) => {
-      console.error('[sales-jobs] scheduler tick failed', err);
+    if (running) return;
+    running = true;
+    void (async () => {
+      try {
+        await tickAutomations();
+      } catch (err) {
+        console.error('[automations] scheduler tick failed', err);
+      }
+      try {
+        await tickSalesJobReminders();
+      } catch (err) {
+        console.error('[sales-jobs] scheduler tick failed', err);
+      }
+    })().finally(() => {
+      running = false;
     });
   };
   tick();
