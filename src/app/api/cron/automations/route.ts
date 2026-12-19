@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { tickAutomations } from '@/lib/automations/scheduler';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -14,15 +13,8 @@ async function run(request: Request) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const result = await tickAutomations();
-  let salesJobs: { suggested: number; dispatched: number; failed: number } | { error: string } | null = null;
-  try {
-    const { tickSalesJobs } = await import('@/lib/salesJobs/tick');
-    salesJobs = await tickSalesJobs();
-  } catch (error) {
-    salesJobs = { error: error instanceof Error ? error.message : 'sales jobs tick failed' };
-  }
-  return NextResponse.json({ ok: true, ...result, salesJobs, ts: new Date().toISOString() });
+  // Feature not launched: do not execute Sales Jobs or Automations via manual cron calls.
+  return NextResponse.json({ ok: true, disabled: true });
 }
 
 export async function GET(request: Request) {
