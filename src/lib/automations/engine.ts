@@ -821,6 +821,7 @@ async function loadActiveWorkflows(userId: number): Promise<AutomationWorkflow[]
 
 /** Fire active stock_below workflows when inventory crosses into low/critical/out. */
 export async function dispatchStockBelowAutomations(event: StockBelowEvent): Promise<void> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return;
   if (!crossedIntoLowOrOut(event)) return;
 
   const workflows = await loadActiveWorkflows(event.userId);
@@ -886,6 +887,7 @@ export async function dispatchStockBelowAutomations(event: StockBelowEvent): Pro
 export async function dispatchOrderPaidProofAutomations(
   event: OrderPaidProofEvent,
 ): Promise<void> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return;
   if (!event.userId || !event.orderId) return;
 
   const workflows = await loadActiveWorkflows(event.userId);
@@ -908,6 +910,7 @@ export async function dispatchOrderPaidProofAutomations(
 export async function dispatchReturnAcceptedAutomations(
   event: ReturnAcceptedEvent,
 ): Promise<void> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return;
   if (!event.userId || !event.orderId || !event.buyerId) return;
 
   const workflows = await loadActiveWorkflows(event.userId);
@@ -961,6 +964,7 @@ export async function dispatchSalesJobCreatedAutomations(
   runScope?: string,
   reminder?: { dateKey: string; hour?: number; minute?: number; unscheduled?: boolean },
 ): Promise<{ executed: number; completedExisting: number; inProgressExisting: number }> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return { executed: 0, completedExisting: 0, inProgressExisting: 0 };
   const ids = Array.from(new Set(jobIds.map((id) => id.trim()).filter(Boolean)));
   if (!userId || ids.length === 0) return { executed: 0, completedExisting: 0, inProgressExisting: 0 };
   const jobs = await prisma.salesJob.findMany({
@@ -1062,6 +1066,7 @@ export async function dispatchDueCartIdleAutomations(opts?: {
   now?: Date;
 }): Promise<{ checked: number; fired: number }> {
   const workflows = await prisma.automationWorkflow.findMany({
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return { checked: 0, fired: 0 };
     where: {
       status: 'active',
       ...(opts?.workflowId ? { id: opts.workflowId } : {}),
