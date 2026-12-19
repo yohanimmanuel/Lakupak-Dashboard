@@ -267,6 +267,7 @@ async function markDigestHandled(due: DigestJob[]) {
 }
 
 export async function tickSalesJobs(now = new Date()): Promise<{ suggested: number; dispatched: number; failed: number }> {
+  if (process.env.ENABLE_UNUSED_FEATURE_BACKGROUND_JOBS !== 'true') return { suggested: 0, dispatched: 0, failed: 0 };
   const distributors = await prisma.user.findMany({
     where: { salesAgents: { some: { status: 'active' } } },
     select: { id: true, salesJobSettings: true },
