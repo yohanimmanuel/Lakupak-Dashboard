@@ -123,7 +123,25 @@
       "warningBulk": "This will permanently remove the orders from the system.",
       "deleteButton": "Delete"
     },
-    "deleteFailed": "Failed to delete order(s). Please try again."
+    "deleteFailed": "Failed to delete order(s). Please try again.",
+    "orderedItemsLoading": {
+      "button": "Ordered Items",
+      "title": "Ordered Items for Loading",
+      "description": "Generate a SKU-level loading list for orders awaiting dispatch (Pending, Confirmed or Packed). Dates are inclusive.",
+      "fromDate": "From date",
+      "toDate": "To date",
+      "invalidDateRange": "Select a valid date range, including the same start and end date.",
+      "noEligibleItems": "No eligible ordered items in this date range. Refresh or choose different dates.",
+      "fetchFailed": "Unable to load current orders ({status})",
+      "unexpectedResponse": "Unexpected Orders API response",
+      "generateFailed": "Unable to generate loading list",
+      "close": "Close",
+      "cancel": "Cancel",
+      "downloadDocx": "Download DOCX",
+      "downloadPdf": "Download PDF",
+      "preparingDocx": "Preparing DOCX...",
+      "preparingPdf": "Preparing PDF..."
+    }
   },
   "shared": {
     "actions": "Actions",
