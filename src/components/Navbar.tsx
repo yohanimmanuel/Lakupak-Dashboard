@@ -271,7 +271,7 @@ const Navbar = () => {
   // Poll for new notifications every 60 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      if (user?.id && !isLoadingNotifications) {
+      if (document.visibilityState === 'visible' && user?.id && !isLoadingNotifications) {
         fetchNotifications();
       }
     }, 60000);
@@ -303,10 +303,17 @@ const Navbar = () => {
   useEffect(() => {
     if (!user?.id) return;
     void fetchGlance();
-    const interval = setInterval(() => void fetchGlance(), 60000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void fetchGlance();
+    }, 60000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void fetchGlance();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     const unsubscribe = subscribeGlanceRefresh(() => void fetchGlance());
     return () => {
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
       unsubscribe();
     };
   }, [user?.id, fetchGlance]);
