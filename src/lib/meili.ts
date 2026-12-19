@@ -1,4 +1,5 @@
 import { Meilisearch } from 'meilisearch';
+import { isUnsafeProductionServiceUrl } from '@/lib/externalServiceConfig';
 
 function getEnv(name: string): string | null {
   const v = process.env[name];
@@ -8,7 +9,7 @@ function getEnv(name: string): string | null {
 export function getMeiliClient(): Meilisearch | null {
   const host = getEnv('MEILI_HOST');
   const apiKey = getEnv('MEILI_MASTER_KEY') ?? getEnv('MEILI_API_KEY');
-  if (!host) return null;
+  if (!host || isUnsafeProductionServiceUrl(host)) return null;
   return new Meilisearch({ host, apiKey: apiKey ?? undefined });
 }
 
@@ -30,7 +31,8 @@ export function getMarketplaceSearchEngineMode(): MarketplaceSearchEngineMode {
 
 /** True when a Meili host is configured (does not imply reachability). */
 export function isMeiliConfigured(): boolean {
-  return getEnv('MEILI_HOST') !== null;
+  const host = getEnv('MEILI_HOST');
+  return host !== null && !isUnsafeProductionServiceUrl(host);
 }
 
 export type MeiliHealth = {
